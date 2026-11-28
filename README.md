@@ -55,7 +55,6 @@ See the documentation to [get started](documentation/get-started.md)
 | [Evaluation instructions](documentation/instructions.md) | Instructions for the cloud model evaluation |
 | [Example scenario](documentation/example/examples.md) | An example of a question |
 | [Project briefing](documentation/lm-benchmark.md) | The full description for a model that cannot open the repo i.e. chat agent |
-| [Short briefing](documentation/summary-app.md) | The short form of the project briefing |
 | [Manual evaluation](documentation/workflow.md) | Evaluate the results with a cloud model chat in the browser |
 | [Manual evaluation instructions](documentation/instructions-prompt.md) | The prompt to paste if you score a batch yourself |
 | [Plugins](documentation/plugin.md) | Information for adding new plugins |

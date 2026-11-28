@@ -253,7 +253,6 @@ An empty or missing active list aborts. Nothing is archived or deleted. A transc
 - `documentation/workflow.md` — the same process done by hand
 - `documentation/instructions.md` — the scoring instructions sent to the judge
 - `documentation/plugin.md` — how a backend is wired
-- `documentation/summary-app.md` — a one-page summary that points here
 - `CHANGE.md` — dated history of behavior changes
 
 Do not treat `results/` or `scenarios/` markdown as the specification. Those files are test content and test output.

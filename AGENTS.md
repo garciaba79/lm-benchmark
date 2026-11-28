@@ -22,7 +22,6 @@ Python 3.14 scripts ask the local models in LM Studio a series of questions, sav
 | A backend in `plugins/` | `documentation/plugin.md` |
 | The text the judge receives | `documentation/instructions.md` |
 | Briefing for a model outside the repo | `documentation/lm-benchmark.md` |
-| Short form of that briefing | `documentation/summary-app.md` |
 | Running a test by hand in LM Studio | `documentation/workflow.md` |
 
 `todo.md` is personal and gitignored. `CHANGE.md` is the changelog. `documentation/example/` is a sample set of questions, separate from `scenarios/`.

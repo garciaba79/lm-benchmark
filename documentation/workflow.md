@@ -50,7 +50,7 @@ The percent is how full the context window is after that reply: tokens used so f
 - Share the collected files and test information with a large cloud model.
 - Ask it to review the results, compare the models, and rank them on the test.
 - By hand, save the JSON score table as `results.json`.
-- `python evaluate.py` sends the result files in batches, saves `results.json`, and writes `results.md` from that file. The default cloud backend is the Grok API.
+- `python benchmark/evaluate.py` sends the result files in batches, saves `results.json`, and writes `results.md` from that file. The default cloud backend is the Grok API.
 
 ### Consistency rules
 
@@ -61,4 +61,4 @@ The percent is how full the context window is after that reply: tokens used so f
 
 ### Note
 
-The standard path is `python run.py` for the conversations and `python evaluate.py` for the ranking. Setup, modes, and hand edits are in [get-started.md](get-started.md). A full project briefing for a cloud model is [lm-benchmark.md](lm-benchmark.md).
+The standard path is `python benchmark/run.py` for the conversations and `python benchmark/evaluate.py` for the ranking. Setup, modes, and hand edits are in [get-started.md](get-started.md). A full project briefing for a cloud model is [lm-benchmark.md](lm-benchmark.md).

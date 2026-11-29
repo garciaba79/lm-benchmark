@@ -44,6 +44,8 @@ See the test [results](results/code/fim%201/results.md)
 
 ## Get Started
 
+Python scripts live in `benchmark/`. Question folders stay in `scenarios/` and saved answers stay in `results/`. From the repository root, run a script such as `python benchmark/models.py`.
+
 See the documentation to [get started](documentation/get-started.md)
 
 ## Documentation

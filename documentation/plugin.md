@@ -1,10 +1,10 @@
 # Evaluation plugins
 
-`evaluate.py` scores local results by calling one cloud backend. The backends live in `plugins/`. How to run an evaluation is in [evaluation.md](evaluation.md). This page is the code contract.
+`evaluate.py` scores local results by calling one cloud backend. The backends live in `benchmark/plugins/`. How to run an evaluation is in [evaluation.md](evaluation.md). This page is the code contract.
 
 ## Interface
 
-`plugins/base.py` defines `EvaluationBackend`. The method is:
+`benchmark/plugins/base.py` defines `EvaluationBackend`. The method is:
 
 ```python
 def generate(self, messages: list[dict], **kwargs) -> str:
@@ -17,17 +17,17 @@ def generate(self, messages: list[dict], **kwargs) -> str:
 
 | `EVAL_BACKEND` | Class | Key in `.env` | Default endpoint |
 |----------------|-------|---------------|------------------|
-| `grok_api` | `OpenAICompatibleBackend` in `plugins/openai.py` | `GROK_API_KEY` | `https://api.x.ai/v1` |
+| `grok_api` | `OpenAICompatibleBackend` in `benchmark/plugins/openai.py` | `GROK_API_KEY` | `https://api.x.ai/v1` |
 | `openai` | `OpenAICompatibleBackend` | `OPENAI_API_KEY` | `https://api.openai.com/v1` |
 | `gemini` | `OpenAICompatibleBackend` | `GEMINI_API_KEY` | `https://generativelanguage.googleapis.com/v1beta/openai` |
-| `anthropic` | `AnthropicBackend` in `plugins/anthropic.py` | `ANTHROPIC_API_KEY` | `https://api.anthropic.com/v1/messages` |
-| `grok_cli` | `GrokCLIBackend` in `plugins/grok_cli.py` | none | local `grok` command |
+| `anthropic` | `AnthropicBackend` in `benchmark/plugins/anthropic.py` | `ANTHROPIC_API_KEY` | `https://api.anthropic.com/v1/messages` |
+| `grok_cli` | `GrokCLIBackend` in `benchmark/plugins/grok_cli.py` | none | local `grok` command |
 
-The default in `config.py` is `EVAL_BACKEND = "grok_api"` and `EVAL_MODEL = "grok-4.3"`. `EVAL_BASE_URL` overrides the endpoint for the OpenAI-compatible backends. Leave it empty to use the table above. `EVAL_TIMEOUT` (600 seconds) is passed into every backend.
+The default in `benchmark/config.py` is `EVAL_BACKEND = "grok_api"` and `EVAL_MODEL = "grok-4.3"`. `EVAL_BASE_URL` overrides the endpoint for the OpenAI-compatible backends. Leave it empty to use the table above. `EVAL_TIMEOUT` (600 seconds) is passed into every backend.
 
 `evaluate.py` reads one key for the selected backend. It does not try another provider's key. A dry run warns when the key is missing and does not construct the client. A real run exits.
 
-Anthropic's API requires `max_tokens`. `AnthropicBackend` sends `EVAL_MAX_TOKENS` from `config.py` (default 8192). The OpenAI-compatible backends do not send a max-token cap.
+Anthropic's API requires `max_tokens`. `AnthropicBackend` sends `EVAL_MAX_TOKENS` from `benchmark/config.py` (default 8192). The OpenAI-compatible backends do not send a max-token cap.
 
 `OpenAICompatibleBackend.get_stats()` returns `requests`, `prompt_tokens`, `completion_tokens`, and `total_tokens` for the whole process. `evaluate.py` stores each scenario's share in `evaluation-<model>.json` under `usage`. A later run adds to the stored counts. `--force` starts them over.
 
@@ -43,7 +43,7 @@ Another OpenAI-compatible service needs a new entry in `BACKENDS` with `"kind": 
 
 A different protocol needs three pieces:
 
-1. A class in `plugins/` that subclasses `EvaluationBackend` and implements `generate(messages)`.
+1. A class in `benchmark/plugins/` that subclasses `EvaluationBackend` and implements `generate(messages)`.
 2. An entry in `BACKENDS` with a new `kind`.
 3. A branch in `resolve_backend()` that constructs it with the key, `EVAL_MODEL`, and `EVAL_TIMEOUT`.
 

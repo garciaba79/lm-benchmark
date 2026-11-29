@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 2026-11-29
+
+### Development Plan
+
+Starting on making changes to migrate the application from Python to NodeJS.
+
+### Repository layout
+
+Python scripts, plugins, and `requirements.txt` now live in `benchmark/`. `scenarios/`, `results/`, `archive/`, `meta/`, and `documentation/` stay at the repository root. `benchmark/config.py` resolves those folders from the repository root, so a run from any working directory uses the same files. `run.py` and `clean.py` call the `scenarios.py` next to them. `evaluate.py` reads `.env` from the repository root.
+
+`frontend/src/` and `backend/src/` (`services/`, `db/`, `routes/`, `shell/`) are empty folders for the Node app.
+
 ## 2026-11-25
 
 ### Public README and license

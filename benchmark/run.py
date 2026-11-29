@@ -21,7 +21,7 @@ results/<scenario>/models.json is the historic record. A successful test
 updates that model key and leaves every other model in place.
 
 run.py
-version 0.12.0
+version 0.12.1
 """
 
 import subprocess
@@ -578,7 +578,8 @@ def main():
                         print(f"  Helper summary skipped for {name}")
 
         if not config.DRY_RUN:
-            scenarios_script = Path("scenarios.py")
+            # scenarios.py sits next to this file in benchmark/.
+            scenarios_script = Path(__file__).resolve().parent / "scenarios.py"
             if scenarios_script.exists():
                 print("\nUpdating scenario status...")
                 try:

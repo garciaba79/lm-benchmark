@@ -8,11 +8,13 @@ Each set of questions is a folder under `scenarios/` with `test.json` and `quest
 
 ## Scripts
 
-- `models.py` replaces the active list in `scenarios/models.json` with the models currently in LM Studio.
-- `scenarios.py` rebuilds `scenarios/scenarios.json` and `scenarios/scenarios.md`, and keeps each scenario's mode. New scenarios start as `update`.
-- `run.py` loads one model at a time, asks the questions in order, and writes `<model>.md`, `<model>.json`, historic `models.json`, `stats.json`, `stats.md`, and `test.md`.
-- `evaluate.py` ranks a scenario with the backend in `config.py`. The default is the Grok API (`grok_api`, model `grok-4.3`).
-- `clean.py` is the only script that removes live results. It first copies the removed models' transcripts and records into `archive/YYYY MM DD/`, then deletes those keys from the live files.
+The scripts live in `benchmark/`. Run them from the repository root. `scenarios/` and `results/` stay at the root.
+
+- `benchmark/models.py` replaces the active list in `scenarios/models.json` with the models currently in LM Studio.
+- `benchmark/scenarios.py` rebuilds `scenarios/scenarios.json` and `scenarios/scenarios.md`, and keeps each scenario's mode. New scenarios start as `update`.
+- `benchmark/run.py` loads one model at a time, asks the questions in order, and writes `<model>.md`, `<model>.json`, historic `models.json`, `stats.json`, `stats.md`, and `test.md`.
+- `benchmark/evaluate.py` ranks a scenario with the backend in `benchmark/config.py`. The default is the Grok API (`grok_api`, model `grok-4.3`).
+- `benchmark/clean.py` is the only script that removes live results. It first copies the removed models' transcripts and records into `archive/YYYY MM DD/`, then deletes those keys from the live files.
 
 `scenarios/models.json` is who you want to test now. `results/<scenario>/models.json` is who has already been tested on that scenario. A normal run updates one key and leaves the others. JSON files are lists of records, updated by key.
 

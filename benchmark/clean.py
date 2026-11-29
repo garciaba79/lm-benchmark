@@ -14,19 +14,19 @@ and evaluation-<model>.md into the archive and leaves those live copies in place
 Removing live records always archives first. Models that remain on the active
 list are left in place.
 
-Usage:
-  python clean.py                       # uses the defaults in config.py
-  python clean.py archive               # archive only
-  python clean.py clean                 # clean results and stats
-  python clean.py results               # remove result files only
-  python clean.py stats                 # update stats files only
-  python clean.py archive clean         # archive then clean
+Usage (from the repository root):
+  python benchmark/clean.py                       # uses the defaults in config.py
+  python benchmark/clean.py archive               # archive only
+  python benchmark/clean.py clean                 # clean results and stats
+  python benchmark/clean.py results               # remove result files only
+  python benchmark/clean.py stats                 # update stats files only
+  python benchmark/clean.py archive clean         # archive then clean
 
 If any command-line options are given, only those options are enabled.
 If no options are given, the defaults from config.py are used.
 
 clean.py
-version 0.3.0
+version 0.3.1
 """
 
 import shutil
@@ -308,7 +308,8 @@ def main():
         clean_stats(removed, active_keys)
 
     if opts["results"] or opts["stats"]:
-        scenarios_script = Path("scenarios.py")
+        # scenarios.py sits next to this file in benchmark/.
+        scenarios_script = Path(__file__).resolve().parent / "scenarios.py"
         if scenarios_script.exists():
             print("Refreshing scenario status...")
             subprocess.run([sys.executable, str(scenarios_script)], check=False)

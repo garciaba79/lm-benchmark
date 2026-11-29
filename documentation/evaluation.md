@@ -4,12 +4,12 @@
 
 ## Quick start
 
-1. Set `EVAL_BACKEND` and `EVAL_MODEL` in `config.py`. The default backend is `grok_api` and the default model is `grok-4.3`.
-2. Put that backend's key in `.env`. `grok_api` reads `GROK_API_KEY` only. It does not use `OPENAI_API_KEY` or `GEMINI_API_KEY`.
-3. Run:
+1. Set `EVAL_BACKEND` and `EVAL_MODEL` in `benchmark/config.py`. The default backend is `grok_api` and the default model is `grok-4.3`.
+2. Put that backend's key in the repository-root `.env`. `grok_api` reads `GROK_API_KEY` only. It does not use `OPENAI_API_KEY` or `GEMINI_API_KEY`.
+3. From the repository root, run:
 
    ```bash
-   python evaluate.py
+   python benchmark/evaluate.py
    ```
 
 The Grok CLI plugin is still available (`EVAL_BACKEND = "grok_cli"`). It is not the default. See `grok-cli.md` if you use it. The plugin writes the prompt to a temp file and calls `grok --prompt-file`, so a long batch is not placed on the Windows command line.
@@ -17,11 +17,11 @@ The Grok CLI plugin is still available (`EVAL_BACKEND = "grok_cli"`). It is not 
 ## Common options
 
 ```bash
-python evaluate.py --scenario logic/snail             # one scenario
-python evaluate.py --scenario "code/fim 1"            # one scenario
-python evaluate.py --force                            # re-evaluate everything
-python evaluate.py --dry-run                          # show what would be sent
-python evaluate.py --batch-size 3                     # override batch size
+python benchmark/evaluate.py --scenario logic/snail             # one scenario
+python benchmark/evaluate.py --scenario "code/fim 1"            # one scenario
+python benchmark/evaluate.py --force                            # re-evaluate everything
+python benchmark/evaluate.py --dry-run                          # show what would be sent
+python benchmark/evaluate.py --batch-size 3                     # override batch size
 ```
 
 ## What it writes
@@ -41,7 +41,7 @@ Each model record stores `key`, `avg_tps`, `correctness`, `quality`, `task_under
 
 ## Configuration
 
-Settings live in `config.py` under the EVALUATION SETTINGS section.
+Settings live in `benchmark/config.py` under the EVALUATION SETTINGS section.
 
 - `EVAL_BACKEND` — `"grok_api"` (default), `"openai"`, `"gemini"`, `"anthropic"`, or `"grok_cli"`
 - `EVAL_BATCH_SIZE` — how many result files to send at once (default 5)

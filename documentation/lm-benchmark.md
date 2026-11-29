@@ -8,7 +8,7 @@ LM Benchmark tests local models in LM Studio by asking them a series of question
 
 A set of questions is a folder of markdown files. The saved answers are a matching folder of markdown and JSON. In the code those folders are `scenarios/` and `results/`. Scripts upsert records by key. They write JSON lists, not dicts. A normal run does not delete other models' results. `clean.py` is the only script that removes live results, and it archives those records first.
 
-`config.py` exits on import when the interpreter is older than Python 3.14. Dependencies are `requests` and `psutil`. LM Studio's local server is expected at `http://localhost:1234`.
+`benchmark/config.py` exits on import when the interpreter is older than Python 3.14. Dependencies are `requests` and `psutil`. LM Studio's local server is expected at `http://localhost:1234`. The scripts live in `benchmark/`.
 
 ## Scripts
 
@@ -17,24 +17,36 @@ A set of questions is a folder of markdown files. The saved answers are a matchi
 | `models.py` | Reads `GET /api/v1/models` and replaces `scenarios/models.json` with the installed LLMs, sorted by parameter size, then name, then file size. | Does not run tests. Does not keep hand edits. Does not delete result files. |
 | `scenarios.py` | Scans `scenarios/` and rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`. Keeps the `mode` already stored for each scenario. A new scenario gets `update`. | Does not run tests. Does not change result files. |
 | `run.py` | Loads one active model at a time, asks that scenario's questions in order, and writes that model's result files. | Does not rewrite `scenarios/models.json`. Does not delete other models' transcripts or records. A failed test leaves the previous good files in place. |
-| `evaluate.py` | Sends result files for one scenario to the cloud backend named in `config.py` and writes a ranking. | Does not run local models. A dry run writes nothing. |
+| `evaluate.py` | Sends result files for one scenario to the cloud backend named in `benchmark/config.py` and writes a ranking. | Does not run local models. A dry run writes nothing. |
 | `clean.py` | Archives historic models that are no longer on the active list, then removes those keys from the live results. | Does not call `models.py`. Refuses to run when the active list is missing or empty. |
 | `config.py` | Shared settings. | |
 | `utils.py` | JSON load and save, keyed upsert, stats tables, path and prompt lookup. | |
 
-`models.py`, `scenarios.py`, and `run.py` take no arguments. Change `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `config.py`. `evaluate.py` accepts `--scenario`, `--force`, `--dry-run`, and `--batch-size`. `clean.py` accepts the words `archive`, `clean`, `results`, and `stats`. With no words it uses the defaults in `config.py`, which archive and then clean.
+`models.py`, `scenarios.py`, and `run.py` take no arguments. Change `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `benchmark/config.py`. `evaluate.py` accepts `--scenario`, `--force`, `--dry-run`, and `--batch-size`. `clean.py` accepts the words `archive`, `clean`, `results`, and `stats`. With no words it uses the defaults in `benchmark/config.py`, which archive and then clean.
 
 ## Folders
 
+Python code is in `benchmark/`. `scenarios/`, `results/`, `archive/`, and `documentation/` stay at the repository root. `frontend/` and `backend/` are empty folders for a later Node app. `benchmark/config.py` resolves the data folders from the repository root.
+
 ```
-config.py
-models.py
-scenarios.py
-run.py
-evaluate.py
-clean.py
-utils.py
-plugins/
+benchmark/
+  config.py
+  models.py
+  scenarios.py
+  run.py
+  evaluate.py
+  clean.py
+  utils.py
+  requirements.txt
+  plugins/
+
+frontend/src/
+backend/src/
+  services/
+  db/
+  routes/
+  shell/
+
 meta/hardware.json
 
 scenarios/
@@ -88,7 +100,7 @@ archive/
 
 ## Two model lists
 
-`scenarios/models.json` is the active list: the models to test now. `python models.py` replaces the whole file from LM Studio and prints that hand edits were discarded. Edit it after that refresh if you want a smaller set. `run.py` and `clean.py` only read it.
+`scenarios/models.json` is the active list: the models to test now. `python benchmark/models.py` replaces the whole file from LM Studio and prints that hand edits were discarded. Edit it after that refresh if you want a smaller set. `run.py` and `clean.py` only read it.
 
 `results/<scenario>/models.json` is the historic record of models tested on that scenario. A successful test upserts the one model that just ran and leaves every other key in the file. Historic results can outlive the active list. Deleting a transcript makes `update` mode run that model again. Deleting the historic JSON row but keeping the transcript causes the next real `run.py` to put the active model's record back.
 
@@ -96,7 +108,7 @@ Both files are JSON lists of objects. The model key field is `key`. `scenarios.j
 
 ## Modes
 
-Set on each scenario in `scenarios/scenarios.json`. `FORCE_MODE` in `config.py` overrides every scenario. A missing mode uses `DEFAULT_MODE`, which is `update`.
+Set on each scenario in `scenarios/scenarios.json`. `FORCE_MODE` in `benchmark/config.py` overrides every scenario. A missing mode uses `DEFAULT_MODE`, which is `update`.
 
 | Mode | Behavior |
 |------|----------|
@@ -157,7 +169,7 @@ The number stored as `context_length` is chosen in this order:
 
 1. The context LM Studio echoed from the load.
 2. `context_length` in the winning `inference.json`.
-3. `DEFAULT_CONTEXT_LENGTH` in `config.py`, which is 16384.
+3. `DEFAULT_CONTEXT_LENGTH` in `benchmark/config.py`, which is 16384.
 
 Most models in this project are loaded at 16K. Some are loaded at 8K. The runner reloads a model only when the requested context changes. Scenarios for one model are sorted so the larger context runs first.
 
@@ -181,7 +193,7 @@ LM Studio's `params_string` is used when it parses as a number of billions, such
 
 `evaluate.py` reads `<model>.md` files. It does not score `evaluation-<model>.md` or other notes.
 
-`EVAL_BACKEND` defaults to `grok_api`. `EVAL_MODEL` defaults to `grok-4.3`. The model name comes from `config.py`, not from `.env`. Each backend reads one key:
+`EVAL_BACKEND` defaults to `grok_api`. `EVAL_MODEL` defaults to `grok-4.3`. The model name comes from `benchmark/config.py`, not from `.env`. Each backend reads one key:
 
 | Backend | Key | Endpoint |
 |---------|-----|----------|
@@ -193,11 +205,11 @@ LM Studio's `params_string` is used when it parses as a number of billions, such
 
 There is no fallback from one provider's key to another. `EVAL_BASE_URL` overrides the OpenAI-compatible URL. Empty means the default above. `EVAL_TIMEOUT` is 600 seconds for every backend. `EVAL_BATCH_SIZE` is 5.
 
-Anthropic requires `max_tokens` on every request. `EVAL_MAX_TOKENS` is 8192, which matches Claude 3.5's output cap. A newer Claude model can be given a higher number in `config.py`. The OpenAI-compatible plugins do not send a max-token cap.
+Anthropic requires `max_tokens` on every request. `EVAL_MAX_TOKENS` is 8192, which matches Claude 3.5's output cap. A newer Claude model can be given a higher number in `benchmark/config.py`. The OpenAI-compatible plugins do not send a max-token cap.
 
 The Grok CLI plugin writes the prompt to a temporary file and runs `grok --prompt-file`. Putting the same text in `grok -p` fails on Windows once the command line passes about 32,767 characters. The temp file is deleted after the call.
 
-Instructions for the judge live in `documentation/instructions.md`. `EVAL_BATCH_PROMPT` in `config.py` is the short text sent with the current JSON and the new transcripts.
+Instructions for the judge live in `documentation/instructions.md`. `EVAL_BATCH_PROMPT` in `benchmark/config.py` is the short text sent with the current JSON and the new transcripts.
 
 The judge returns one JSON object: `summary`, `takeaways`, `practical`, `notes`, and `models`. Each model record has `key`, `avg_tps`, `correctness`, `quality`, `task_understanding`, `instruction_following`, `usefulness`, `faithfulness`, `pros`, `cons`, and `notes`. `grok_api` and `openai` send that shape as `response_format`. The script checks it again. `key` and `avg_tps` are then taken from the scenario's own files.
 
@@ -229,20 +241,20 @@ Compare each scenario's historic `models.json` with the active list. A key that 
 
 A second archive on the same day upserts the same keys. It does not replace the archive list with only the latest batch. Live `info.md`, `results.md`, `results.json`, `evaluation.json`, `evaluation-<model>.json`, and `evaluation-<model>.md` stay where they are, because they describe the whole scenario. The archive holds a copy from that day.
 
-`results` and `stats`, including `python clean.py clean`, archive first and then remove the live copies of those model keys. `results` deletes the transcript `.md` and `.json`. `stats` removes the keys from the live scenario `models.json`, `stats.json`, `stats.md`, `test.md`, and the root stats, then rebuilds the tables. The evaluation-status section in the live `test.md` is kept.
+`results` and `stats`, including `python benchmark/clean.py clean`, archive first and then remove the live copies of those model keys. `results` deletes the transcript `.md` and `.json`. `stats` removes the keys from the live scenario `models.json`, `stats.json`, `stats.md`, `test.md`, and the root stats, then rebuilds the tables. The evaluation-status section in the live `test.md` is kept.
 
 An empty or missing active list aborts. Nothing is archived or deleted. A transcript whose key is not in that scenario's `models.json` is not archived and is not deleted. Empty result folders are left in place. After a removal, `scenarios.py` runs so scenario status matches the files that remain.
 
 ## Usual workflow
 
 1. Start the LM Studio server.
-2. `python models.py`, then edit `scenarios/models.json` if you want fewer models.
+2. `python benchmark/models.py`, then edit `scenarios/models.json` if you want fewer models.
 3. Add a scenario folder with `test.json` and `question1.md`.
-4. `python scenarios.py`.
+4. `python benchmark/scenarios.py`.
 5. Set `mode` in `scenarios/scenarios.json` when a scenario should not stay on `update`.
-6. `python run.py`.
-7. `python evaluate.py` when you want a cloud ranking.
-8. `python clean.py` only when you want live results to drop models that are no longer on the active list. Their records remain under `archive/YYYY MM DD/`.
+6. `python benchmark/run.py`.
+7. `python benchmark/evaluate.py` when you want a cloud ranking.
+8. `python benchmark/clean.py` only when you want live results to drop models that are no longer on the active list. Their records remain under `archive/YYYY MM DD/`.
 
 ## Other documents
 

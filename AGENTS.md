@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for a coding agent in this repository. Run commands from the repo root. Paths in `config.py` are relative to the current directory.
+Instructions for a coding agent in this repository. Run commands from the repo root. Python scripts live in `benchmark/`. `benchmark/config.py` resolves `scenarios/`, `results/`, `archive/`, `meta/`, and `documentation/` from the repository root.
 
 The scripts are the source of truth. When a doc and a script disagree, follow the script and update the doc.
 
@@ -10,7 +10,9 @@ The scripts are the source of truth. When a doc and a script disagree, follow th
 
 Python 3.14 scripts ask the local models in LM Studio a series of questions, save the answers and the speed numbers, and can send those answers to one cloud model to rank and score them. No package, database, test suite, or linter.
 
-`config.py` exits on import if the interpreter is older than 3.14. Dependencies are `requests` and `psutil`.
+`benchmark/config.py` exits on import if the interpreter is older than 3.14. Dependencies are `requests` and `psutil`.
+
+`frontend/src/` and `backend/src/` (`services/`, `db/`, `routes/`, `shell/`) are empty folders for a later Node app. The working benchmark is the Python code in `benchmark/`.
 
 ## Docs
 
@@ -19,7 +21,7 @@ Python 3.14 scripts ask the local models in LM Studio a series of questions, sav
 | Project introduction | `README.md` |
 | Setup, modes, folders, clean, hand edits | `documentation/get-started.md` |
 | Scoring, resume, judge files | `documentation/evaluation.md` |
-| A backend in `plugins/` | `documentation/plugin.md` |
+| A backend in `benchmark/plugins/` | `documentation/plugin.md` |
 | The text the judge receives | `documentation/instructions.md` |
 | Briefing for a model outside the repo | `documentation/lm-benchmark.md` |
 | Running a test by hand in LM Studio | `documentation/workflow.md` |
@@ -29,40 +31,42 @@ Python 3.14 scripts ask the local models in LM Studio a series of questions, sav
 ## Setup
 
 ```bash
-pip install -r requirements.txt
+pip install -r benchmark/requirements.txt
 ```
 
-Copy `.env.example` to `.env` when a cloud evaluation needs a key. Public settings stay in `config.py`. Each backend reads only its own variable (`GROK_API_KEY` for `grok_api`). LM Studio is expected at `http://localhost:1234`.
+Copy `.env.example` to `.env` in the repository root when a cloud evaluation needs a key. Public settings stay in `benchmark/config.py`. Each backend reads only its own variable (`GROK_API_KEY` for `grok_api`). LM Studio is expected at `http://localhost:1234`.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `python models.py` | Replaces `scenarios/models.json` with the LLMs currently in LM Studio (`type` `llm` only). Discards hand edits. No flags. |
-| `python scenarios.py` | Rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`. Keeps each scenario's `mode`. May rewrite `scenarios/info.md` when `HELPER_MODEL` is set. No flags. |
-| `python run.py` | Unloads every model currently loaded in LM Studio, runs the tests, and writes result files. No flags. Controlled by `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `config.py`. Calls `scenarios.py` when finished. |
-| `python evaluate.py` | Sends transcripts to the cloud backend and rewrites the score files. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
-| `python clean.py` | Archives historic models absent from the active list, then can delete those live records. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `config.py` (archive then clean). |
-| `python -m py_compile <file>` | Syntax check only. |
+| `python benchmark/models.py` | Replaces `scenarios/models.json` with the LLMs currently in LM Studio (`type` `llm` only). Discards hand edits. No flags. |
+| `python benchmark/scenarios.py` | Rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`. Keeps each scenario's `mode`. May rewrite `scenarios/info.md` when `HELPER_MODEL` is set. No flags. |
+| `python benchmark/run.py` | Unloads every model currently loaded in LM Studio, runs the tests, and writes result files. No flags. Controlled by `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `benchmark/config.py`. Calls `benchmark/scenarios.py` when finished. |
+| `python benchmark/evaluate.py` | Sends transcripts to the cloud backend and rewrites the score files. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
+| `python benchmark/clean.py` | Archives historic models absent from the active list, then can delete those live records. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `benchmark/config.py` (archive then clean). |
+| `python -m py_compile benchmark/<file>` | Syntax check only. |
 
 `--scenario` is one token, a path relative to `results/`. Quote names with spaces:
 
 ```bash
-python evaluate.py --dry-run --scenario "code/fim 1"
+python benchmark/evaluate.py --dry-run --scenario "code/fim 1"
 ```
 
-`evaluate.py --dry-run` prints the plan and writes nothing. A `run.py` pass that skips loads and writes needs `DRY_RUN = True` in `config.py`. Put that flag back after the check.
+`benchmark/evaluate.py --dry-run` prints the plan and writes nothing. A `benchmark/run.py` pass that skips loads and writes needs `DRY_RUN = True` in `benchmark/config.py`. Put that flag back after the check.
 
-Run `models.py`, `scenarios.py`, `run.py`, `evaluate.py`, or `clean.py` only when the user asked for that run. They replace the active model list, call LM Studio, spend API credits, or archive and delete result files.
+Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, or `benchmark/clean.py` only when the user asked for that run. They replace the active model list, call LM Studio, spend API credits, or archive and delete result files.
 
 ## Layout
 
 Edit these:
 
-- `config.py`, `utils.py`, and the entry points `models.py`, `scenarios.py`, `run.py`, `clean.py`, `evaluate.py`
-- `plugins/`
+- `benchmark/config.py`, `benchmark/utils.py`, and the entry points `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/clean.py`, `benchmark/evaluate.py`
+- `benchmark/plugins/`
 - `documentation/`, `README.md`, `CHANGE.md`, `.env.example`
 - Scenario sources under `scenarios/`: `test.json`, `question*.md`, `system.md`, `inference.json`
+
+`frontend/src/` and `backend/src/` (`services/`, `db/`, `routes/`, `shell/`) are placeholders. Python scripts stay in `benchmark/`.
 
 The scripts rewrite these. Change the writer, or edit the one field the writer preserves:
 
@@ -109,18 +113,18 @@ Keep these aligned with the scripts: `README.md`, `documentation/get-started.md`
 Match the file you are editing.
 
 - Module docstring at the top. Entry points include a `Usage:` block and a `version` line.
-- Shared paths and defaults in `config.py`. Shared load, save, upsert, and table helpers in `utils.py`.
+- Shared paths and defaults in `benchmark/config.py`. Shared load, save, upsert, and table helpers in `benchmark/utils.py`.
 - Print one clear error line and raise `SystemExit`.
 - Read and write JSON with `utils.load_json` and `utils.save_json` (UTF-8, indent 2).
-- A new OpenAI-compatible backend is a new `BACKENDS` entry in `evaluate.py` with `"kind": "openai"` and its own `key_env`. A different protocol needs a class in `plugins/` that implements `EvaluationBackend.generate(messages)`, a `BACKENDS` entry, and a branch in `resolve_backend`. See `documentation/plugin.md`.
-- Stay on the standard library plus `requests` and `psutil`. `evaluate.py` parses `.env` itself.
-- Comments explain a constraint. The section banners in `config.py` stay as they are.
-- Windows is a development target. `plugins/grok_cli.py` writes the prompt to a temp file and calls `grok --prompt-file` because the Windows command line is about 32,767 characters. Anthropic requests send `EVAL_MAX_TOKENS`. The OpenAI-compatible backends do not.
+- A new OpenAI-compatible backend is a new `BACKENDS` entry in `benchmark/evaluate.py` with `"kind": "openai"` and its own `key_env`. A different protocol needs a class in `benchmark/plugins/` that implements `EvaluationBackend.generate(messages)`, a `BACKENDS` entry, and a branch in `resolve_backend`. See `documentation/plugin.md`.
+- Stay on the standard library plus `requests` and `psutil`. `benchmark/evaluate.py` parses `.env` itself.
+- Comments explain a constraint. The section banners in `benchmark/config.py` stay as they are.
+- Windows is a development target. `benchmark/plugins/grok_cli.py` writes the prompt to a temp file and calls `grok --prompt-file` because the Windows command line is about 32,767 characters. Anthropic requests send `EVAL_MAX_TOKENS`. The OpenAI-compatible backends do not.
 
 ## Leave these alone
 
 - Do not commit `.env`, `meta/`, `archive/`, `todo.md`, or `__pycache__/`.
-- Do not put API keys or machine secrets in `config.py` or in docs.
+- Do not put API keys or machine secrets in `benchmark/config.py` or in docs.
 - Do not gitignore `results/` as a whole. The personal folders in `.gitignore` stay ignored.
 - Do not delete or rewrite `results/` or `archive/` as a cleanup. `clean.py` is the removal path, and only when the user asks.
 - Do not change `DRY_RUN`, `FORCE_MODE`, `EVAL_BACKEND`, or `EVAL_MODEL` and leave them that way.

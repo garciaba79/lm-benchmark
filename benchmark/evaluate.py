@@ -13,15 +13,15 @@ results.json. test.md gets an evaluation status section.
 The backend and model come from config.py. The API key is the one named for
 that backend in .env.
 
-Usage:
-  python evaluate.py                                        # all scenarios (update mode)
-  python evaluate.py --scenario logic/snail
-  python evaluate.py --force                                # re-evaluate everything
-  python evaluate.py --dry-run
-  python evaluate.py --batch-size 3
+Usage (from the repository root):
+  python benchmark/evaluate.py                                        # all scenarios (update mode)
+  python benchmark/evaluate.py --scenario logic/snail
+  python benchmark/evaluate.py --force                                # re-evaluate everything
+  python benchmark/evaluate.py --dry-run
+  python benchmark/evaluate.py --batch-size 3
 
 evaluate.py
-version 0.3.0
+version 0.3.1
 """
 
 import argparse
@@ -77,8 +77,8 @@ DEBUG = False
 
 
 def load_dotenv():
-    """Load .env if present (simple key=value, no external dependency)."""
-    env_path = Path(".env")
+    """Load the repository-root .env if present (simple key=value, no external dependency)."""
+    env_path = config.ENV_PATH
     if not env_path.exists():
         return
     for line in env_path.read_text(encoding="utf-8").splitlines():

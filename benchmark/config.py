@@ -34,9 +34,15 @@ SCENARIOS_SUMMARY_PROMPT = """Provide a simple summary for the test scenarios. M
 # ==========================================
 # PATHS
 # ==========================================
-SCENARIOS_DIR = Path("scenarios")                       # Folder containing one subfolder per test scenario
-RESULTS_DIR = Path("results")                           # Folder where per-scenario results, stats, and snapshots are written
-ARCHIVE_DIR = Path("archive")
+# This file lives in benchmark/. Scenarios, results, archive, meta, and
+# documentation stay at the repository root. Resolve from __file__ so a run
+# from any working directory still uses those same root folders.
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+SCENARIOS_DIR = REPO_ROOT / "scenarios"                 # Folder containing one subfolder per test scenario
+RESULTS_DIR = REPO_ROOT / "results"                     # Folder where per-scenario results, stats, and snapshots are written
+ARCHIVE_DIR = REPO_ROOT / "archive"
+ENV_PATH = REPO_ROOT / ".env"                           # Optional secrets. Copy .env.example to this path.
 
 TEST_JSON = "test.json"                                 # Per scenario metadata (name, description, system_prompt flag, notes)
 
@@ -50,7 +56,7 @@ ROOT_STATS_MD = RESULTS_DIR / "stats.md"                # Readable system-wide s
 INFERENCE_PATH = SCENARIOS_DIR / "inference.json"       # Optional inference settings (context, temperature, top_p, etc.) used when USE_CUSTOM_INFER is True
 SYSTEM_PROMPT_PATH = SCENARIOS_DIR / "system.md"        # Fallback system prompt used if a scenario does not have its own system.md
 
-HARDWARE_PATH = Path("meta/hardware.json")              # Static hardware snapshot written at the start of each run
+HARDWARE_PATH = REPO_ROOT / "meta" / "hardware.json"    # Static hardware snapshot written at the start of each run
 
 # ==========================================
 # RUN SETTINGS
@@ -101,7 +107,7 @@ EVAL_BACKEND = "grok_api"
 EVAL_BATCH_SIZE = 5
 
 # Path to the scoring instructions, sent with every batch.
-EVAL_INSTRUCTIONS_PATH = Path("documentation/instructions.md")
+EVAL_INSTRUCTIONS_PATH = REPO_ROOT / "documentation" / "instructions.md"
 
 # Sent with the current results JSON and the new transcripts.
 EVAL_BATCH_PROMPT = """Here is the current results JSON. Score the new transcripts. Return the full JSON object, including every model already in the JSON and every new model."""

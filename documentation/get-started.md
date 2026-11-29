@@ -4,41 +4,43 @@ How to set up a run, how the question folders and saved answers are laid out, an
 
 ## Setup
 
-- Python 3.14. `config.py` exits on import if the interpreter is older.
+- Python 3.14. `benchmark/config.py` exits on import if the interpreter is older.
 - LM Studio, with the local server running. The default address is `http://localhost:1234`.
 - `requests` and `psutil`. The RAM readings use `psutil`.
 
+Python scripts and plugins live in `benchmark/`. Run the commands below from the repository root. `scenarios/`, `results/`, `archive/`, `meta/`, and `documentation/` stay at the root. `benchmark/config.py` resolves those folders from the repository root.
+
 ```bash
-pip install -r requirements.txt
+pip install -r benchmark/requirements.txt
 ```
 
-Copy `.env.example` to `.env` when you want cloud scores. Public settings stay in `config.py`. The default backend reads `GROK_API_KEY` only.
+Copy `.env.example` to `.env` when you want cloud scores. Public settings stay in `benchmark/config.py`. The default backend reads `GROK_API_KEY` only. `evaluate.py` reads that `.env` from the repository root.
 
 ## First run
 
 1. Start the LM Studio server.
-2. Edit `config.py` if you need a different base URL, token, or helper model.
-3. Run `python models.py`. That replaces `scenarios/models.json` with the LLMs currently installed. Edit that file if you want a smaller set. Those edits last until the next `models.py` run.
-4. Run `python scenarios.py`.
+2. Edit `benchmark/config.py` if you need a different base URL, token, or helper model.
+3. Run `python benchmark/models.py`. That replaces `scenarios/models.json` with the LLMs currently installed. Edit that file if you want a smaller set. Those edits last until the next `models.py` run.
+4. Run `python benchmark/scenarios.py`.
 5. Set the mode for each set of questions in `scenarios/scenarios.json`. A new one starts as `update`. Later scans keep the mode you set.
-6. Run `python run.py`.
-7. Rank the finished runs with `python evaluate.py`.
+6. Run `python benchmark/run.py`.
+7. Rank the finished runs with `python benchmark/evaluate.py`.
 
-`models.py`, `scenarios.py`, and `run.py` take no flags. `run.py` follows `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `config.py`. `evaluate.py` accepts `--scenario`, `--force`, `--dry-run`, and `--batch-size`.
+`models.py`, `scenarios.py`, and `run.py` take no flags. `run.py` follows `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `benchmark/config.py`. `evaluate.py` accepts `--scenario`, `--force`, `--dry-run`, and `--batch-size`.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `python models.py` | Writes `scenarios/models.json` from the LLMs installed in LM Studio. No flags. |
-| `python scenarios.py` | Rebuilds the list of question folders and keeps each mode. No flags. |
-| `python run.py` | Loads each model, asks the questions, and saves the answers. No flags. `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` are in `config.py`. |
-| `python evaluate.py` | Sends the saved answers to a cloud model and writes the scores. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
-| `python clean.py` | Archives models you have removed, then can delete those saved runs. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `config.py`. |
+| `python benchmark/models.py` | Writes `scenarios/models.json` from the LLMs installed in LM Studio. No flags. |
+| `python benchmark/scenarios.py` | Rebuilds the list of question folders and keeps each mode. No flags. |
+| `python benchmark/run.py` | Loads each model, asks the questions, and saves the answers. No flags. `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` are in `benchmark/config.py`. |
+| `python benchmark/evaluate.py` | Sends the saved answers to a cloud model and writes the scores. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
+| `python benchmark/clean.py` | Archives models you have removed, then can delete those saved runs. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `benchmark/config.py`. |
 
 ## Configuration
 
-All shared settings live in `config.py`.
+All shared settings live in `benchmark/config.py`.
 
 ### Connection
 
@@ -90,7 +92,7 @@ These are the defaults used by `clean.py` when you run it with no arguments.
 
 ## Modes
 
-Modes are set per set of questions in `scenarios/scenarios.json`. `FORCE_MODE` in `config.py` overrides every one of them when it is set.
+Modes are set per set of questions in `scenarios/scenarios.json`. `FORCE_MODE` in `benchmark/config.py` overrides every one of them when it is set.
 
 | Mode | Behavior |
 |------|----------|
@@ -159,7 +161,7 @@ On load, `run.py` asks LM Studio to echo the load config (`POST /api/v1/models/l
 
 1. `load_config.context_length` from that response, which is the context the loaded model is actually using
 2. `context_length` in the winning `inference.json`
-3. `DEFAULT_CONTEXT_LENGTH` in `config.py` (16384)
+3. `DEFAULT_CONTEXT_LENGTH` in `benchmark/config.py` (16384)
 
 The percent on a chat stats line is `total_tokens` from that reply divided by this context length. It is how full the window is after the reply. It is not a separate field from LM Studio. `GET /api/v1/models` also reports `loaded_instances[].config.context_length` for models that are already loaded. The runner uses the load response, because that is the context it just requested.
 
@@ -178,19 +180,19 @@ Before any load the script lists currently loaded models via the LM Studio API a
 1. Create a folder under `scenarios/` (spaces, dashes, or underscores are fine; nested groups are allowed).
 2. Add `test.json` and at least `question1.md`.
 3. Optionally add `system.md` or `inference.json` at any level.
-4. Run `python scenarios.py`.
-5. Set the mode in `scenarios/scenarios.json` and run `python run.py`.
+4. Run `python benchmark/scenarios.py`.
+5. Set the mode in `scenarios/scenarios.json` and run `python benchmark/run.py`.
 
 ## Cleaning and archiving
 
 `clean.py` does not run `models.py`. It reads the active list you already have. If that file is missing or has no model keys, it stops and leaves the results alone.
 
 ```bash
-python clean.py                 # defaults in config.py: archive, then clean
-python clean.py archive         # copy removed-model data only
-python clean.py clean           # archive, then remove result files and update stats
-python clean.py results         # archive, then remove the conversation files
-python clean.py stats           # archive, then update stats and model lists
+python benchmark/clean.py                 # defaults in benchmark/config.py: archive, then clean
+python benchmark/clean.py archive         # copy removed-model data only
+python benchmark/clean.py clean           # archive, then remove result files and update stats
+python benchmark/clean.py results         # archive, then remove the conversation files
+python benchmark/clean.py stats           # archive, then update stats and model lists
 ```
 
 A command that removes live records archives first. Passing a word turns on only that action, and the removal actions still archive before they delete.

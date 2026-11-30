@@ -35,9 +35,19 @@ Copy `.env.example` to `.env` when you want cloud scores. Public settings stay i
 | `python benchmark/models.py` | Writes `scenarios/models.json` from the LLMs installed in LM Studio. No flags. |
 | `python benchmark/scenarios.py` | Rebuilds the list of question folders and keeps each mode. No flags. |
 | `python benchmark/run.py` | Loads each model, asks the questions, and saves the answers. No flags. `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` are in `benchmark/config.py`. |
+| `pnpm benchmark` | Same pass as `run.py`. Pass flags on the command (`pnpm benchmark --dry-run --scenario "bug/cam parsing"`). |
 | `python benchmark/evaluate.py` | Sends the saved answers to a cloud model and writes the scores. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
-| `pnpm evaluate` | Same score run as `evaluate.py`. Pass flags after `--`. Does not include `grok_cli`. A batch is written only after it succeeds. |
+| `pnpm evaluate` | Same score run as `evaluate.py`. Pass flags on the command (`pnpm evaluate --dry-run`). Does not include `grok_cli`. A batch is written only after it succeeds. |
 | `python benchmark/clean.py` | Archives models you have removed, then can delete those saved runs. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `benchmark/config.py`. |
+
+The Node scripts in `package.json` are `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate`. `pnpm benchmark` is the same pass as `python benchmark/run.py`. This repo uses pnpm 9.15.0. Modern pnpm forwards arguments directly; do not use the extra `--` separator when calling the package scripts. A bare `--` is handed to `tsx`, which exits with `Unknown option: --` before `.env` is applied.
+
+```bash
+pnpm models --dry-run
+pnpm scenarios --dry-run
+pnpm benchmark --dry-run --scenario "bug/cam parsing"
+pnpm evaluate --scenario "function/fetch weather"
+```
 
 ## Configuration
 

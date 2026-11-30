@@ -43,8 +43,9 @@ Copy `.env.example` to `.env` in the repository root when a cloud evaluation nee
 | `python benchmark/models.py` | Replaces `scenarios/models.json` with the LLMs currently in LM Studio (`type` `llm` only). Discards hand edits. No flags. |
 | `python benchmark/scenarios.py` | Rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`. Keeps each scenario's `mode`. May rewrite `scenarios/info.md` when `HELPER_MODEL` is set. No flags. |
 | `python benchmark/run.py` | Unloads every model currently loaded in LM Studio, runs the tests, and writes result files. No flags. Controlled by `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `benchmark/config.py`. Calls `benchmark/scenarios.py` when finished. |
+| `pnpm benchmark` | Node pass for the same work. Flags on the command: `--dry-run`, `--scenario`, `--force-mode`. |
 | `python benchmark/evaluate.py` | Sends transcripts to the cloud backend and rewrites the score files. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
-| `pnpm evaluate` | Node score run. Same flags as `evaluate.py`, passed after `--`. Does not include `grok_cli`. A batch is written only after it succeeds. |
+| `pnpm evaluate` | Node score run. Same flags as `evaluate.py`, on the command (`pnpm evaluate --dry-run`). Does not include `grok_cli`. A batch is written only after it succeeds. |
 | `python benchmark/clean.py` | Archives historic models absent from the active list, then can delete those live records. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `benchmark/config.py` (archive then clean). |
 | `python -m py_compile benchmark/<file>` | Syntax check only. |
 
@@ -56,7 +57,16 @@ python benchmark/evaluate.py --dry-run --scenario "code/fim 1"
 
 `benchmark/evaluate.py --dry-run` prints the plan and writes nothing. A `benchmark/run.py` pass that skips loads and writes needs `DRY_RUN = True` in `benchmark/config.py`. Put that flag back after the check.
 
-Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, `benchmark/clean.py`, or the Node commands `pnpm models`, `pnpm scenarios`, `pnpm run run`, and `pnpm evaluate` only when the user asked for that run. They replace the active model list, call LM Studio, spend API credits, or archive and delete result files.
+Modern pnpm forwards arguments directly. Do not use the extra `--` separator when calling the package scripts (`pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`). This repo uses pnpm 9.15.0. A bare `--` is passed to `tsx`, which exits with `Unknown option: --` before `.env` is applied.
+
+```bash
+pnpm models --dry-run
+pnpm scenarios --dry-run
+pnpm benchmark --dry-run --scenario "bug/cam parsing"
+pnpm evaluate --scenario "function/fetch weather"
+```
+
+Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, `benchmark/clean.py`, or the Node commands `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` only when the user asked for that run. They replace the active model list, call LM Studio, spend API credits, or archive and delete result files.
 
 ## Layout
 

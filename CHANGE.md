@@ -2,6 +2,10 @@
 
 ## 2026-11-30
 
+### Node folder layout
+
+Services, shell commands, `db/`, and `routes/` live directly under `backend/`. The React app folder is `frontend/`. `tests/backend/` and `tests/frontend/` are empty. The root `package.json` scripts are `lint`, `lint:fix`, `format`, `typecheck`, `test`, `test:backend`, and `test:frontend`. There is no build script.
+
 ### Node run and evaluate safeguards
 
 `pnpm benchmark` treats a missing, null, or non-string chat reply as a failed unit and does not write that transcript. An empty string from the model is still a successful turn. Previous files for that scenario stay in place.
@@ -20,11 +24,11 @@ Node JSON writes whole numbers as integers. Context percent, stats lines, and du
 
 ### Benchmark service folder
 
-The benchmark service lives in `backend/src/services/benchmark`. The shell stays `backend/src/shell/benchmark.ts`, and the service function stays `run`.
+The benchmark service lives in `backend/services/benchmark`. The shell stays `backend/shell/benchmark.ts`, and the service function stays `run`.
 
 ### Node benchmark command
 
-The package script `run` is now `benchmark`. The shell file is `backend/src/shell/benchmark.ts`. `pnpm benchmark` does the same work as `python benchmark/run.py`. The service function stays `run`, matching the other shells. `benchmark:test` loads `.env.test`.
+The package script `run` is now `benchmark`. The shell file is `backend/shell/benchmark.ts`. `pnpm benchmark` does the same work as `python benchmark/run.py`. The service function stays `run`, matching the other shells. `benchmark:test` loads `.env.test`.
 
 ### Package script arguments
 
@@ -32,7 +36,7 @@ Modern pnpm forwards arguments directly. Do not use the extra `--` separator whe
 
 ### Node evaluate command
 
-`pnpm evaluate` does the same work as `python benchmark/evaluate.py`. It sends each scenario's transcripts to the cloud backend in `backend/src/services/config.ts`, one batch at a time, and writes `results.json`, `results.md`, the judge conversation, `evaluation.json`, and the evaluation status in `test.md` only after that batch succeeds. A failed batch leaves the previous files in place. `--force` starts a new score table in memory and replaces the files only after the first batch succeeds. `pnpm evaluate --dry-run` prints the plan and does not call the cloud API or write files. `--scenario` limits the run to one results folder. `--batch-size` overrides the batch size.
+`pnpm evaluate` does the same work as `python benchmark/evaluate.py`. It sends each scenario's transcripts to the cloud backend in `backend/services/config.ts`, one batch at a time, and writes `results.json`, `results.md`, the judge conversation, `evaluation.json`, and the evaluation status in `test.md` only after that batch succeeds. A failed batch leaves the previous files in place. `--force` starts a new score table in memory and replaces the files only after the first batch succeeds. `pnpm evaluate --dry-run` prints the plan and does not call the cloud API or write files. `--scenario` limits the run to one results folder. `--batch-size` overrides the batch size.
 
 The Node command does not include the Grok CLI backend. `grok_cli` stays on `python benchmark/evaluate.py`.
 
@@ -50,7 +54,7 @@ The Node command does not include the Grok CLI backend. `grok_cli` stays on `pyt
 
 `pnpm models` does the same work as `python benchmark/models.py`. It fetches the LLMs from LM Studio, estimates parameter size the same way, sorts by parameter size, then name, then file size, and replaces `scenarios/models.json` only after that list is complete. A failed fetch or a failed write leaves the previous file in place. `pnpm models --dry-run` prints the plan and does not call LM Studio or write the file.
 
-The shell starts the models service and prints its log lines. Non-secret settings live in `backend/src/services/config.ts`. The LM Studio URL, `API_TOKEN`, `EVAL_BASE_URL`, and the cloud API keys are read from the environment. The default scripts load `.env`. The `:test` scripts load `.env.test`.
+The shell starts the models service and prints its log lines. Non-secret settings live in `backend/services/config.ts`. The LM Studio URL, `API_TOKEN`, `EVAL_BASE_URL`, and the cloud API keys are read from the environment. The default scripts load `.env`. The `:test` scripts load `.env.test`.
 
 ### Development Plan
 
@@ -60,7 +64,7 @@ Starting on making changes to migrate the application from Python to NodeJS.
 
 Python scripts, plugins, and `requirements.txt` now live in `benchmark/`. `scenarios/`, `results/`, `archive/`, `meta/`, and `documentation/` stay at the repository root. `benchmark/config.py` resolves those folders from the repository root, so a run from any working directory uses the same files. `run.py` and `clean.py` call the `scenarios.py` next to them. `evaluate.py` reads `.env` from the repository root.
 
-`frontend/src/` and `backend/src/` (`services/`, `db/`, `routes/`, `shell/`) are empty folders for the Node app.
+`frontend/` and `backend/` (`services/`, `db/`, `routes/`, `shell/`) are empty folders for the Node app.
 
 ## 2026-11-25
 

@@ -5,7 +5,7 @@ import type { ApiKeyName } from "./apiKeys.js";
 import { messages } from "./messages.js";
 
 const sourceDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(sourceDir, "../../..");
+const repoRoot = path.resolve(sourceDir, "../..");
 
 export const scenarioModes = ["none", "update", "refresh"] as const;
 export type ScenarioMode = (typeof scenarioModes)[number];

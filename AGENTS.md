@@ -12,7 +12,7 @@ Python 3.14 scripts ask the local models in LM Studio a series of questions, sav
 
 `benchmark/config.py` exits on import if the interpreter is older than 3.14. Dependencies are `requests` and `psutil`.
 
-`frontend/src/` is reserved for the React app. `backend/src/` holds the Node services and shell commands. Python in `benchmark/` remains the working benchmark until the Node version is reliable.
+`frontend/` is reserved for the React app. `backend/` holds the Node services and shell commands. Python in `benchmark/` remains the working benchmark until the Node version is reliable.
 
 ## Docs
 
@@ -79,7 +79,7 @@ Edit these:
 - `documentation/`, `README.md`, `CHANGE.md`, `.env.example`
 - Scenario sources under `scenarios/`: `test.json`, `question*.md`, `system.md`, `inference.json`
 
-`frontend/src/` and `backend/src/` (`services/`, `db/`, `routes/`, `shell/`) are placeholders. Python scripts stay in `benchmark/`.
+`frontend/` and `backend/` (`services/`, `db/`, `routes/`, `shell/`) hold the Node app. `tests/backend/` and `tests/frontend/` are empty. Python scripts stay in `benchmark/`.
 
 The scripts rewrite these. Change the writer, or edit the one field the writer preserves:
 

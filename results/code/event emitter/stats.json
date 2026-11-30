@@ -1,0 +1,647 @@
+{
+  "scenario": "code/event emitter",
+  "run_time": "2026-11-30T14:05:25.603Z",
+  "overall_seconds": 799.8400780000001,
+  "models": [
+    {
+      "key": "lfm2.5-230m",
+      "display_name": "LFM2.5 230M",
+      "params": "230M",
+      "quant": "Q5_K_M",
+      "size_gb": 0.16,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 1046.2657862405197,
+      "total_seconds": 0.564302,
+      "question_times": [
+        0.564302
+      ],
+      "scenario": "code/event emitter",
+      "file": "lfm2.5-230m.md"
+    },
+    {
+      "key": "lfm2.5-350m",
+      "display_name": "LFM2.5 350M",
+      "params": "350M",
+      "quant": "Q5_K_M",
+      "size_gb": 0.24,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 840.7676015660098,
+      "total_seconds": 0.5486420000000001,
+      "question_times": [
+        0.5486420000000001
+      ],
+      "scenario": "code/event emitter",
+      "file": "lfm2.5-350m.md"
+    },
+    {
+      "key": "lfm2.5-1.2b-instruct",
+      "display_name": "LFM2.5 1.2B Instruct",
+      "params": "1.2B",
+      "quant": "Q5_K_M",
+      "size_gb": 0.79,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 555.5903533896299,
+      "total_seconds": 1.32342,
+      "question_times": [
+        1.32342
+      ],
+      "scenario": "code/event emitter",
+      "file": "lfm2.5-1.2b-instruct.md"
+    },
+    {
+      "key": "lfm2.5-1.2b-thinking",
+      "display_name": "LFM2.5 1.2B Thinking",
+      "params": "1.2B",
+      "quant": "Q5_K_M",
+      "size_gb": 0.79,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 497.36616090043185,
+      "total_seconds": 12.009329,
+      "question_times": [
+        12.009329
+      ],
+      "scenario": "code/event emitter",
+      "file": "lfm2.5-1.2b-thinking.md"
+    },
+    {
+      "key": "qwen2.5-coder-1.5b-instruct",
+      "display_name": "Qwen2.5 Coder 1.5B Instruct",
+      "params": "1.5B",
+      "quant": "Q4_K_M",
+      "size_gb": 0.92,
+      "context": "8K",
+      "context_length": 8192,
+      "avg_tps": 285.22252713408045,
+      "total_seconds": 2.3449370000000003,
+      "question_times": [
+        2.3449370000000003
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen2.5-coder-1.5b-instruct.md"
+    },
+    {
+      "key": "lfm2.5-2.6b",
+      "display_name": "LFM2.5 2.6B",
+      "params": "2.7B",
+      "quant": "Q5_K_M",
+      "size_gb": 1.81,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 278.8051132735759,
+      "total_seconds": 8.312397,
+      "question_times": [
+        8.312397
+      ],
+      "scenario": "code/event emitter",
+      "file": "lfm2.5-2.6b.md"
+    },
+    {
+      "key": "lfm2.5-vl-3b",
+      "display_name": "LFM2.5 VL 3B",
+      "params": "3B",
+      "quant": "Q5_K_M",
+      "size_gb": 2.6,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 279.92608343204455,
+      "total_seconds": 2.1012109999999997,
+      "question_times": [
+        2.1012109999999997
+      ],
+      "scenario": "code/event emitter",
+      "file": "lfm2.5-vl-3b.md"
+    },
+    {
+      "key": "ministral-3-3b-instruct-2512",
+      "display_name": "Ministral 3 3B Instruct 2512",
+      "params": "3B",
+      "quant": "Q4_K_M",
+      "size_gb": 2.78,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 229.00091345605404,
+      "total_seconds": 3.6266220000000002,
+      "question_times": [
+        3.6266220000000002
+      ],
+      "scenario": "code/event emitter",
+      "file": "ministral-3-3b-instruct-2512.md"
+    },
+    {
+      "key": "ministral-3-3b-reasoning-2512",
+      "display_name": "Ministral 3 3B Reasoning 2512",
+      "params": "3B",
+      "quant": "Q5_K_M",
+      "size_gb": 2.3,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 209.76516418901707,
+      "total_seconds": 4.544509,
+      "question_times": [
+        4.544509
+      ],
+      "scenario": "code/event emitter",
+      "file": "ministral-3-3b-reasoning-2512.md"
+    },
+    {
+      "key": "nvidia/nemotron-3-nano-4b",
+      "display_name": "Nemotron 3 Nano 4B",
+      "params": "4.0B",
+      "quant": "Q4_K_M",
+      "size_gb": 2.64,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 222.32158826685745,
+      "total_seconds": 10.231796999999998,
+      "question_times": [
+        10.231796999999998
+      ],
+      "scenario": "code/event emitter",
+      "file": "nvidia-nemotron-3-nano-4b.md"
+    },
+    {
+      "key": "qwen3.5-4b",
+      "display_name": "Qwen3.5 4B",
+      "params": "4B",
+      "quant": "Q4_K_M",
+      "size_gb": 3.15,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 173.48154502176126,
+      "total_seconds": 7.177865,
+      "question_times": [
+        7.177865
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen3.5-4b.md"
+    },
+    {
+      "key": "google/gemma-4-e2b",
+      "display_name": "Gemma 4 E2B",
+      "params": "4.6B",
+      "quant": "Q4_K_M",
+      "size_gb": 4.11,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 206.50705069680447,
+      "total_seconds": 8.438683,
+      "question_times": [
+        8.438683
+      ],
+      "scenario": "code/event emitter",
+      "file": "google-gemma-4-e2b.md"
+    },
+    {
+      "key": "falcon-h1-7b-instruct",
+      "display_name": "Falcon H1 7B Instruct",
+      "params": "7B",
+      "quant": "Q5_K_M",
+      "size_gb": 5.02,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 101.67575020405309,
+      "total_seconds": 9.869024,
+      "question_times": [
+        9.869024
+      ],
+      "scenario": "code/event emitter",
+      "file": "falcon-h1-7b-instruct.md"
+    },
+    {
+      "key": "falcon-h1r-7b",
+      "display_name": "Falcon H1R 7B",
+      "params": "7B",
+      "quant": "Q5_K_M",
+      "size_gb": 5.02,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 97.52827705437646,
+      "total_seconds": 164.143964,
+      "question_times": [
+        164.143964
+      ],
+      "scenario": "code/event emitter",
+      "file": "falcon-h1r-7b.md"
+    },
+    {
+      "key": "qwen2.5-coder-7b-instruct",
+      "display_name": "Qwen2.5 Coder 7B Instruct",
+      "params": "7B",
+      "quant": "Q4_K_M",
+      "size_gb": 4.36,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 140.92285540353515,
+      "total_seconds": 3.4481529999999996,
+      "question_times": [
+        3.4481529999999996
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen2.5-coder-7b-instruct.md"
+    },
+    {
+      "key": "mamba-codestral-7b-v0.1",
+      "display_name": "Mamba Codestral 7B v0.1",
+      "params": "7.3B",
+      "quant": "IQ4_XS",
+      "size_gb": 3.65,
+      "context": "32K",
+      "context_length": 32768,
+      "avg_tps": 146.91943550816725,
+      "total_seconds": 4.466751,
+      "question_times": [
+        4.466751
+      ],
+      "scenario": "code/event emitter",
+      "file": "mamba-codestral-7b-v0.1.md"
+    },
+    {
+      "key": "google/gemma-4-e4b",
+      "display_name": "Gemma 4 E4B",
+      "params": "7.5B",
+      "quant": "Q4_K_M",
+      "size_gb": 5.89,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 142.41698103013758,
+      "total_seconds": 15.411075,
+      "question_times": [
+        15.411075
+      ],
+      "scenario": "code/event emitter",
+      "file": "google-gemma-4-e4b.md"
+    },
+    {
+      "key": "deepseek-coder-6.7b-instruct",
+      "display_name": "Deepseek Coder 6.7B Instruct",
+      "params": "8B",
+      "quant": "Q4_K_M",
+      "size_gb": 3.8,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 134.62530145120485,
+      "total_seconds": 4.751399,
+      "question_times": [
+        4.751399
+      ],
+      "scenario": "code/event emitter",
+      "file": "deepseek-coder-6.7b-instruct.md"
+    },
+    {
+      "key": "granite-4.1-8b",
+      "display_name": "Granite 4.1 8B",
+      "params": "8B",
+      "quant": "Q4_K_M",
+      "size_gb": 4.98,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 121.21480669753348,
+      "total_seconds": 4.837012,
+      "question_times": [
+        4.837012
+      ],
+      "scenario": "code/event emitter",
+      "file": "granite-4.1-8b.md"
+    },
+    {
+      "key": "lfm2.5-8b-a1b",
+      "display_name": "LFM2.5 8B A1B",
+      "params": "32x959M",
+      "quant": "Q5_K_M",
+      "size_gb": 5.62,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 375.3489544014403,
+      "total_seconds": 8.683588000000002,
+      "question_times": [
+        8.683588000000002
+      ],
+      "scenario": "code/event emitter",
+      "file": "lfm2.5-8b-a1b.md"
+    },
+    {
+      "key": "ministral-3-8b-instruct-2512",
+      "display_name": "Ministral 3 8B Instruct 2512",
+      "params": "8B",
+      "quant": "Q4_K_M",
+      "size_gb": 5.64,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 123.06415075705672,
+      "total_seconds": 7.8987799999999995,
+      "question_times": [
+        7.8987799999999995
+      ],
+      "scenario": "code/event emitter",
+      "file": "ministral-3-8b-instruct-2512.md"
+    },
+    {
+      "key": "essentialai/rnj-1",
+      "display_name": "Rnj 1",
+      "params": "8.3B",
+      "quant": "Q4_K_M",
+      "size_gb": 4.76,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 123.83308103298576,
+      "total_seconds": 3.616688,
+      "question_times": [
+        3.616688
+      ],
+      "scenario": "code/event emitter",
+      "file": "essentialai-rnj-1.md"
+    },
+    {
+      "key": "deepseek-v4-pro-qwen3.5-9b-uncensored-heretic",
+      "display_name": "DeepSeek v4 Pro Qwen3.5 9B UNCENSORED Heretic",
+      "params": "9B",
+      "quant": "Q4_K_M",
+      "size_gb": 6.24,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 189.73243080094485,
+      "total_seconds": 6.463532,
+      "question_times": [
+        6.463532
+      ],
+      "scenario": "code/event emitter",
+      "file": "deepseek-v4-pro-qwen3.5-9b-uncensored-heretic.md"
+    },
+    {
+      "key": "nvidia_nvidia-nemotron-nano-9b-v2",
+      "display_name": "Nvidia NVIDIA Nemotron Nano 9B v2",
+      "params": "9B",
+      "quant": "Q5_K_M",
+      "size_gb": 6.58,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 101.55382865671221,
+      "total_seconds": 39.132760000000005,
+      "question_times": [
+        39.132760000000005
+      ],
+      "scenario": "code/event emitter",
+      "file": "nvidia_nvidia-nemotron-nano-9b-v2.md"
+    },
+    {
+      "key": "ornith-1.5-9b",
+      "display_name": "Ornith 1.5 9B",
+      "params": "9B",
+      "quant": "Q4_K_M",
+      "size_gb": 6.24,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 174.0025888347961,
+      "total_seconds": 6.39409,
+      "question_times": [
+        6.39409
+      ],
+      "scenario": "code/event emitter",
+      "file": "ornith-1.5-9b.md"
+    },
+    {
+      "key": "qwen/qwen3.5-9b",
+      "display_name": "Qwen3.5 9B",
+      "params": "9B",
+      "quant": "Q4_K_M",
+      "size_gb": 6.1,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 117.99086002641567,
+      "total_seconds": 36.911593999999994,
+      "question_times": [
+        36.911593999999994
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen-qwen3.5-9b.md"
+    },
+    {
+      "key": "qwen3.5-9b-the-defiant-fable-uncensored-heretic-neo-imatrix-max-mtp",
+      "display_name": "Qwen3.5 9B The Defiant Fable Uncnr Heretic NEO MAX",
+      "params": "9B",
+      "quant": "Q4_K_S",
+      "size_gb": 7.8,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 104.0346956382882,
+      "total_seconds": 15.059866,
+      "question_times": [
+        15.059866
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen3.5-9b-the-defiant-fable-uncensored-heretic-neo-imatrix-max-mtp.md"
+    },
+    {
+      "key": "google/gemma-4-12b",
+      "display_name": "Gemma 4 12B",
+      "params": "12B",
+      "quant": "Q4_K_M",
+      "size_gb": 7.04,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 79.28950423974112,
+      "total_seconds": 14.503997000000002,
+      "question_times": [
+        14.503997000000002
+      ],
+      "scenario": "code/event emitter",
+      "file": "google-gemma-4-12b.md"
+    },
+    {
+      "key": "qwen/qwen2.5-coder-14b",
+      "display_name": "Qwen2.5 Coder 14B",
+      "params": "14B",
+      "quant": "Q4_K_M",
+      "size_gb": 8.37,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 74.19051725343282,
+      "total_seconds": 7.184248999999999,
+      "question_times": [
+        7.184248999999999
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen-qwen2.5-coder-14b.md"
+    },
+    {
+      "key": "qwen/qwen3-14b",
+      "display_name": "Qwen3 14B",
+      "params": "14B",
+      "quant": "Q4_K_M",
+      "size_gb": 8.38,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 73.75553166487487,
+      "total_seconds": 9.768634,
+      "question_times": [
+        9.768634
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen-qwen3-14b.md"
+    },
+    {
+      "key": "microsoft/phi-4",
+      "display_name": "Phi 4",
+      "params": "15B",
+      "quant": "Q4_K_M",
+      "size_gb": 8.43,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 75.52551138080125,
+      "total_seconds": 10.044232,
+      "question_times": [
+        10.044232
+      ],
+      "scenario": "code/event emitter",
+      "file": "microsoft-phi-4.md"
+    },
+    {
+      "key": "openai/gpt-oss-20b",
+      "display_name": "GPT-OSS 20B",
+      "params": "20B",
+      "quant": "MXFP4",
+      "size_gb": 11.28,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 107.38642986827796,
+      "total_seconds": 13.030885,
+      "question_times": [
+        13.030885
+      ],
+      "scenario": "code/event emitter",
+      "file": "openai-gpt-oss-20b.md"
+    },
+    {
+      "key": "liquid/lfm2-24b-a2b",
+      "display_name": "Lfm2 24B A2B",
+      "params": "64x1.3B",
+      "quant": "Q4_K_M",
+      "size_gb": 13.43,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 110.4203112971933,
+      "total_seconds": 6.886106,
+      "question_times": [
+        6.886106
+      ],
+      "scenario": "code/event emitter",
+      "file": "liquid-lfm2-24b-a2b.md"
+    },
+    {
+      "key": "lfm2.5-24b-a2b",
+      "display_name": "LFM2.5 24B A2B",
+      "params": "64x1.4B",
+      "quant": "Q4_K_M",
+      "size_gb": 13.53,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 93.23857769372412,
+      "total_seconds": 84.486191,
+      "question_times": [
+        84.486191
+      ],
+      "scenario": "code/event emitter",
+      "file": "lfm2.5-24b-a2b.md"
+    },
+    {
+      "key": "google/gemma-4-26b-a4b-qat",
+      "display_name": "Gemma 4 26B A4B QAT",
+      "params": "26B-A4B",
+      "quant": "Q4_0",
+      "size_gb": 14.56,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 52.66343989988517,
+      "total_seconds": 21.280922000000004,
+      "question_times": [
+        21.280922000000004
+      ],
+      "scenario": "code/event emitter",
+      "file": "google-gemma-4-26b-a4b-qat.md"
+    },
+    {
+      "key": "qwen/qwen3.8-27b",
+      "display_name": "Qwen3.8 27B",
+      "params": "27B",
+      "quant": "Q4_K_M",
+      "size_gb": 16.52,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 19.044506984692493,
+      "total_seconds": 36.44736199999999,
+      "question_times": [
+        36.44736199999999
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen-qwen3.8-27b.md"
+    },
+    {
+      "key": "unsloth/qwen3.8-27b",
+      "display_name": "Qwen3.8 27B UD",
+      "params": "27B",
+      "quant": "Q3_K_XL",
+      "size_gb": 13.11,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 15.490574450711344,
+      "total_seconds": 59.039638999999994,
+      "question_times": [
+        59.039638999999994
+      ],
+      "scenario": "code/event emitter",
+      "file": "unsloth-qwen3.8-27b.md"
+    },
+    {
+      "key": "qwen/qwen3-coder-30b",
+      "display_name": "Qwen3 Coder 30B",
+      "params": "30B-A3B",
+      "quant": "Q4_K_M",
+      "size_gb": 17.35,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 49.71022274832854,
+      "total_seconds": 13.491658,
+      "question_times": [
+        13.491658
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen-qwen3-coder-30b.md"
+    },
+    {
+      "key": "qwen2.5-coder-32b-instruct",
+      "display_name": "Qwen2.5 Coder 32B Instruct",
+      "params": "32B",
+      "quant": "Q4_K_M",
+      "size_gb": 18.49,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 5.531649996230738,
+      "total_seconds": 106.43629800000001,
+      "question_times": [
+        106.43629800000001
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen2.5-coder-32b-instruct.md"
+    },
+    {
+      "key": "qwen/qwen3.6-35b-a3b",
+      "display_name": "Qwen3.6 35B A3B",
+      "params": "35B-A3B",
+      "quant": "Q4_K_M",
+      "size_gb": 20.55,
+      "context": "16K",
+      "context_length": 16384,
+      "avg_tps": 41.56455971682339,
+      "total_seconds": 24.927915000000002,
+      "question_times": [
+        24.927915000000002
+      ],
+      "scenario": "code/event emitter",
+      "file": "qwen-qwen3.6-35b-a3b.md"
+    }
+  ]
+}

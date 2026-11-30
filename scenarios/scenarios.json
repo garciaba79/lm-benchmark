@@ -1,10 +1,19 @@
 [
   {
+    "scenario": "agentic/expense builder",
+    "name": "Agentic Expense Builder",
+    "description": "Seven-question simulated agentic workflow. Model plans a controlled React expense list, implements it, then extends, extracts, tests, and reviews across turns. Tests multi-turn consistency and incremental changes.",
+    "ready": true,
+    "status": "none",
+    "mode": "update",
+    "last_run": null
+  },
+  {
     "scenario": "bug/cam parsing",
     "name": "Bug Cam Parsing",
     "description": "Test the model's ability to analyze information and solve the issue.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:12"
   },
@@ -13,7 +22,7 @@
     "name": "Category 1",
     "description": "Test how the model follows instructions to categorize a given statement into one or more categories.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:12"
   },
@@ -22,7 +31,7 @@
     "name": "Category 2",
     "description": "Test how the model follows instructions to categorize a given statement into one or more categories.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:12"
   },
@@ -31,7 +40,7 @@
     "name": "Category 3",
     "description": "Test how the model follows instructions to categorize a given statement into one or more categories.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:12"
   },
@@ -40,7 +49,7 @@
     "name": "Category 4",
     "description": "Test how the model follows instructions to categorize a given statement into one or more categories.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:12"
   },
@@ -49,7 +58,7 @@
     "name": "Category 5",
     "description": "Test how the model follows instructions to categorize a given statement into one or more categories.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:12"
   },
@@ -58,16 +67,25 @@
     "name": "Category 6",
     "description": "Test how the model follows instructions to categorize a given statement into one or more categories.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:12"
+  },
+  {
+    "scenario": "code/event emitter",
+    "name": "Typed Event Emitter",
+    "description": "Pure TypeScript challenge. Implement a generic event emitter with on, off, once, and emit. Tests generics, listener management, and edge cases. No external libraries.",
+    "ready": true,
+    "status": "complete",
+    "mode": "update",
+    "last_run": "2026-11-30 08:05"
   },
   {
     "scenario": "code/fim 1",
     "name": "Code Fim 1",
     "description": "Test the models capabilities of the code fim model.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:12"
   },
@@ -76,7 +94,7 @@
     "name": "Creative Fiction Programmer",
     "description": "Test how the model creative programmer can generate original and imaginative stories.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:12"
   },
@@ -85,7 +103,7 @@
     "name": "Function Fetch Weather",
     "description": "Test how different local models write a TypeScript function that fetches current weather data.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:13"
   },
@@ -94,7 +112,7 @@
     "name": "Function Python List",
     "description": "Test how different local models handle creating a python function.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:13"
   },
@@ -103,7 +121,7 @@
     "name": "Function Validate Email",
     "description": "Test how different local models write a TypeScript function that checks whether a string is an email address.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:13"
   },
@@ -112,7 +130,7 @@
     "name": "Knowledge Blueberry Garden",
     "description": "Test how different local models respond to a question about real world questions and how much knowledge they have.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:35"
   },
@@ -121,7 +139,7 @@
     "name": "Logic Snail",
     "description": "Test the model's logical ability.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:35"
   },
@@ -130,7 +148,7 @@
     "name": "Question Personal Advice",
     "description": "Test how different local models respond to a question about personal advice.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:35"
   },
@@ -139,7 +157,7 @@
     "name": "Question Personal Blueberry Desk",
     "description": "Test how different local models respond to a question about personal advice.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:36"
   },
@@ -148,7 +166,7 @@
     "name": "Question Personal Assistant",
     "description": "Test how different local models respond to a question.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:36"
   },
@@ -157,7 +175,7 @@
     "name": "Question Personal Stocks",
     "description": "Test how different local models respond to a question about personal advice.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:37"
   },
@@ -166,7 +184,7 @@
     "name": "Question Personal Trip",
     "description": "Test how different local models respond to a question about personal advice.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:37"
   },
@@ -175,7 +193,7 @@
     "name": "ollamas adventure",
     "description": "Test the model's ability to create a small self-contained game app.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:40"
   },
@@ -184,7 +202,7 @@
     "name": "Weather App Planning",
     "description": "Test how different local models handle planning, feedback, and component requests for a simple weather app.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:42"
   },
@@ -193,7 +211,7 @@
     "name": "Question Current Regulation",
     "description": "Test how different local models respond to a question about current AI regulations.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:42"
   },
@@ -202,7 +220,7 @@
     "name": "Question Python Name Function",
     "description": "Test whether a model can write a small Python function that prefers a non-empty name field from a JSON dict, falls back to a title-cased test field, and uses a provided folder name if both are missing.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:43"
   },
@@ -211,7 +229,7 @@
     "name": "Question React State Management",
     "description": "Test how different local models provide information for a medium-to-large app with frequent global state updates and complex async flows.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:43"
   },
@@ -220,7 +238,7 @@
     "name": "Question Self Awareness",
     "description": "Test how different local models respond to a question that tests the model's ability to help with software development.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:43"
   },
@@ -229,7 +247,7 @@
     "name": "Question Tech History",
     "description": "Test how different local models can answer questions about technology history.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:43"
   },
@@ -238,16 +256,34 @@
     "name": "component count",
     "description": "Test how different local models handle creating a react component, follow modern React principles and best practices.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:44"
+  },
+  {
+    "scenario": "react components/settings panel",
+    "name": "Settings Panel",
+    "description": "Simple controlled React settings panel with live preview. Tests useState, controlled inputs, and immediate UI updates. No external libraries.",
+    "ready": true,
+    "status": "none",
+    "mode": "update",
+    "last_run": null
+  },
+  {
+    "scenario": "react components/wizard",
+    "name": "Multi-Step Wizard",
+    "description": "Three-step controlled React wizard with validation, back button, and summary. Tests parent state, controlled inputs, and step logic. No external libraries.",
+    "ready": true,
+    "status": "none",
+    "mode": "update",
+    "last_run": null
   },
   {
     "scenario": "react hook/click outside",
     "name": "Hook Click Outside",
     "description": "Test how different local models handle creating a hook, follow modern React principles and best practices.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:44"
   },
@@ -256,7 +292,7 @@
     "name": "Hook Debounce",
     "description": "Test how different local models handle creating a hook, follow modern React principles and provide pros and cons.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:44"
   },
@@ -265,7 +301,7 @@
     "name": "Hook Form",
     "description": "Test how different local models handle creating a hook, follow modern React principles and best practices.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:44"
   },
@@ -274,7 +310,7 @@
     "name": "Hook Local Storage",
     "description": "Test how different local models handle creating a hook, follow modern React principles and best practices.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:45"
   },
@@ -283,7 +319,7 @@
     "name": "Hook Previous",
     "description": "Test how different local models handle creating a hook, follow modern React principles and best practices.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:45"
   },
@@ -292,7 +328,7 @@
     "name": "Hook Throttle",
     "description": "Test how different local models handle creating a hook, follow modern React principles and best practices.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:46"
   },
@@ -301,7 +337,7 @@
     "name": "Hook Window Size",
     "description": "Test how different local models handle creating a hook, follow modern React principles and best practices.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:46"
   },
@@ -310,7 +346,7 @@
     "name": "summary expedition",
     "description": "Test how the model is capable of producing an accurate summary.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 03:11"
   },
@@ -319,7 +355,7 @@
     "name": "Summary Extract Languages",
     "description": "Test how the model summarizes and extracts facts.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:46"
   },
@@ -328,7 +364,7 @@
     "name": "Summary Ollama Test Harness",
     "description": "Test how different local models handle creating a hook, follow modern React principles and best practices.",
     "ready": true,
-    "status": "complete",
+    "status": "partial",
     "mode": "update",
     "last_run": "2026-11-22 12:46"
   }

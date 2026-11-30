@@ -2,6 +2,14 @@
 
 ## 2026-11-30
 
+### Node evaluate backends
+
+`pnpm evaluate` no longer lists `grok_cli`. Its backends are `grok_api`, `openai`, `gemini`, and `anthropic`. The Grok CLI plugin stays on `python benchmark/evaluate.py`.
+
+### Benchmark service folder
+
+The benchmark service lives in `backend/src/services/benchmark`. The shell stays `backend/src/shell/benchmark.ts`, and the service function stays `run`.
+
 ### Node benchmark command
 
 The package script `run` is now `benchmark`. The shell file is `backend/src/shell/benchmark.ts`. `pnpm benchmark` does the same work as `python benchmark/run.py`. The service function stays `run`, matching the other shells. `benchmark:test` loads `.env.test`.

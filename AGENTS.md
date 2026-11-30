@@ -45,7 +45,7 @@ Copy `.env.example` to `.env` in the repository root when a cloud evaluation nee
 | `python benchmark/run.py` | Unloads every model currently loaded in LM Studio, runs the tests, and writes result files. No flags. Controlled by `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `benchmark/config.py`. Calls `benchmark/scenarios.py` when finished. |
 | `pnpm benchmark` | Node pass for the same work. Flags on the command: `--dry-run`, `--scenario`, `--force-mode`. |
 | `python benchmark/evaluate.py` | Sends transcripts to the cloud backend and rewrites the score files. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
-| `pnpm evaluate` | Node score run. Same flags as `evaluate.py`, on the command (`pnpm evaluate --dry-run`). Does not include `grok_cli`. A batch is written only after it succeeds. |
+| `pnpm evaluate` | Node score run. Same flags as `evaluate.py`, on the command (`pnpm evaluate --dry-run`). Backends are `grok_api`, `openai`, `gemini`, and `anthropic`. A batch is written only after it succeeds. |
 | `python benchmark/clean.py` | Archives historic models absent from the active list, then can delete those live records. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `benchmark/config.py` (archive then clean). |
 | `python -m py_compile benchmark/<file>` | Syntax check only. |
 

@@ -11,7 +11,7 @@ export const messages = {
 		invalidMode: (name: string, value: string) =>
 			`${name} must be none, update, or refresh. Received ${value}.`,
 		invalidBackend: (value: string) =>
-			`Unknown EVAL_BACKEND: '${value}'. Options: grok_api, openai, gemini, anthropic, grok_cli.`,
+			`Unknown EVAL_BACKEND: '${value}'. Options: grok_api, openai, gemini, anthropic.`,
 		emptyEvalModel:
 			"EVAL_MODEL is empty. Set the cloud model name in the service config.",
 	},
@@ -173,8 +173,6 @@ export const messages = {
 		scenarioOptionMissing: "Option --scenario needs a scenario id.",
 		batchSizeOptionMissing: "Option --batch-size needs a whole number.",
 		keyWarning: (text: string) => `Warning: ${text}`,
-		grokCliUnavailable:
-			"grok_cli is not available in the Node evaluate command.",
 		alreadyRunning: "An evaluation is already in progress.",
 		saveFailed: (error: string) => `Failed to write evaluation files: ${error}`,
 	},

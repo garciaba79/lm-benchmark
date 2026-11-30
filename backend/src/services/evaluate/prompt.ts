@@ -1,5 +1,5 @@
+import { pythonJson } from "../benchmark/jsonText.js";
 import { config } from "../config.js";
-import { pythonJson } from "../run/jsonText.js";
 import { publicResults } from "./scores.js";
 import type { ResultsDocument } from "./types.js";
 

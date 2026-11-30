@@ -63,6 +63,16 @@ export const messages = {
 			`Wrote ${count} scenarios to ${filePath}`,
 		wrote: (filePath: string) => `Wrote ${filePath}`,
 		defaultMode: (mode: string) => `Default mode for new scenarios: ${mode}`,
+		dryRun: (
+			dir: string,
+			jsonPath: string,
+			markdownPath: string,
+			url: string,
+		) =>
+			`DRY RUN — would scan ${dir} and rewrite ${jsonPath} and ${markdownPath}. A helper summary would be requested from ${url}. No request will be sent and no file will be written.`,
+		unknownOption: (option: string) => `Unknown option: ${option}`,
+		saveFailed: (error: string) =>
+			`Failed to write the scenario files: ${error}`,
 	},
 	run: {
 		noModelsLoaded: "No models currently loaded.",

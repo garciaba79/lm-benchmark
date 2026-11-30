@@ -13,8 +13,6 @@ const fields = [
 	"paramEstimate",
 ] as const;
 
-const floatFields = new Set<keyof ActiveModel>(["size_gb", "paramEstimate"]);
-
 export function activeModelsJson(models: ActiveModel[]): string {
 	if (models.length === 0) {
 		return "[]";
@@ -41,17 +39,9 @@ function fieldValue(model: ActiveModel, field: keyof ActiveModel): string {
 		return "null";
 	}
 	if (typeof value === "number") {
-		return floatFields.has(field) ? formatPythonFloat(value) : String(value);
+		return JSON.stringify(value);
 	}
 	return pythonString(value);
-}
-
-function formatPythonFloat(value: number): string {
-	const text = JSON.stringify(value);
-	if (!text.includes(".") && !text.includes("e") && !text.includes("E")) {
-		return `${text}.0`;
-	}
-	return text;
 }
 
 function pythonString(value: string): string {

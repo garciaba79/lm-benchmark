@@ -116,6 +116,8 @@ export const messages = {
 		done: (duration: string) => `\nDone in ${duration}`,
 		unknownOption: (option: string) => `Unknown option: ${option}`,
 		alreadyRunning: "A run is already in progress.",
+		replyNotText: "The chat reply was missing or was not text.",
+		cancelled: "Cancelled.",
 		scenarioNotFound: (target: string) => `Scenario not found: ${target}`,
 		scenarioOptionMissing: "Option --scenario needs a scenario id.",
 		forceModeInvalid: (value: string) =>
@@ -123,8 +125,6 @@ export const messages = {
 		saveFailed: (error: string) => `Failed to write result files: ${error}`,
 		helperSkipped: (name: string) => `  Helper summary skipped for ${name}`,
 		interrupted: "\n\nInterrupted by user (Ctrl-C).",
-		unloadingAfterInterrupt: "Unloading any loaded models...",
-		shutdownComplete: "Shutdown complete.",
 	},
 	evaluate: {
 		backend: (name: string, label: string) => `Backend: ${name} (${label})`,
@@ -174,6 +174,8 @@ export const messages = {
 		batchSizeOptionMissing: "Option --batch-size needs a whole number.",
 		keyWarning: (text: string) => `Warning: ${text}`,
 		alreadyRunning: "An evaluation is already in progress.",
+		interrupted: "\n\nInterrupted by user (Ctrl-C).",
+		cancelled: "Cancelled.",
 		saveFailed: (error: string) => `Failed to write evaluation files: ${error}`,
 	},
 } as const;

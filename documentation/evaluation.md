@@ -35,7 +35,7 @@ pnpm evaluate --dry-run
 pnpm evaluate --batch-size 3
 ```
 
-`--dry-run` prints the plan and does not call the cloud API or write files. A batch is written only after it succeeds, so a failed batch leaves the previous score files in place. `--force` replaces those files only after the first new batch succeeds.
+`--dry-run` prints the plan and does not call the cloud API or write files. A batch is written only after it succeeds, so a failed batch leaves the previous score files in place. `--force` replaces those files only after the first new batch succeeds. Ctrl-C finishes the current batch and exits 130. A second `pnpm evaluate` exits while one is already running. An existing score file that cannot be parsed is left in place.
 
 Node backends are `grok_api`, `openai`, `gemini`, and `anthropic`. `grok_cli` stays on `python benchmark/evaluate.py`.
 

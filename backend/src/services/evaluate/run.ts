@@ -2,7 +2,13 @@ import { pythonJson } from "../benchmark/jsonText.js";
 import { isRecord, keyedRecords } from "../benchmark/records.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
-import { type JobHandle, startJob } from "../process/job.js";
+import {
+	cancelJob,
+	type JobControl,
+	type JobHandle,
+	startJob,
+} from "../process/job.js";
+import { acquireWorkflowLock } from "../process/lock.js";
 import { safeFilename } from "../scenarios/names.js";
 import {
 	type EvaluationJsonInfo,
@@ -41,22 +47,41 @@ type Log = (line: string) => void;
 
 let busy = false;
 
+export function cancel(handle: JobHandle): void {
+	cancelJob(handle);
+}
+
 export function run(options: EvaluateOptions = {}): JobHandle {
-	return startJob(async (log) => {
+	return startJob(async (log, control) => {
 		if (busy) {
 			log(messages.evaluate.alreadyRunning);
 			throw new Error(messages.evaluate.alreadyRunning);
 		}
 		busy = true;
+		let release: (() => void) | undefined;
 		try {
-			await execute(options, log);
+			try {
+				release = acquireWorkflowLock(
+					"evaluate",
+					messages.evaluate.alreadyRunning,
+				);
+			} catch (error) {
+				log(errorText(error));
+				throw error;
+			}
+			await execute(options, log, control);
 		} finally {
 			busy = false;
+			release?.();
 		}
 	});
 }
 
-async function execute(options: EvaluateOptions, log: Log): Promise<void> {
+async function execute(
+	options: EvaluateOptions,
+	log: Log,
+	control: JobControl,
+): Promise<void> {
 	const batchSize = options.batchSize ?? config.evalBatchSize;
 	if (!Number.isInteger(batchSize) || batchSize < 1) {
 		log(messages.evaluate.batchSizeInvalid);
@@ -77,14 +102,32 @@ async function execute(options: EvaluateOptions, log: Log): Promise<void> {
 	}
 	log(messages.evaluate.scenariosToProcess(scenarios.length));
 	for (const scenario of scenarios) {
+		if (control.aborted()) {
+			break;
+		}
 		log(messages.evaluate.scenarioHeader(scenario.id));
 		try {
-			await evaluateScenario(scenario, judge, batchSize, force, dryRun, log);
+			const stop = await evaluateScenario(
+				scenario,
+				judge,
+				batchSize,
+				force,
+				dryRun,
+				control,
+				log,
+			);
+			if (stop) {
+				break;
+			}
 		} catch (error) {
 			log(messages.evaluate.scenarioError(errorText(error)));
 		}
 	}
-	log(messages.evaluate.done);
+	if (control.aborted()) {
+		log(messages.evaluate.cancelled);
+	} else {
+		log(messages.evaluate.done);
+	}
 	const stats = judge.usage();
 	if (stats && stats.requests > 0) {
 		log(messages.evaluate.apiUsage);
@@ -103,24 +146,28 @@ async function evaluateScenario(
 	batchSize: number,
 	force: boolean,
 	dryRun: boolean,
+	control: JobControl,
 	log: Log,
-): Promise<void> {
+): Promise<boolean> {
 	const directory = scenario.directory;
+	if (control.aborted()) {
+		return true;
+	}
 	if (!fileEvaluationStorage.exists(directory, "models.json")) {
 		log(messages.evaluate.noModelsJson(directory));
-		return;
+		return false;
 	}
 	const models = keyedRecords(
 		fileEvaluationStorage.readJson(directory, "models.json"),
 	);
 	if (models.length === 0) {
 		log(messages.evaluate.emptyModelsJson(directory));
-		return;
+		return false;
 	}
 	const resultFiles = collectResultFiles(directory, models);
 	if (resultFiles.length === 0) {
 		log(messages.evaluate.noResultFiles(directory));
-		return;
+		return false;
 	}
 
 	const orderedKeys = resultFiles.map((file) => file.key);
@@ -166,7 +213,7 @@ async function evaluateScenario(
 				log,
 			);
 		}
-		return;
+		return control.aborted();
 	}
 
 	log(messages.evaluate.evaluating(missing.length, batchSize));
@@ -174,6 +221,9 @@ async function evaluateScenario(
 	const instructions = fileEvaluationStorage.readInstructions();
 	const totalBatches = Math.ceil(missing.length / batchSize);
 	for (let index = 0; index < missing.length; index += batchSize) {
+		if (control.aborted()) {
+			return true;
+		}
 		const batchNumber = Math.floor(index / batchSize) + 1;
 		const batchKeys = missing.slice(index, index + batchSize);
 		log(
@@ -217,6 +267,7 @@ async function evaluateScenario(
 	if (dryRun) {
 		log(messages.evaluate.dryRunSkipFiles);
 	}
+	return control.aborted();
 }
 
 async function requestEvaluation(

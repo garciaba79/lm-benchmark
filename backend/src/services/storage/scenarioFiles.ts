@@ -9,6 +9,7 @@ import path from "node:path";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
 import { safeFilename } from "../scenarios/names.js";
+import { errorText } from "../utils.js";
 import { commitWrites, type PendingWrite, stageWrite } from "./atomicWrite.js";
 import { pythonFileText } from "./pythonText.js";
 
@@ -150,8 +151,8 @@ function readJson(filePath: string): unknown {
 	}
 	try {
 		return JSON.parse(readFileSync(filePath, "utf8"));
-	} catch {
-		return null;
+	} catch (error) {
+		throw new Error(messages.files.failedToLoad(filePath, errorText(error)));
 	}
 }
 

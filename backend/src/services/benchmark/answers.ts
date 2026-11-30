@@ -1,4 +1,5 @@
-import { pythonFixed0 } from "./format.js";
+import { messages } from "../messages.js";
+import { pythonFixed0, pythonRound } from "./format.js";
 import { chatCompletion } from "./lmStudio.js";
 import { nextPeak, ramUsedGb } from "./ram.js";
 import { isRecord, type LooseRecord } from "./records.js";
@@ -90,9 +91,11 @@ function parseReply(
 	const record = isRecord(response) ? response : {};
 	const choice = Array.isArray(record.choices) ? record.choices[0] : undefined;
 	const message =
-		isRecord(choice) && isRecord(choice.message) ? choice.message : {};
-	const assistant =
-		typeof message.content === "string" ? message.content.trim() : "";
+		isRecord(choice) && isRecord(choice.message) ? choice.message : null;
+	if (!message || typeof message.content !== "string") {
+		throw new Error(messages.run.replyNotText);
+	}
+	const assistant = message.content.trim();
 	const usage = isRecord(record.usage) ? record.usage : {};
 	const stats = isRecord(record.stats) ? record.stats : {};
 	const completionTokens =
@@ -110,7 +113,7 @@ function parseReply(
 	}
 	let percent = 0;
 	if (contextLength && totalTokens) {
-		percent = Math.round((totalTokens / contextLength) * 100);
+		percent = pythonRound((totalTokens / contextLength) * 100);
 	}
 	const parts: string[] = [];
 	if (tps !== null) {

@@ -16,7 +16,13 @@ export async function follow(handle: JobHandle): Promise<number> {
 		if (status.state === "error" && status.error && !printed) {
 			console.log(status.error);
 		}
-		return status.state === "finished" ? 0 : 1;
+		if (status.state === "finished") {
+			return 0;
+		}
+		if (status.state === "cancelled") {
+			return 130;
+		}
+		return 1;
 	}
 }
 

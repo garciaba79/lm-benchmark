@@ -1,0 +1,493 @@
+import { config } from "../config.js";
+import { messages } from "../messages.js";
+import { type JobHandle, startJob } from "../process/job.js";
+import { pythonJson } from "../run/jsonText.js";
+import { isRecord, keyedRecords } from "../run/records.js";
+import { safeFilename } from "../scenarios/names.js";
+import {
+	type EvaluationJsonInfo,
+	fileEvaluationStorage,
+} from "../storage/evaluationFiles.js";
+import { errorText } from "../utils.js";
+import { createUsageLedger, type Judge, prepareJudge } from "./judge.js";
+import { buildBatchMessage, repairMessage } from "./prompt.js";
+import {
+	blankResults,
+	loadMessages,
+	loadResultsDocument,
+	mergeResults,
+	orderedModel,
+	parseEvaluation,
+	ScoreError,
+	scriptTps,
+	sortModels,
+	usageCounts,
+} from "./scores.js";
+import type {
+	ChatMessage,
+	EvaluateOptions,
+	ResultsDocument,
+	UsageCounts,
+} from "./types.js";
+import {
+	conversationMarkdown,
+	resultsMarkdown,
+	withEvaluationStatus,
+} from "./view.js";
+
+export type { EvaluateOptions };
+
+type Log = (line: string) => void;
+
+let busy = false;
+
+export function run(options: EvaluateOptions = {}): JobHandle {
+	return startJob(async (log) => {
+		if (busy) {
+			log(messages.evaluate.alreadyRunning);
+			throw new Error(messages.evaluate.alreadyRunning);
+		}
+		busy = true;
+		try {
+			await execute(options, log);
+		} finally {
+			busy = false;
+		}
+	});
+}
+
+async function execute(options: EvaluateOptions, log: Log): Promise<void> {
+	const batchSize = options.batchSize ?? config.evalBatchSize;
+	if (!Number.isInteger(batchSize) || batchSize < 1) {
+		log(messages.evaluate.batchSizeInvalid);
+		throw new Error(messages.evaluate.batchSizeInvalid);
+	}
+	const dryRun = options.dryRun === true || config.evalDryRun;
+	const force = options.force === true;
+	log("");
+	log(messages.evaluate.batchSize(batchSize));
+	if (dryRun) {
+		log(messages.evaluate.dryRun);
+	}
+	const judge = prepareJudge(dryRun, log);
+	const scenarios = selectScenarios(options.scenario, log);
+	if (scenarios.length === 0) {
+		log(messages.evaluate.noScenarios);
+		return;
+	}
+	log(messages.evaluate.scenariosToProcess(scenarios.length));
+	for (const scenario of scenarios) {
+		log(messages.evaluate.scenarioHeader(scenario.id));
+		try {
+			await evaluateScenario(scenario, judge, batchSize, force, dryRun, log);
+		} catch (error) {
+			log(messages.evaluate.scenarioError(errorText(error)));
+		}
+	}
+	log(messages.evaluate.done);
+	const stats = judge.usage();
+	if (stats && stats.requests > 0) {
+		log(messages.evaluate.apiUsage);
+		log(messages.evaluate.usageRequests(stats.requests));
+		log(messages.evaluate.usagePromptTokens(grouped(stats.prompt_tokens)));
+		log(
+			messages.evaluate.usageCompletionTokens(grouped(stats.completion_tokens)),
+		);
+		log(messages.evaluate.usageTotalTokens(grouped(stats.total_tokens)));
+	}
+}
+
+async function evaluateScenario(
+	scenario: { id: string; directory: string },
+	judge: Judge,
+	batchSize: number,
+	force: boolean,
+	dryRun: boolean,
+	log: Log,
+): Promise<void> {
+	const directory = scenario.directory;
+	if (!fileEvaluationStorage.exists(directory, "models.json")) {
+		log(messages.evaluate.noModelsJson(directory));
+		return;
+	}
+	const models = keyedRecords(
+		fileEvaluationStorage.readJson(directory, "models.json"),
+	);
+	if (models.length === 0) {
+		log(messages.evaluate.emptyModelsJson(directory));
+		return;
+	}
+	const resultFiles = collectResultFiles(directory, models);
+	if (resultFiles.length === 0) {
+		log(messages.evaluate.noResultFiles(directory));
+		return;
+	}
+
+	const orderedKeys = resultFiles.map((file) => file.key);
+	const allowedKeys = new Set(orderedKeys);
+	const tpsMap = readTpsMap(directory);
+	const safeName = safeModelName(judge.model);
+	const conversationName = `evaluation-${safeName}.json`;
+	const conversation = fileEvaluationStorage.readJson(
+		directory,
+		conversationName,
+	);
+	const history = force ? [] : loadMessages(conversation);
+	const ledger = createUsageLedger(
+		force ? null : storedUsage(conversation),
+		judge,
+	);
+	let document = force
+		? blankResults(scenario.id, judge.model)
+		: readyDocument(
+				loadResultsDocument(
+					fileEvaluationStorage.readJson(directory, "results.json"),
+					scenario.id,
+					judge.model,
+				),
+				scenario.id,
+				judge.model,
+				allowedKeys,
+				tpsMap,
+			);
+	const stored = new Set(document.models.map((model) => model.key));
+	const missing = orderedKeys.filter((key) => !stored.has(key));
+	if (missing.length === 0 && !force) {
+		log(messages.evaluate.alreadyEvaluated(orderedKeys.length));
+		if (!dryRun) {
+			publish(
+				directory,
+				document,
+				history,
+				judge.model,
+				safeName,
+				orderedKeys,
+				ledger.consume(),
+				log,
+			);
+		}
+		return;
+	}
+
+	log(messages.evaluate.evaluating(missing.length, batchSize));
+	// Files change only after a batch succeeds, including a --force run.
+	const instructions = fileEvaluationStorage.readInstructions();
+	const totalBatches = Math.ceil(missing.length / batchSize);
+	for (let index = 0; index < missing.length; index += batchSize) {
+		const batchNumber = Math.floor(index / batchSize) + 1;
+		const batchKeys = missing.slice(index, index + batchSize);
+		log(
+			messages.evaluate.batch(batchNumber, totalBatches, batchKeys.join(", ")),
+		);
+		if (dryRun) {
+			log(messages.evaluate.dryRunWouldSend(batchKeys.length));
+			continue;
+		}
+		const transcripts = readTranscripts(directory, resultFiles, batchKeys);
+		const userMessage = buildBatchMessage(
+			instructions,
+			document,
+			batchKeys,
+			transcripts,
+		);
+		log(messages.evaluate.sendingBatch(batchNumber));
+		const exchange = await requestEvaluation(
+			judge,
+			userMessage,
+			document,
+			batchKeys,
+			allowedKeys,
+			tpsMap,
+			log,
+		);
+		document = exchange.document;
+		history.push(...exchange.messages);
+		publish(
+			directory,
+			document,
+			history,
+			judge.model,
+			safeName,
+			orderedKeys,
+			ledger.consume(),
+			log,
+		);
+		log(messages.evaluate.batchComplete(batchNumber));
+	}
+	if (dryRun) {
+		log(messages.evaluate.dryRunSkipFiles);
+	}
+}
+
+async function requestEvaluation(
+	judge: Judge,
+	userContent: string,
+	document: ResultsDocument,
+	batchKeys: readonly string[],
+	allowedKeys: ReadonlySet<string>,
+	tpsMap: ReadonlyMap<string, unknown>,
+	log: Log,
+): Promise<{ document: ResultsDocument; messages: ChatMessage[] }> {
+	const conversation: ChatMessage[] = [{ role: "user", content: userContent }];
+	let lastProblem = "the reply could not be saved";
+	for (const attempt of [1, 2]) {
+		let reply = "";
+		try {
+			reply = await judge.generate(conversation);
+		} catch (error) {
+			lastProblem = errorText(error);
+			log(messages.evaluate.requestFailed(lastProblem));
+			if (attempt === 2) {
+				throw new Error(lastProblem);
+			}
+			continue;
+		}
+		conversation.push({ role: "assistant", content: reply });
+		try {
+			const parsed = parseEvaluation(reply);
+			const outcome = mergeResults(
+				document,
+				parsed,
+				batchKeys,
+				allowedKeys,
+				tpsMap,
+			);
+			for (const problem of outcome.kept) {
+				log(messages.evaluate.keptPrevious(problem));
+			}
+			if (!outcome.document) {
+				throw new ScoreError(outcome.error ?? lastProblem);
+			}
+			return { document: outcome.document, messages: conversation };
+		} catch (error) {
+			if (!(error instanceof ScoreError)) {
+				throw error;
+			}
+			lastProblem = error.message;
+			log(messages.evaluate.replyUnusable(lastProblem));
+			if (attempt === 2) {
+				throw new Error(lastProblem);
+			}
+			conversation.push({
+				role: "user",
+				content: repairMessage(lastProblem, batchKeys),
+			});
+		}
+	}
+	throw new Error(lastProblem);
+}
+
+function publish(
+	directory: string,
+	document: ResultsDocument,
+	conversation: readonly ChatMessage[],
+	modelName: string,
+	safeName: string,
+	orderedKeys: readonly string[],
+	usage: UsageCounts | null,
+	log: Log,
+): void {
+	const stored = new Set(document.models.map((model) => model.key));
+	const missing = orderedKeys.filter((key) => !stored.has(key));
+	const evaluated = orderedKeys.filter((key) => stored.has(key));
+	const jsonName = `evaluation-${safeName}.json`;
+	const markdownName = `evaluation-${safeName}.md`;
+	const record = conversationRecord(
+		modelName,
+		evaluated,
+		missing.length === 0,
+		usage,
+		conversation,
+	);
+	const index = evaluationIndex(
+		fileEvaluationStorage.listEvaluationJson(directory),
+		jsonName,
+		safeName,
+		Date.now() / 1000,
+	);
+	const files = [
+		{ name: "results.json", content: `${pythonJson(document)}\n` },
+		{ name: "results.md", content: resultsMarkdown(document) },
+		{ name: jsonName, content: `${pythonJson(record)}\n` },
+		{ name: markdownName, content: conversationMarkdown(conversation) },
+		{ name: "evaluation.json", content: `${pythonJson(index)}\n` },
+		{
+			name: "test.md",
+			content: withEvaluationStatus(
+				fileEvaluationStorage.readText(directory, "test.md"),
+				evaluated.length,
+				orderedKeys.length,
+				missing,
+			),
+		},
+	];
+	try {
+		fileEvaluationStorage.saveFiles(directory, files);
+	} catch (error) {
+		throw new Error(messages.evaluate.saveFailed(errorText(error)));
+	}
+	log(
+		messages.evaluate.wroteResults(
+			`results.md, results.json, ${jsonName}, and ${markdownName}`,
+		),
+	);
+	log(messages.evaluate.updatedEvaluationStatus);
+}
+
+function selectScenarios(
+	target: string | undefined,
+	log: Log,
+): { id: string; directory: string }[] {
+	if (!target) {
+		return fileEvaluationStorage.listScenarios();
+	}
+	const found = fileEvaluationStorage.findScenario(target);
+	if (!found) {
+		log(messages.evaluate.scenarioNotFound(target));
+		return [];
+	}
+	return [found];
+}
+
+function collectResultFiles(
+	directory: string,
+	models: { key?: unknown }[],
+): { key: string; name: string }[] {
+	const found: { key: string; name: string }[] = [];
+	for (const model of models) {
+		const key = typeof model.key === "string" ? model.key : "";
+		if (!key) {
+			continue;
+		}
+		const name = `${safeFilename(key)}.md`;
+		if (fileEvaluationStorage.exists(directory, name)) {
+			found.push({ key, name });
+		}
+	}
+	return found;
+}
+
+function readTranscripts(
+	directory: string,
+	files: readonly { key: string; name: string }[],
+	batchKeys: readonly string[],
+): Map<string, string> {
+	const names = new Map(files.map((file) => [file.key, file.name]));
+	const transcripts = new Map<string, string>();
+	for (const key of batchKeys) {
+		const name = names.get(key);
+		if (!name) {
+			throw new Error(messages.files.missing(key));
+		}
+		const text = fileEvaluationStorage.readText(directory, name);
+		if (text === null) {
+			throw new Error(messages.files.missing(name));
+		}
+		transcripts.set(key, text);
+	}
+	return transcripts;
+}
+
+function readTpsMap(directory: string): Map<string, unknown> {
+	const stats = fileEvaluationStorage.readJson(directory, "stats.json");
+	const found = new Map<string, unknown>();
+	if (!isRecord(stats)) {
+		return found;
+	}
+	for (const record of keyedRecords(stats.models)) {
+		const key = record.key;
+		if (typeof key === "string" && key) {
+			found.set(key, record.avg_tps);
+		}
+	}
+	return found;
+}
+
+function readyDocument(
+	document: ResultsDocument,
+	scenarioId: string,
+	judgeModel: string,
+	allowedKeys: ReadonlySet<string>,
+	tpsMap: ReadonlyMap<string, unknown>,
+): ResultsDocument {
+	const models = sortModels(
+		document.models
+			.filter((model) => allowedKeys.has(model.key))
+			.map((model) => {
+				const next = orderedModel(model);
+				next.avg_tps = scriptTps(model.key, tpsMap, model.avg_tps);
+				return orderedModel(next);
+			}),
+	);
+	return {
+		...document,
+		scenario: scenarioId,
+		judge_model: judgeModel,
+		models,
+	};
+}
+
+function storedUsage(data: unknown): UsageCounts | null {
+	if (!isRecord(data) || !("usage" in data)) {
+		return null;
+	}
+	return usageCounts(data.usage);
+}
+
+function conversationRecord(
+	modelName: string,
+	evaluatedKeys: readonly string[],
+	finalComplete: boolean,
+	usage: UsageCounts | null,
+	history: readonly ChatMessage[],
+): Record<string, unknown> {
+	const record: Record<string, unknown> = {
+		model: modelName,
+		evaluated_keys: [...evaluatedKeys],
+		final_complete: finalComplete,
+	};
+	if (usage) {
+		record.usage = usage;
+	}
+	record.messages = history.map((message) => ({
+		role: message.role,
+		content: message.content,
+	}));
+	return record;
+}
+
+function evaluationIndex(
+	existing: readonly EvaluationJsonInfo[],
+	fileName: string,
+	modelName: string,
+	updated: number,
+): { evaluations: { model: string; file: string; updated: number }[] } {
+	const entries = existing.filter((entry) => entry.name !== fileName);
+	entries.push({ name: fileName, model: modelName, updated });
+	entries.sort((left, right) => compareText(left.name, right.name));
+	return {
+		evaluations: entries.map((entry) => ({
+			model: entry.model,
+			file: entry.name,
+			updated: entry.updated,
+		})),
+	};
+}
+
+function safeModelName(modelName: string): string {
+	return modelName.replaceAll("/", "-").replaceAll(" ", "-");
+}
+
+function grouped(value: number): string {
+	return Math.trunc(value).toLocaleString("en-US");
+}
+
+function compareText(left: string, right: string): number {
+	if (left < right) {
+		return -1;
+	}
+	if (left > right) {
+		return 1;
+	}
+	return 0;
+}

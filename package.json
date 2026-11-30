@@ -10,8 +10,8 @@
     "models:test": "tsx --env-file=.env.test backend/src/shell/models.ts",
     "scenarios": "tsx --env-file=.env backend/src/shell/scenarios.ts",
     "scenarios:test": "tsx --env-file=.env.test backend/src/shell/scenarios.ts",
-    "run": "tsx --env-file=.env backend/src/shell/run.ts",
-    "run:test": "tsx --env-file=.env.test backend/src/shell/run.ts",
+    "benchmark": "tsx --env-file=.env backend/src/shell/benchmark.ts",
+    "benchmark:test": "tsx --env-file=.env.test backend/src/shell/benchmark.ts",
     "evaluate": "tsx --env-file=.env backend/src/shell/evaluate.ts",
     "evaluate:test": "tsx --env-file=.env.test backend/src/shell/evaluate.ts"
   },

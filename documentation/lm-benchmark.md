@@ -24,6 +24,8 @@ A set of questions is a folder of markdown files. The saved answers are a matchi
 
 `models.py`, `scenarios.py`, and `run.py` take no arguments. Change `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `benchmark/config.py`. `evaluate.py` accepts `--scenario`, `--force`, `--dry-run`, and `--batch-size`. `clean.py` accepts the words `archive`, `clean`, `results`, and `stats`. With no words it uses the defaults in `benchmark/config.py`, which archive and then clean.
 
+The Node commands are `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate`. `pnpm benchmark` is the same pass as `python benchmark/run.py`. Modern pnpm forwards arguments directly; do not use the extra `--` separator when calling the package scripts. Examples: `pnpm scenarios --dry-run`, `pnpm benchmark --dry-run --scenario "bug/cam parsing"`, `pnpm evaluate --scenario "function/fetch weather"`.
+
 ## Folders
 
 Python code is in `benchmark/`. `scenarios/`, `results/`, `archive/`, and `documentation/` stay at the repository root. `frontend/` and `backend/` are empty folders for a later Node app. `benchmark/config.py` resolves the data folders from the repository root.

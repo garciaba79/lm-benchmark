@@ -2,25 +2,33 @@
 
 ## 2026-11-30
 
+### Node benchmark command
+
+The package script `run` is now `benchmark`. The shell file is `backend/src/shell/benchmark.ts`. `pnpm benchmark` does the same work as `python benchmark/run.py`. The service function stays `run`, matching the other shells. `benchmark:test` loads `.env.test`.
+
+### Package script arguments
+
+Modern pnpm forwards arguments directly. Do not use the extra `--` separator when calling the package scripts. `pnpm benchmark -- --dry-run` passes a bare `--` to `tsx`, which exits with `Unknown option: --` before `.env` is applied. Pass flags on the command: `pnpm scenarios --dry-run`, `pnpm benchmark --dry-run --scenario "bug/cam parsing"`, `pnpm evaluate --scenario "function/fetch weather"`.
+
 ### Node evaluate command
 
-`pnpm evaluate` does the same work as `python benchmark/evaluate.py`. It sends each scenario's transcripts to the cloud backend in `backend/src/services/config.ts`, one batch at a time, and writes `results.json`, `results.md`, the judge conversation, `evaluation.json`, and the evaluation status in `test.md` only after that batch succeeds. A failed batch leaves the previous files in place. `--force` starts a new score table in memory and replaces the files only after the first batch succeeds. `pnpm evaluate -- --dry-run` prints the plan and does not call the cloud API or write files. `--scenario` limits the run to one results folder. `--batch-size` overrides the batch size.
+`pnpm evaluate` does the same work as `python benchmark/evaluate.py`. It sends each scenario's transcripts to the cloud backend in `backend/src/services/config.ts`, one batch at a time, and writes `results.json`, `results.md`, the judge conversation, `evaluation.json`, and the evaluation status in `test.md` only after that batch succeeds. A failed batch leaves the previous files in place. `--force` starts a new score table in memory and replaces the files only after the first batch succeeds. `pnpm evaluate --dry-run` prints the plan and does not call the cloud API or write files. `--scenario` limits the run to one results folder. `--batch-size` overrides the batch size.
 
 The Node command does not include the Grok CLI backend. `grok_cli` stays on `python benchmark/evaluate.py`.
 
 ## 2026-11-29
 
-### Node run command
+### Node benchmark command
 
-`pnpm run run` does the same work as `python benchmark/run.py`. It loads one model at a time, asks that model's questions, and writes each scenario only after that model finishes it. A failed load or a failed question leaves the previous files for that scenario in place. New JSON timestamps are ISO date-times. `meta/hardware.json` records the RAM baseline. System RAM comes from the operating system. `used_ram` still means that baseline rose by the spill threshold. A helper summary for a finished scenario is stored in `results/<scenario>/info.json`, and `info.md` is generated from it. After a real run, scenario status is refreshed with the scenarios service. `pnpm run run -- --dry-run` prints the plan and does not call LM Studio or write files. `--scenario` limits the run to one scenario id. `--force-mode` is `none`, `update`, or `refresh`.
+`pnpm benchmark` does the same work as `python benchmark/run.py`. It loads one model at a time, asks that model's questions, and writes each scenario only after that model finishes it. A failed load or a failed question leaves the previous files for that scenario in place. New JSON timestamps are ISO date-times. `meta/hardware.json` records the RAM baseline. System RAM comes from the operating system. `used_ram` still means that baseline rose by the spill threshold. A helper summary for a finished scenario is stored in `results/<scenario>/info.json`, and `info.md` is generated from it. After a real run, scenario status is refreshed with the scenarios service. `pnpm benchmark --dry-run` prints the plan and does not call LM Studio or write files. `--scenario` limits the run to one scenario id. `--force-mode` is `none`, `update`, or `refresh`.
 
 ### Node scenarios command
 
-`pnpm scenarios` does the same work as `python benchmark/scenarios.py`. It rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`, keeps each scenario's mode, and gives a new scenario `update`. Status is `none`, `partial`, or `complete` against the active model list. A helper summary is stored in `scenarios/info.json`, and `scenarios/info.md` is generated from it. If the helper is unavailable, those info files stay as they were. The scenario list is written only after both files are ready. `pnpm scenarios -- --dry-run` prints the plan and does not call LM Studio or write files.
+`pnpm scenarios` does the same work as `python benchmark/scenarios.py`. It rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`, keeps each scenario's mode, and gives a new scenario `update`. Status is `none`, `partial`, or `complete` against the active model list. A helper summary is stored in `scenarios/info.json`, and `scenarios/info.md` is generated from it. If the helper is unavailable, those info files stay as they were. The scenario list is written only after both files are ready. `pnpm scenarios --dry-run` prints the plan and does not call LM Studio or write files.
 
 ### Node models command
 
-`pnpm models` does the same work as `python benchmark/models.py`. It fetches the LLMs from LM Studio, estimates parameter size the same way, sorts by parameter size, then name, then file size, and replaces `scenarios/models.json` only after that list is complete. A failed fetch or a failed write leaves the previous file in place. `pnpm models -- --dry-run` prints the plan and does not call LM Studio or write the file.
+`pnpm models` does the same work as `python benchmark/models.py`. It fetches the LLMs from LM Studio, estimates parameter size the same way, sorts by parameter size, then name, then file size, and replaces `scenarios/models.json` only after that list is complete. A failed fetch or a failed write leaves the previous file in place. `pnpm models --dry-run` prints the plan and does not call LM Studio or write the file.
 
 The shell starts the models service and prints its log lines. Non-secret settings live in `backend/src/services/config.ts`. The LM Studio URL, `API_TOKEN`, `EVAL_BASE_URL`, and the cloud API keys are read from the environment. The default scripts load `.env`. The `:test` scripts load `.env.test`.
 

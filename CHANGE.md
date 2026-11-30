@@ -2,6 +2,10 @@
 
 ## 2026-11-29
 
+### Node run command
+
+`pnpm run run` does the same work as `python benchmark/run.py`. It loads one model at a time, asks that model's questions, and writes each scenario only after that model finishes it. A failed load or a failed question leaves the previous files for that scenario in place. New JSON timestamps are ISO date-times. `meta/hardware.json` records the RAM baseline. System RAM comes from the operating system. `used_ram` still means that baseline rose by the spill threshold. A helper summary for a finished scenario is stored in `results/<scenario>/info.json`, and `info.md` is generated from it. After a real run, scenario status is refreshed with the scenarios service. `pnpm run run -- --dry-run` prints the plan and does not call LM Studio or write files. `--scenario` limits the run to one scenario id. `--force-mode` is `none`, `update`, or `refresh`.
+
 ### Node scenarios command
 
 `pnpm scenarios` does the same work as `python benchmark/scenarios.py`. It rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`, keeps each scenario's mode, and gives a new scenario `update`. Status is `none`, `partial`, or `complete` against the active model list. A helper summary is stored in `scenarios/info.json`, and `scenarios/info.md` is generated from it. If the helper is unavailable, those info files stay as they were. The scenario list is written only after both files are ready. `pnpm scenarios -- --dry-run` prints the plan and does not call LM Studio or write files.

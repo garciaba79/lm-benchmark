@@ -1,8 +1,8 @@
+import { pythonJson } from "../benchmark/jsonText.js";
+import { isRecord, keyedRecords } from "../benchmark/records.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
 import { type JobHandle, startJob } from "../process/job.js";
-import { pythonJson } from "../run/jsonText.js";
-import { isRecord, keyedRecords } from "../run/records.js";
 import { safeFilename } from "../scenarios/names.js";
 import {
 	type EvaluationJsonInfo,

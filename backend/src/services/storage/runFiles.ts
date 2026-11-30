@@ -1,13 +1,13 @@
 import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import path from "node:path";
-import { config } from "../config.js";
-import { messages } from "../messages.js";
-import { isRecord } from "../run/records.js";
+import { isRecord } from "../benchmark/records.js";
 import type {
 	ScenarioInputs,
 	ScenarioStatsFile,
 	UnitFile,
-} from "../run/types.js";
+} from "../benchmark/types.js";
+import { config } from "../config.js";
+import { messages } from "../messages.js";
 import { safeFilename } from "../scenarios/names.js";
 import { errorText } from "../utils.js";
 import { commitWrites, type PendingWrite, stageWrite } from "./atomicWrite.js";

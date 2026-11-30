@@ -125,10 +125,6 @@ export function prepareJudge(dryRun: boolean, log: Log): Judge {
 	if (dryRun) {
 		return dryRunJudge(model);
 	}
-	if (spec.kind === "grok_cli") {
-		log(messages.evaluate.grokCliUnavailable);
-		throw new Error(messages.evaluate.grokCliUnavailable);
-	}
 	if (spec.kind === "openai") {
 		if (!baseUrl || !key) {
 			const message = baseUrl

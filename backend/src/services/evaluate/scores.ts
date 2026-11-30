@@ -1,4 +1,4 @@
-import { isRecord } from "../run/records.js";
+import { isRecord } from "../benchmark/records.js";
 import type {
 	ModelScore,
 	ParsedEvaluation,

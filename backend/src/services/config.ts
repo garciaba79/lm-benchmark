@@ -15,14 +15,13 @@ export const evalBackendNames = [
 	"openai",
 	"gemini",
 	"anthropic",
-	"grok_cli",
 ] as const;
 export type EvalBackendName = (typeof evalBackendNames)[number];
-export type EvalBackendKind = "openai" | "anthropic" | "grok_cli";
+export type EvalBackendKind = "openai" | "anthropic";
 
 export type EvalBackend = {
 	label: string;
-	keyEnv: ApiKeyName | null;
+	keyEnv: ApiKeyName;
 	baseUrl: string | null;
 	kind: EvalBackendKind;
 };
@@ -106,12 +105,6 @@ export const config = {
 			keyEnv: "ANTHROPIC_API_KEY",
 			baseUrl: null,
 			kind: "anthropic",
-		},
-		grok_cli: {
-			label: "Grok CLI",
-			keyEnv: null,
-			baseUrl: null,
-			kind: "grok_cli",
 		},
 	} satisfies Record<EvalBackendName, EvalBackend>,
 };

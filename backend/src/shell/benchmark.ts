@@ -1,11 +1,11 @@
-import { type ScenarioMode, scenarioModes } from "../services/config.js";
-import { messages } from "../services/messages.js";
-import { follow } from "../services/process/follow.js";
 import {
 	type RunOptions,
 	run,
 	unloadLoadedModels,
-} from "../services/run/run.js";
+} from "../services/benchmark/run.js";
+import { type ScenarioMode, scenarioModes } from "../services/config.js";
+import { messages } from "../services/messages.js";
+import { follow } from "../services/process/follow.js";
 
 let stopping = false;
 process.on("SIGINT", () => {

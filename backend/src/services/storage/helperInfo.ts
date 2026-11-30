@@ -5,6 +5,7 @@ import { type HelperInfo, infoMarkdown } from "../infoView.js";
 import { messages } from "../messages.js";
 import { errorText } from "../utils.js";
 import { commitWrites, type PendingWrite, stageWrite } from "./atomicWrite.js";
+import { pythonFileText } from "./pythonText.js";
 
 export type HelperInfoStorage = {
 	loadScenarios(): HelperInfo | null;
@@ -63,7 +64,7 @@ function savePair(
 	const pending: PendingWrite[] = [];
 	try {
 		pending.push(stageWrite(jsonPath, `${JSON.stringify(record, null, 2)}\n`));
-		pending.push(stageWrite(mdPath, markdown));
+		pending.push(stageWrite(mdPath, pythonFileText(markdown)));
 		commitWrites(pending);
 	} catch (error) {
 		for (const item of pending) {

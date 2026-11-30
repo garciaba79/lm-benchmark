@@ -2,6 +2,10 @@
 
 ## 2026-11-29
 
+### Node scenarios command
+
+`pnpm scenarios` does the same work as `python benchmark/scenarios.py`. It rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`, keeps each scenario's mode, and gives a new scenario `update`. Status is `none`, `partial`, or `complete` against the active model list. A helper summary is stored in `scenarios/info.json`, and `scenarios/info.md` is generated from it. If the helper is unavailable, those info files stay as they were. The scenario list is written only after both files are ready. `pnpm scenarios -- --dry-run` prints the plan and does not call LM Studio or write files.
+
 ### Node models command
 
 `pnpm models` does the same work as `python benchmark/models.py`. It fetches the LLMs from LM Studio, estimates parameter size the same way, sorts by parameter size, then name, then file size, and replaces `scenarios/models.json` only after that list is complete. A failed fetch or a failed write leaves the previous file in place. `pnpm models -- --dry-run` prints the plan and does not call LM Studio or write the file.

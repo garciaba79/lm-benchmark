@@ -262,8 +262,8 @@ function readOptional(filePath: string): unknown {
 	}
 	try {
 		return JSON.parse(readFileSync(filePath, "utf8"));
-	} catch {
-		return null;
+	} catch (error) {
+		throw new Error(messages.files.failedToLoad(filePath, errorText(error)));
 	}
 }
 

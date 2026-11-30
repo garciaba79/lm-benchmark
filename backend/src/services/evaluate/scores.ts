@@ -1,3 +1,4 @@
+import { pythonRound } from "../benchmark/format.js";
 import { isRecord } from "../benchmark/records.js";
 import type {
 	ModelScore,
@@ -481,18 +482,4 @@ function hasAllowedPrefix(
 
 function isFiniteNumber(value: unknown): value is number {
 	return typeof value === "number" && Number.isFinite(value);
-}
-
-function pythonRound(value: number): number {
-	const negative = value < 0;
-	const absolute = Math.abs(value);
-	const floor = Math.floor(absolute);
-	const fraction = absolute - floor;
-	let rounded = floor;
-	if (fraction > 0.5) {
-		rounded = floor + 1;
-	} else if (fraction === 0.5) {
-		rounded = floor % 2 === 0 ? floor : floor + 1;
-	}
-	return negative ? -rounded : rounded;
 }

@@ -1,10 +1,25 @@
 import type { EvaluateOptions } from "../services/evaluate/run.js";
-import { run } from "../services/evaluate/run.js";
+import { cancel, run } from "../services/evaluate/run.js";
 import { messages } from "../services/messages.js";
 import { follow } from "../services/process/follow.js";
+import type { JobHandle } from "../services/process/job.js";
+
+let stopping = false;
+let active: JobHandle | undefined;
+process.on("SIGINT", () => {
+	if (stopping) {
+		return;
+	}
+	stopping = true;
+	console.log(messages.evaluate.interrupted);
+	if (active) {
+		cancel(active);
+	}
+});
 
 const options = readOptions(process.argv.slice(2));
-const code = await follow(run(options));
+active = run(options);
+const code = await follow(active);
 process.exit(code);
 
 function readOptions(argv: string[]): EvaluateOptions {

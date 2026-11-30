@@ -1,30 +1,25 @@
-import {
-	type RunOptions,
-	run,
-	unloadLoadedModels,
-} from "../services/benchmark/run.js";
+import { cancel, type RunOptions, run } from "../services/benchmark/run.js";
 import { type ScenarioMode, scenarioModes } from "../services/config.js";
 import { messages } from "../services/messages.js";
 import { follow } from "../services/process/follow.js";
+import type { JobHandle } from "../services/process/job.js";
 
 let stopping = false;
+let active: JobHandle | undefined;
 process.on("SIGINT", () => {
 	if (stopping) {
 		return;
 	}
 	stopping = true;
 	console.log(messages.run.interrupted);
-	console.log(messages.run.unloadingAfterInterrupt);
-	void unloadLoadedModels((line) => {
-		console.log(line);
-	}).finally(() => {
-		console.log(messages.run.shutdownComplete);
-		process.exit(130);
-	});
+	if (active) {
+		cancel(active);
+	}
 });
 
 const options = readOptions(process.argv.slice(2));
-const code = await follow(run(options));
+active = run(options);
+const code = await follow(active);
 process.exit(code);
 
 function readOptions(argv: string[]): RunOptions {

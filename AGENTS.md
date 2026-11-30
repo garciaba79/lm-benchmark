@@ -66,6 +66,8 @@ pnpm benchmark --dry-run --scenario "bug/cam parsing"
 pnpm evaluate --scenario "function/fetch weather"
 ```
 
+`pnpm benchmark` and `pnpm evaluate` are stricter than the Python scripts in a few places. A chat reply that is missing or not text fails that unit and does not write a transcript. An empty string from the model is still a successful turn. An existing JSON file that fails to parse is left in place. Ctrl-C finishes the current unit, unloads a loaded model, and exits 130. A second `pnpm benchmark` or `pnpm evaluate` exits while that command is already running. Whole numbers in Node JSON are integers. Context percent uses half-even rounding.
+
 Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, `benchmark/clean.py`, or the Node commands `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` only when the user asked for that run. They replace the active model list, call LM Studio, spend API credits, or archive and delete result files.
 
 ## Layout

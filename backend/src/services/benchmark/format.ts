@@ -1,4 +1,4 @@
-// Python round() is half-to-even. Stats lines and durations use that rounding.
+// Half-even so a value of x.5 rounds to the even integer. Stats lines, durations, and context percent share this.
 export function pythonRound(value: number): number {
 	if (!Number.isFinite(value)) {
 		return 0;

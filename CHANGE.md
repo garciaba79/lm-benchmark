@@ -2,6 +2,18 @@
 
 ## 2026-11-30
 
+### Node run and evaluate safeguards
+
+`pnpm benchmark` treats a missing, null, or non-string chat reply as a failed unit and does not write that transcript. An empty string from the model is still a successful turn. Previous files for that scenario stay in place.
+
+If an existing JSON file fails to parse, the Node services throw and leave it in place. That covers `models.json`, `stats.json`, `scenarios.json`, `results.json`, and the other JSON files those commands read before rewriting them. A missing file is still an empty start.
+
+Ctrl-C on `pnpm benchmark` or `pnpm evaluate` sets the service abort flag. The current unit (one model on one scenario, or one evaluation batch) finishes or fails, then the service stops, unloads a loaded model, and the process exits 130. Finished units stay written. Root stats are updated from those units. Helper summaries and scenario-status refresh are skipped after a cancel.
+
+A second `pnpm benchmark` or `pnpm evaluate` exits immediately while that command is already running. The lock files are `meta/benchmark.lock` and `meta/evaluate.lock`. A lock left by a dead process is reclaimed.
+
+Node JSON writes whole numbers as integers. Context percent, stats lines, and durations share one half-even rounding function.
+
 ### Node evaluate backends
 
 `pnpm evaluate` no longer lists `grok_cli`. Its backends are `grok_api`, `openai`, `gemini`, and `anthropic`. The Grok CLI plugin stays on `python benchmark/evaluate.py`.

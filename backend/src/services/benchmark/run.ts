@@ -1,7 +1,13 @@
 import { config } from "../config.js";
 import { lmStudioBaseUrl } from "../lmStudioUrl.js";
 import { messages } from "../messages.js";
-import { type JobHandle, startJob } from "../process/job.js";
+import {
+	cancelJob,
+	type JobControl,
+	type JobHandle,
+	startJob,
+} from "../process/job.js";
+import { acquireWorkflowLock } from "../process/lock.js";
 import { safeFilename } from "../scenarios/names.js";
 import { execute as executeScenarios } from "../scenarios/run.js";
 import { fileHelperInfoStorage } from "../storage/helperInfo.js";
@@ -65,26 +71,38 @@ const freshContext = Symbol("fresh-context");
 
 let busy = false;
 
+export function cancel(handle: JobHandle): void {
+	cancelJob(handle);
+}
+
 export function run(options: RunOptions = {}): JobHandle {
-	return startJob(async (log) => {
+	return startJob(async (log, control) => {
 		if (busy) {
 			log(messages.run.alreadyRunning);
 			throw new Error(messages.run.alreadyRunning);
 		}
 		busy = true;
+		let release: (() => void) | undefined;
 		try {
-			await execute(options, log);
+			try {
+				release = acquireWorkflowLock("benchmark", messages.run.alreadyRunning);
+			} catch (error) {
+				log(errorText(error));
+				throw error;
+			}
+			await execute(options, log, control);
 		} finally {
 			busy = false;
+			release?.();
 		}
 	});
 }
 
-export async function unloadLoadedModels(log: Log): Promise<void> {
-	await unloadModels(log);
-}
-
-async function execute(options: RunOptions, log: Log): Promise<void> {
+async function execute(
+	options: RunOptions,
+	log: Log,
+	control: JobControl,
+): Promise<void> {
 	const started = Date.now();
 	const dryRun = options.dryRun === true;
 	const forceMode = options.forceMode ?? config.forceMode;
@@ -104,7 +122,7 @@ async function execute(options: RunOptions, log: Log): Promise<void> {
 	);
 	const baseRam = ramUsedGb();
 	if (baseRam) {
-		log(messages.run.baseRam(baseRam.toFixed(1)));
+		log(messages.run.baseRam(round1(baseRam).toFixed(1)));
 	}
 
 	if (dryRun) {
@@ -118,6 +136,9 @@ async function execute(options: RunOptions, log: Log): Promise<void> {
 	let modelIsLoaded = false;
 	try {
 		for (const model of models) {
+			if (control.aborted()) {
+				break;
+			}
 			const modelKey = typeof model.key === "string" ? model.key : "";
 			if (!modelKey) {
 				continue;
@@ -129,8 +150,14 @@ async function execute(options: RunOptions, log: Log): Promise<void> {
 			log(messages.run.modelHeader(modelKey, work.length));
 			if (dryRun) {
 				for (const item of work) {
+					if (control.aborted()) {
+						break;
+					}
 					const label = item.context ? formatContext(item.context) : "LMS";
 					log(messages.run.wouldRun(item.name, label));
+				}
+				if (control.aborted()) {
+					break;
 				}
 				continue;
 			}
@@ -140,6 +167,9 @@ async function execute(options: RunOptions, log: Log): Promise<void> {
 			let peak = baseRam;
 			const scenarioStats: LooseRecord[] = [];
 			for (const item of work) {
+				if (control.aborted()) {
+					break;
+				}
 				log(messages.run.running(item.name));
 				if (item.context !== currentContext) {
 					await unloadModels(log);
@@ -219,18 +249,23 @@ async function execute(options: RunOptions, log: Log): Promise<void> {
 					config.paths.rootStatsMd,
 				),
 			);
-			if (config.helperModel) {
+		}
+		if (!control.aborted()) {
+			if (!dryRun && touched.size > 0 && config.helperModel) {
 				await writeHelpers([...touched].sort(), log);
 			}
+			if (!dryRun) {
+				await refreshScenarios(log);
+			}
+			log(messages.run.done(formatDuration(elapsed)));
 		}
-		if (!dryRun) {
-			await refreshScenarios(log);
-		}
-		log(messages.run.done(formatDuration(elapsed)));
 	} finally {
 		if (modelIsLoaded) {
 			await unloadModels(log);
 		}
+	}
+	if (control.aborted()) {
+		log(messages.run.cancelled);
 	}
 }
 

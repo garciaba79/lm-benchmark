@@ -2,6 +2,12 @@
 
 ## 2026-11-29
 
+### Node models command
+
+`pnpm models` does the same work as `python benchmark/models.py`. It fetches the LLMs from LM Studio, estimates parameter size the same way, sorts by parameter size, then name, then file size, and replaces `scenarios/models.json` only after that list is complete. A failed fetch or a failed write leaves the previous file in place. `pnpm models -- --dry-run` prints the plan and does not call LM Studio or write the file.
+
+The shell starts the models service and prints its log lines. Non-secret settings live in `backend/src/services/config.ts`. The LM Studio URL, `API_TOKEN`, `EVAL_BASE_URL`, and the cloud API keys are read from the environment. The default scripts load `.env`. The `:test` scripts load `.env.test`.
+
 ### Development Plan
 
 Starting on making changes to migrate the application from Python to NodeJS.

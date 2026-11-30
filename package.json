@@ -2,13 +2,18 @@
   "name": "lm-benchmark",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@9.15.0",
   "license": "MIT",
   "scripts": {
-    "models": "tsx backend/src/shell/models.ts",
-    "scenarios": "tsx backend/src/shell/scenarios.ts",
-    "run": "tsx backend/src/shell/run.ts",
-    "evaluate": "tsx backend/src/shell/evaluate.ts"
+    "models": "tsx --env-file=.env backend/src/shell/models.ts",
+    "models:test": "tsx --env-file=.env.test backend/src/shell/models.ts",
+    "scenarios": "tsx --env-file=.env backend/src/shell/scenarios.ts",
+    "scenarios:test": "tsx --env-file=.env.test backend/src/shell/scenarios.ts",
+    "run": "tsx --env-file=.env backend/src/shell/run.ts",
+    "run:test": "tsx --env-file=.env.test backend/src/shell/run.ts",
+    "evaluate": "tsx --env-file=.env backend/src/shell/evaluate.ts",
+    "evaluate:test": "tsx --env-file=.env.test backend/src/shell/evaluate.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

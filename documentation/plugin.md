@@ -2,6 +2,8 @@
 
 `evaluate.py` scores local results by calling one cloud backend. The backends live in `benchmark/plugins/`. How to run an evaluation is in [evaluation.md](evaluation.md). This page is the code contract.
 
+`pnpm evaluate` calls the same HTTP APIs from `backend/src/services/evaluate/judge.ts`. It does not include the Grok CLI plugin. Add a Node backend there when the Node command should use it. The Python plugin steps below stay the contract for `evaluate.py`.
+
 ## Interface
 
 `benchmark/plugins/base.py` defines `EvaluationBackend`. The method is:

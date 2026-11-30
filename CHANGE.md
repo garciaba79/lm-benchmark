@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-11-30
+
+### Node evaluate command
+
+`pnpm evaluate` does the same work as `python benchmark/evaluate.py`. It sends each scenario's transcripts to the cloud backend in `backend/src/services/config.ts`, one batch at a time, and writes `results.json`, `results.md`, the judge conversation, `evaluation.json`, and the evaluation status in `test.md` only after that batch succeeds. A failed batch leaves the previous files in place. `--force` starts a new score table in memory and replaces the files only after the first batch succeeds. `pnpm evaluate -- --dry-run` prints the plan and does not call the cloud API or write files. `--scenario` limits the run to one results folder. `--batch-size` overrides the batch size.
+
+The Node command does not include the Grok CLI backend. `grok_cli` stays on `python benchmark/evaluate.py`.
+
 ## 2026-11-29
 
 ### Node run command

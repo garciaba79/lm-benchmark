@@ -12,7 +12,7 @@ Python 3.14 scripts ask the local models in LM Studio a series of questions, sav
 
 `benchmark/config.py` exits on import if the interpreter is older than 3.14. Dependencies are `requests` and `psutil`.
 
-`frontend/src/` and `backend/src/` (`services/`, `db/`, `routes/`, `shell/`) are empty folders for a later Node app. The working benchmark is the Python code in `benchmark/`.
+`frontend/src/` is reserved for the React app. `backend/src/` holds the Node services and shell commands. Python in `benchmark/` remains the working benchmark until the Node version is reliable.
 
 ## Docs
 
@@ -44,6 +44,7 @@ Copy `.env.example` to `.env` in the repository root when a cloud evaluation nee
 | `python benchmark/scenarios.py` | Rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`. Keeps each scenario's `mode`. May rewrite `scenarios/info.md` when `HELPER_MODEL` is set. No flags. |
 | `python benchmark/run.py` | Unloads every model currently loaded in LM Studio, runs the tests, and writes result files. No flags. Controlled by `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `benchmark/config.py`. Calls `benchmark/scenarios.py` when finished. |
 | `python benchmark/evaluate.py` | Sends transcripts to the cloud backend and rewrites the score files. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
+| `pnpm evaluate` | Node score run. Same flags as `evaluate.py`, passed after `--`. Does not include `grok_cli`. A batch is written only after it succeeds. |
 | `python benchmark/clean.py` | Archives historic models absent from the active list, then can delete those live records. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `benchmark/config.py` (archive then clean). |
 | `python -m py_compile benchmark/<file>` | Syntax check only. |
 
@@ -55,7 +56,7 @@ python benchmark/evaluate.py --dry-run --scenario "code/fim 1"
 
 `benchmark/evaluate.py --dry-run` prints the plan and writes nothing. A `benchmark/run.py` pass that skips loads and writes needs `DRY_RUN = True` in `benchmark/config.py`. Put that flag back after the check.
 
-Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, or `benchmark/clean.py` only when the user asked for that run. They replace the active model list, call LM Studio, spend API credits, or archive and delete result files.
+Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, `benchmark/clean.py`, or the Node commands `pnpm models`, `pnpm scenarios`, `pnpm run run`, and `pnpm evaluate` only when the user asked for that run. They replace the active model list, call LM Studio, spend API credits, or archive and delete result files.
 
 ## Layout
 
@@ -87,7 +88,7 @@ A scenario is any folder under `scenarios/` that contains `test.json`. The id is
 - Resolve `system.md` and `inference.json` from the scenario folder, then each parent, then `scenarios/`. The nearest file replaces the ones above it. An inline `system` string in `test.json` wins. `test.json` can set `"system_prompt": false`.
 - `<model>.json` stores `system_prompt` and `context_length` on the object. Messages are user and assistant turns only. The markdown transcript omits the system prompt.
 - Context length is the loaded LM Studio `load_config.context_length`, then the winning `inference.json`, then `DEFAULT_CONTEXT_LENGTH` (16384).
-- `evaluate.py` scores models that already have a transcript and a historic record. A model is scored when its record is in `results.json`. `--force` clears the conversation and replaces `results.json`.
+- `evaluate.py` scores models that already have a transcript and a historic record. A model is scored when its record is in `results.json`. `--force` clears the conversation and replaces `results.json`. `pnpm evaluate` writes a batch only after it succeeds, so `--force` replaces those files only after the first new batch succeeds.
 - `clean.py` reads the active list and does not call `models.py`. A missing or empty active list stops it. Live deletion archives first. `info.md`, `results.md`, `results.json`, `evaluation.json`, `evaluation-<model>.json`, and `evaluation-<model>.md` stay in the live folder.
 - Helper prose goes to `info.md`. `stats.md` and `scenarios.md` are rendered from the records.
 - `used_ram: true` means system RAM rose by at least `RAM_SPILL_THRESHOLD_PERCENT` of `INSTALLED_RAM_GB` while that model ran.

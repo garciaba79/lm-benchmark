@@ -24,6 +24,21 @@ python benchmark/evaluate.py --dry-run                          # show what woul
 python benchmark/evaluate.py --batch-size 3                     # override batch size
 ```
 
+## Node command
+
+`pnpm evaluate` writes the same score files as `python benchmark/evaluate.py`. From the repository root:
+
+```bash
+pnpm evaluate -- --scenario "code/fim 1"
+pnpm evaluate -- --force
+pnpm evaluate -- --dry-run
+pnpm evaluate -- --batch-size 3
+```
+
+`--dry-run` prints the plan and does not call the cloud API or write files. A batch is written only after it succeeds, so a failed batch leaves the previous score files in place. `--force` replaces those files only after the first new batch succeeds.
+
+The Node command does not include `grok_cli`. That backend stays on `python benchmark/evaluate.py`.
+
 ## What it writes
 
 In each scenario results folder:

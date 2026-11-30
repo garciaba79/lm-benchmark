@@ -17,7 +17,7 @@ A set of questions is a folder of markdown files. The saved answers are a matchi
 | `models.py` | Reads `GET /api/v1/models` and replaces `scenarios/models.json` with the installed LLMs, sorted by parameter size, then name, then file size. | Does not run tests. Does not keep hand edits. Does not delete result files. |
 | `scenarios.py` | Scans `scenarios/` and rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`. Keeps the `mode` already stored for each scenario. A new scenario gets `update`. | Does not run tests. Does not change result files. |
 | `run.py` | Loads one active model at a time, asks that scenario's questions in order, and writes that model's result files. | Does not rewrite `scenarios/models.json`. Does not delete other models' transcripts or records. A failed test leaves the previous good files in place. |
-| `evaluate.py` | Sends result files for one scenario to the cloud backend named in `benchmark/config.py` and writes a ranking. | Does not run local models. A dry run writes nothing. |
+| `evaluate.py` | Sends result files for one scenario to the cloud backend named in `benchmark/config.py` and writes a ranking. `pnpm evaluate` does the same file writes. | Does not run local models. A dry run writes nothing. The Node command does not include `grok_cli`. |
 | `clean.py` | Archives historic models that are no longer on the active list, then removes those keys from the live results. | Does not call `models.py`. Refuses to run when the active list is missing or empty. |
 | `config.py` | Shared settings. | |
 | `utils.py` | JSON load and save, keyed upsert, stats tables, path and prompt lookup. | |
@@ -191,7 +191,7 @@ LM Studio's `params_string` is used when it parses as a number of billions, such
 
 ## Evaluation
 
-`evaluate.py` reads `<model>.md` files. It does not score `evaluation-<model>.md` or other notes.
+`evaluate.py` reads `<model>.md` files. It does not score `evaluation-<model>.md` or other notes. `pnpm evaluate` does the same file writes, one batch at a time, and does not include the `grok_cli` backend.
 
 `EVAL_BACKEND` defaults to `grok_api`. `EVAL_MODEL` defaults to `grok-4.3`. The model name comes from `benchmark/config.py`, not from `.env`. Each backend reads one key:
 
@@ -253,7 +253,7 @@ An empty or missing active list aborts. Nothing is archived or deleted. A transc
 4. `python benchmark/scenarios.py`.
 5. Set `mode` in `scenarios/scenarios.json` when a scenario should not stay on `update`.
 6. `python benchmark/run.py`.
-7. `python benchmark/evaluate.py` when you want a cloud ranking.
+7. `python benchmark/evaluate.py` or `pnpm evaluate` when you want a cloud ranking.
 8. `python benchmark/clean.py` only when you want live results to drop models that are no longer on the active list. Their records remain under `archive/YYYY MM DD/`.
 
 ## Other documents

@@ -169,5 +169,13 @@ export const messages = {
 		usagePromptTokens: (count: string) => `  Prompt tokens:     ${count}`,
 		usageCompletionTokens: (count: string) => `  Completion tokens: ${count}`,
 		usageTotalTokens: (count: string) => `  Total tokens:      ${count}`,
+		unknownOption: (option: string) => `Unknown option: ${option}`,
+		scenarioOptionMissing: "Option --scenario needs a scenario id.",
+		batchSizeOptionMissing: "Option --batch-size needs a whole number.",
+		keyWarning: (text: string) => `Warning: ${text}`,
+		grokCliUnavailable:
+			"grok_cli is not available in the Node evaluate command.",
+		alreadyRunning: "An evaluation is already in progress.",
+		saveFailed: (error: string) => `Failed to write evaluation files: ${error}`,
 	},
 } as const;

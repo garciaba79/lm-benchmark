@@ -1,0 +1,20 @@
+{
+  "key": "mamba-codestral-7b-v0.1",
+  "display_name": "Mamba Codestral 7B v0.1",
+  "scenario": "code/event emitter",
+  "test": "Typed Event Emitter",
+  "created": "2026-11-30T13:54:01.367Z",
+  "context_length": 32768,
+  "system_prompt": "You are a helpful coding assistant. Follow the user's instructions carefully and produce complete, working TypeScript. Prefer clean, self-contained solutions with no external libraries. Use proper generics and handle edge cases.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "# Typed Event Emitter\n\nImplement a generic TypeScript class called `TypedEventEmitter`.\n\n## Requirements\n- The class should be generic over an event map, for example:\n  ```ts\n  type Events = {\n    data: { value: number };\n    error: { message: string };\n    done: void;\n  };\n  ```\n- Provide these methods:\n  - `on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void`\n  - `off<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void`\n  - `once<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void`\n  - `emit<K extends keyof Events>(event: K, payload: Events[K]): void`\n- `once` must call the listener only the first time the event is emitted, then remove it.\n- `off` must remove only the exact listener function that was passed.\n- Emitting an event with no listeners should do nothing.\n- The same listener can be registered more than once; each registration is independent.\n- Do not use any external libraries.\n- Include a few lines of example usage at the bottom that show `on`, `once`, `emit`, and `off` working with the sample event map above.\n\n## Deliverables\nProduce one complete TypeScript file (for example `TypedEventEmitter.ts`) that contains the class and the example usage."
+    },
+    {
+      "role": "assistant",
+      "content": "```typescript\ntype Events = {\n    data: { value: number };\n    error: { message: string };\n    done: void;\n};\n\nclass TypedEventEmitter<Events extends Record<string, any>> {\n    private listeners: { [K in keyof Events]?: ((payload: Events[K]) => void)[] } = {};\n\n    on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {\n        if (!this.listeners[event]) {\n            this.listeners[event] = [];\n        }\n        this.listeners[event].push(listener);\n    }\n\n    off<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {\n        if (!this.listeners[event]) return;\n        const index = this.listeners[event].indexOf(listener);\n        if (index !== -1) {\n            this.listeners[event].splice(index, 1);\n        }\n    }\n\n    once<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {\n        const onceWrapper = (payload: Events[K]) => {\n            this.off(event, onceWrapper);\n            listener(payload);\n        };\n        this.on(event, onceWrapper);\n    }\n\n    emit<K extends keyof Events>(event: K, payload: Events[K]): void {\n        if (!this.listeners[event]) return;\n        for (const listener of this.listeners[event]) {\n            listener(payload);\n        }\n    }\n}\n\n// Example usage:\nconst emitter = new TypedEventEmitter<Events>();\n\nemitter.on('data', data => console.log(`Received data: ${JSON.stringify(data)}`));\nemitter.once('error', error => console.log(`Received error: ${JSON.stringify(error)}`));\nemitter.emit('data', { value: 42 });\nemitter.off('done', () => console.log('Done event removed'));\n```",
+      "stats_line": "147 t/s, 495 tokens, 4s, 3%"
+    }
+  ]
+}

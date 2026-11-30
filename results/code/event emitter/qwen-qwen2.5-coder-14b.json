@@ -1,0 +1,20 @@
+{
+  "key": "qwen/qwen2.5-coder-14b",
+  "display_name": "Qwen2.5 Coder 14B",
+  "scenario": "code/event emitter",
+  "test": "Typed Event Emitter",
+  "created": "2026-11-30T13:57:42.802Z",
+  "context_length": 16384,
+  "system_prompt": "You are a helpful coding assistant. Follow the user's instructions carefully and produce complete, working TypeScript. Prefer clean, self-contained solutions with no external libraries. Use proper generics and handle edge cases.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "# Typed Event Emitter\n\nImplement a generic TypeScript class called `TypedEventEmitter`.\n\n## Requirements\n- The class should be generic over an event map, for example:\n  ```ts\n  type Events = {\n    data: { value: number };\n    error: { message: string };\n    done: void;\n  };\n  ```\n- Provide these methods:\n  - `on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void`\n  - `off<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void`\n  - `once<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void`\n  - `emit<K extends keyof Events>(event: K, payload: Events[K]): void`\n- `once` must call the listener only the first time the event is emitted, then remove it.\n- `off` must remove only the exact listener function that was passed.\n- Emitting an event with no listeners should do nothing.\n- The same listener can be registered more than once; each registration is independent.\n- Do not use any external libraries.\n- Include a few lines of example usage at the bottom that show `on`, `once`, `emit`, and `off` working with the sample event map above.\n\n## Deliverables\nProduce one complete TypeScript file (for example `TypedEventEmitter.ts`) that contains the class and the example usage."
+    },
+    {
+      "role": "assistant",
+      "content": "```typescript\n// TypedEventEmitter.ts\n\nclass TypedEventEmitter<Events> {\n  private listeners: { [K in keyof Events]?: ((payload: Events[K]) => void)[] } = {};\n\n  on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {\n    if (!this.listeners[event]) {\n      this.listeners[event] = [];\n    }\n    this.listeners[event]?.push(listener);\n  }\n\n  off<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {\n    const eventListeners = this.listeners[event];\n    if (eventListeners) {\n      this.listeners[event] = eventListeners.filter(l => l !== listener);\n    }\n  }\n\n  once<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {\n    const onceListener = (payload: Events[K]): void => {\n      listener(payload);\n      this.off(event, onceListener);\n    };\n    this.on(event, onceListener);\n  }\n\n  emit<K extends keyof Events>(event: K, payload: Events[K]): void {\n    const eventListeners = this.listeners[event];\n    if (eventListeners) {\n      for (const listener of eventListeners) {\n        listener(payload);\n      }\n    }\n  }\n}\n\n// Example usage\n\ntype MyEvents = {\n  data: { value: number };\n  error: { message: string };\n  done: void;\n};\n\nconst emitter = new TypedEventEmitter<MyEvents>();\n\nemitter.on('data', ({ value }) => {\n  console.log(`Received data: ${value}`);\n});\n\nemitter.once('done', () => {\n  console.log('Done event received once');\n});\n\nemitter.emit('data', { value: 42 }); // Output: Received data: 42\nemitter.emit('done');              // Output: Done event received once\nemitter.emit('done');              // No output, since 'done' was emitted once\n\nemitter.off('data', ({ value }) => {\n  console.log(`Received data: ${value}`);\n});\n\nemitter.emit('data', { value: 100 }); // No output, since the listener was removed\n```\n\nThis TypeScript file defines a `TypedEventEmitter` class that is generic over an event map. It provides methods for adding and removing listeners (`on`, `off`), adding a single-use listener (`once`), and emitting events (`emit`). The example usage demonstrates how to use these methods with a sample event map.",
+      "stats_line": "74 t/s, 521 tokens, 7s, 5%"
+    }
+  ]
+}

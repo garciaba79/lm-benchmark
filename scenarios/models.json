@@ -144,6 +144,18 @@
     "paramEstimate": null
   },
   {
+    "key": "falcon-h1-7b-instruct",
+    "display_name": "Falcon H1 7B Instruct",
+    "params": "7B",
+    "quant": "Q5_K_M",
+    "bits_per_weight": 5,
+    "size_gb": 5.02,
+    "architecture": "falcon-h1",
+    "format": "gguf",
+    "max_context_length": 262144,
+    "paramEstimate": null
+  },
+  {
     "key": "falcon-h1r-7b",
     "display_name": "Falcon H1R 7B",
     "params": "7B",
@@ -414,6 +426,18 @@
     "quant": "Q4_K_M",
     "bits_per_weight": 4,
     "size_gb": 16.52,
+    "architecture": "qwen35",
+    "format": "gguf",
+    "max_context_length": 262144,
+    "paramEstimate": null
+  },
+  {
+    "key": "unsloth/qwen3.8-27b",
+    "display_name": "Qwen3.8 27B UD",
+    "params": "27B",
+    "quant": "Q3_K_XL",
+    "bits_per_weight": 3,
+    "size_gb": 13.11,
     "architecture": "qwen35",
     "format": "gguf",
     "max_context_length": 262144,

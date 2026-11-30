@@ -1,3 +1,3 @@
 # Info
 
-The test scenarios cover a wide range of topics across different categories, with most tests marked as complete. There are 31 tests listed in total: 25 completed and 6 partial or not started. This indicates thorough coverage across development areas like functionality testing, code quality, user interfaces, and compliance checks.
+The test scenarios cover a variety of topics across multiple categories, with most tests marked as either complete, partial, or not started. A total of 30 items have been assessed so far: 10 completed, 5 partial, and 5 not started. This reflects ongoing evaluation across areas like code functionality, user interactions, and external services.

@@ -1,0 +1,20 @@
+{
+  "key": "essentialai/rnj-1",
+  "display_name": "Rnj 1",
+  "scenario": "code/event emitter",
+  "test": "Typed Event Emitter",
+  "created": "2026-11-30T13:55:04.709Z",
+  "context_length": 16384,
+  "system_prompt": "You are a helpful coding assistant. Follow the user's instructions carefully and produce complete, working TypeScript. Prefer clean, self-contained solutions with no external libraries. Use proper generics and handle edge cases.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "# Typed Event Emitter\n\nImplement a generic TypeScript class called `TypedEventEmitter`.\n\n## Requirements\n- The class should be generic over an event map, for example:\n  ```ts\n  type Events = {\n    data: { value: number };\n    error: { message: string };\n    done: void;\n  };\n  ```\n- Provide these methods:\n  - `on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void`\n  - `off<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void`\n  - `once<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void`\n  - `emit<K extends keyof Events>(event: K, payload: Events[K]): void`\n- `once` must call the listener only the first time the event is emitted, then remove it.\n- `off` must remove only the exact listener function that was passed.\n- Emitting an event with no listeners should do nothing.\n- The same listener can be registered more than once; each registration is independent.\n- Do not use any external libraries.\n- Include a few lines of example usage at the bottom that show `on`, `once`, `emit`, and `off` working with the sample event map above.\n\n## Deliverables\nProduce one complete TypeScript file (for example `TypedEventEmitter.ts`) that contains the class and the example usage."
+    },
+    {
+      "role": "assistant",
+      "content": "```typescript\nclass TypedEventEmitter<Events extends Record<string, any>> {\n  private listeners: { [K in keyof Events]?: Array<(payload: Events[K]) => void> } = {};\n\n  on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {\n    if (!this.listeners[event]) {\n      this.listeners[event] = [];\n    }\n    this.listeners[event]?.push(listener);\n  }\n\n  off<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {\n    const listeners = this.listeners[event];\n    if (listeners) {\n      const index = listeners.indexOf(listener);\n      if (index !== -1) {\n        listeners.splice(index, 1);\n      }\n    }\n  }\n\n  once<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): void {\n    const wrappedListener = (payload: Events[K]) => {\n      listener(payload);\n      this.off(event, wrappedListener);\n    };\n    this.on(event, wrappedListener);\n  }\n\n  emit<K extends keyof Events>(event: K, payload: Events[K]): void {\n    const listeners = this.listeners[event];\n    if (listeners) {\n      listeners.forEach(listener => listener(payload));\n    }\n  }\n}\n\n// Example usage\ntype Events = {\n  data: { value: number };\n  error: { message: string };\n  done: void;\n};\n\nconst emitter = new TypedEventEmitter<Events>();\n\nemitter.on('data', ({ value }) => console.log(`Data received: ${value}`));\nemitter.once('done', () => console.log('Done event fired once'));\nemitter.off('error', () => console.log('Error handler removed'));\n\nemitter.emit('data', { value: 42 });\nemitter.emit('done');\nemitter.emit('done'); // This will not log again\nemitter.emit('error', { message: 'Something went wrong' }); // This will not log because the listener was removed\n\n// Output:\n// Data received: 42\n// Done event fired once\n```",
+      "stats_line": "124 t/s, 433 tokens, 4s, 5%"
+    }
+  ]
+}

@@ -2,51 +2,61 @@
 
 ## Summary
 
-37 complete, 0 partial, 0 not started.
+1 complete, 37 partial, 3 not started.
 
 ## Scenarios
 
-There are 37 scenarios.
+There are 41 scenarios.
 
-- bug/cam parsing (complete)
-- category/1 (complete)
-- category/2 (complete)
-- category/3 (complete)
-- category/4 (complete)
-- category/5 (complete)
-- category/6 (complete)
-- code/fim 1 (complete)
-- creative/fiction programmer (complete)
-- function/fetch weather (complete)
-- function/python list (complete)
-- function/validate email (complete)
-- knowledge/blueberry garden (complete)
-- logic/snail (complete)
-- personal/advice (complete)
-- personal/blueberry desk (complete)
-- personal/schedule (complete)
-- personal/stocks (complete)
-- personal/trip (complete)
-- projects/ollama adventure (complete)
-- projects/weather app (complete)
-- question/current regulation (complete)
-- question/python name function (complete)
-- question/react state (complete)
-- question/self awareness (complete)
-- question/tech history (complete)
-- react components/count (complete)
-- react hook/click outside (complete)
-- react hook/debounce (complete)
-- react hook/form (complete)
-- react hook/local storage (complete)
-- react hook/previous (complete)
-- react hook/throttle (complete)
-- react hook/window size (complete)
-- summary/expedition (complete)
-- summary/extract languages (complete)
-- summary/ollama test (complete)
+- agentic/expense builder (none)
+- bug/cam parsing (partial)
+- category/1 (partial)
+- category/2 (partial)
+- category/3 (partial)
+- category/4 (partial)
+- category/5 (partial)
+- category/6 (partial)
+- code/event emitter (complete)
+- code/fim 1 (partial)
+- creative/fiction programmer (partial)
+- function/fetch weather (partial)
+- function/python list (partial)
+- function/validate email (partial)
+- knowledge/blueberry garden (partial)
+- logic/snail (partial)
+- personal/advice (partial)
+- personal/blueberry desk (partial)
+- personal/schedule (partial)
+- personal/stocks (partial)
+- personal/trip (partial)
+- projects/ollama adventure (partial)
+- projects/weather app (partial)
+- question/current regulation (partial)
+- question/python name function (partial)
+- question/react state (partial)
+- question/self awareness (partial)
+- question/tech history (partial)
+- react components/count (partial)
+- react components/settings panel (none)
+- react components/wizard (none)
+- react hook/click outside (partial)
+- react hook/debounce (partial)
+- react hook/form (partial)
+- react hook/local storage (partial)
+- react hook/previous (partial)
+- react hook/throttle (partial)
+- react hook/window size (partial)
+- summary/expedition (partial)
+- summary/extract languages (partial)
+- summary/ollama test (partial)
 
-## Completed Scenarios
+## Uncompleted Scenarios
+
+- agentic/expense builder
+- react components/settings panel
+- react components/wizard
+
+## Partially Completed Scenarios
 
 - bug/cam parsing
 - category/1
@@ -85,6 +95,10 @@ There are 37 scenarios.
 - summary/expedition
 - summary/extract languages
 - summary/ollama test
+
+## Completed Scenarios
+
+- code/event emitter
 
 ## Suggestions
 

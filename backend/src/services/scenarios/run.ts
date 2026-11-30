@@ -16,32 +16,35 @@ export type ScenariosOptions = {
 };
 
 export function run(options: ScenariosOptions = {}): JobHandle {
-	return startJob(async (log) => {
-		if (options.dryRun) {
-			log(
-				messages.scenarios.dryRun(
-					config.paths.scenariosDir,
-					config.paths.scenariosJson,
-					config.paths.scenariosMd,
-					helperSummaryUrl(),
-				),
-			);
-			return;
-		}
-		if (!fileScenarioStorage.scenariosDirectoryExists()) {
-			log(messages.scenarios.folderMissing(config.paths.scenariosDir));
-			writeScenarioFiles(scenariosJson([]), null, log);
-			return;
-		}
-		const records = loadScenarioRecords();
-		writeScenarioFiles(scenariosJson(records), scenariosMarkdown(records), log);
+	return startJob((log) => execute(options, log));
+}
+
+export async function execute(
+	options: ScenariosOptions,
+	log: (line: string) => void,
+): Promise<void> {
+	if (options.dryRun) {
 		log(
-			messages.scenarios.wroteJson(records.length, config.paths.scenariosJson),
+			messages.scenarios.dryRun(
+				config.paths.scenariosDir,
+				config.paths.scenariosJson,
+				config.paths.scenariosMd,
+				helperSummaryUrl(),
+			),
 		);
-		log(messages.scenarios.wrote(config.paths.scenariosMd));
-		await writeHelperSummary(records, log);
-		log(messages.scenarios.defaultMode(config.defaultMode));
-	});
+		return;
+	}
+	if (!fileScenarioStorage.scenariosDirectoryExists()) {
+		log(messages.scenarios.folderMissing(config.paths.scenariosDir));
+		writeScenarioFiles(scenariosJson([]), null, log);
+		return;
+	}
+	const records = loadScenarioRecords();
+	writeScenarioFiles(scenariosJson(records), scenariosMarkdown(records), log);
+	log(messages.scenarios.wroteJson(records.length, config.paths.scenariosJson));
+	log(messages.scenarios.wrote(config.paths.scenariosMd));
+	await writeHelperSummary(records, log);
+	log(messages.scenarios.defaultMode(config.defaultMode));
 }
 
 export function loadScenarioRecords(): ScenarioRecord[] {

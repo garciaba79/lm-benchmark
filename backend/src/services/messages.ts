@@ -114,6 +114,14 @@ export const messages = {
 		scenariosScriptMissing:
 			"\nNote: scenarios.py not found, scenario status not refreshed.",
 		done: (duration: string) => `\nDone in ${duration}`,
+		unknownOption: (option: string) => `Unknown option: ${option}`,
+		alreadyRunning: "A run is already in progress.",
+		scenarioNotFound: (target: string) => `Scenario not found: ${target}`,
+		scenarioOptionMissing: "Option --scenario needs a scenario id.",
+		forceModeInvalid: (value: string) =>
+			`Option --force-mode must be none, update, or refresh. Received ${value}.`,
+		saveFailed: (error: string) => `Failed to write result files: ${error}`,
+		helperSkipped: (name: string) => `  Helper summary skipped for ${name}`,
 		interrupted: "\n\nInterrupted by user (Ctrl-C).",
 		unloadingAfterInterrupt: "Unloading any loaded models...",
 		shutdownComplete: "Shutdown complete.",

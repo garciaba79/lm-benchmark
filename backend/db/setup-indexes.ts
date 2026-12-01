@@ -1,0 +1,195 @@
+/**
+ * Idempotent MongoDB collections and indexes for lm-benchmark.
+ *
+ * Usage (from the repository root, after the container is up):
+ *   npx tsx backend/db/setup-indexes.ts
+ *
+ * Shapes follow the JSON the services already write. This script does not
+ * read or migrate scenarios/ or results/.
+ *
+ * results is one transcript per scenario and model key (<model>.json).
+ * scores is the judge table (results.json), one document per scenario,
+ * with model rows in models. evaluations is one judge conversation per
+ * scenario and judge model. evaluation.json and Markdown stay views.
+ * stats is one document per scenario plus one root document. A scenario
+ * stats document uses scope "scenario". The root document uses scope
+ * "root" and scenario null. Model stat rows stay inside models.
+ * Questions, test, system_prompt, inference, and per-scenario
+ * helper_summary are fields on the scenario document. The catalog helper
+ * and the latest hardware snapshot are meta documents named
+ * scenarios_helper and hardware. Historic model lists are the results for
+ * that scenario, not a separate collection. Job documents are not written
+ * until the services persist status. Their indexes use JobState (state),
+ * the workflow type, and created.
+ */
+
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import type { Collection, IndexDescription } from "mongodb";
+import { closeDb, getDb } from "./connection.js";
+
+const sourceDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(sourceDir, "../..");
+
+export const collections = {
+	models: "models",
+	scenarios: "scenarios",
+	results: "results",
+	stats: "stats",
+	scores: "scores",
+	evaluations: "evaluations",
+	jobs: "jobs",
+	meta: "meta",
+} as const;
+
+const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
+	{
+		name: collections.models,
+		indexes: [
+			{ key: { key: 1 }, unique: true, name: "key_unique" },
+			{ key: { active: 1 }, name: "active" },
+		],
+	},
+	{
+		name: collections.scenarios,
+		indexes: [
+			{ key: { scenario: 1 }, unique: true, name: "scenario_unique" },
+			{ key: { mode: 1 }, name: "mode" },
+			{ key: { status: 1 }, name: "status" },
+		],
+	},
+	{
+		name: collections.results,
+		indexes: [
+			{
+				key: { scenario: 1, key: 1 },
+				unique: true,
+				name: "scenario_model_unique",
+			},
+			{ key: { key: 1 }, name: "model_key" },
+		],
+	},
+	{
+		name: collections.stats,
+		indexes: [
+			{
+				key: { scope: 1, scenario: 1 },
+				unique: true,
+				name: "scope_scenario_unique",
+			},
+			{ key: { "models.key": 1 }, name: "model_key" },
+		],
+	},
+	{
+		name: collections.scores,
+		indexes: [
+			{ key: { scenario: 1 }, unique: true, name: "scenario_unique" },
+			{ key: { "models.key": 1 }, name: "model_key" },
+		],
+	},
+	{
+		name: collections.evaluations,
+		indexes: [
+			{
+				key: { scenario: 1, model: 1 },
+				unique: true,
+				name: "scenario_judge_unique",
+			},
+		],
+	},
+	{
+		name: collections.jobs,
+		indexes: [
+			{ key: { state: 1, created: -1 }, name: "state_created" },
+			{ key: { type: 1, state: 1, created: -1 }, name: "type_state_created" },
+			{ key: { created: -1 }, name: "created_desc" },
+		],
+	},
+	{
+		name: collections.meta,
+		indexes: [{ key: { name: 1 }, unique: true, name: "name_unique" }],
+	},
+];
+
+type ListedIndex = {
+	name?: string;
+	key?: Record<string, number | string>;
+	unique?: boolean;
+};
+
+async function main(): Promise<void> {
+	loadLocalEnv();
+	const db = await getDb();
+	try {
+		console.log(`Connected to ${db.databaseName}`);
+		for (const spec of collectionIndexes) {
+			await ensureCollection(spec.name);
+			await syncIndexes(db.collection(spec.name), spec.indexes);
+			console.log(`${spec.name} indexes ready`);
+		}
+		console.log("All indexes ensured.");
+	} finally {
+		await closeDb();
+	}
+}
+
+async function ensureCollection(name: string): Promise<void> {
+	const db = await getDb();
+	const exists = await db
+		.listCollections({ name }, { nameOnly: true })
+		.hasNext();
+	if (!exists) {
+		await db.createCollection(name);
+	}
+}
+
+async function syncIndexes(
+	collection: Collection,
+	specs: IndexDescription[],
+): Promise<void> {
+	const wanted = new Map(specs.map((spec) => [spec.name ?? "", spec] as const));
+	const current = (await collection.indexes()) as ListedIndex[];
+	for (const index of current) {
+		if (!index.name || index.name === "_id_") {
+			continue;
+		}
+		const spec = wanted.get(index.name);
+		if (!spec || !sameIndex(index, spec)) {
+			await collection.dropIndex(index.name);
+		}
+	}
+	if (specs.length > 0) {
+		await collection.createIndexes(specs);
+	}
+}
+
+function sameIndex(index: ListedIndex, spec: IndexDescription): boolean {
+	const specKey =
+		spec.key instanceof Map ? Object.fromEntries(spec.key) : spec.key;
+	return (
+		JSON.stringify(index.key ?? null) === JSON.stringify(specKey) &&
+		Boolean(index.unique) === Boolean(spec.unique)
+	);
+}
+
+function loadLocalEnv(): void {
+	if (process.env.MONGODB_URI?.trim()) {
+		return;
+	}
+	const envPath = path.join(repoRoot, ".env");
+	if (!existsSync(envPath)) {
+		return;
+	}
+	process.loadEnvFile(envPath);
+}
+
+const entry = process.argv[1];
+if (entry && import.meta.url === pathToFileURL(entry).href) {
+	main().catch((error: unknown) => {
+		const message = error instanceof Error ? error.message : String(error);
+		console.error(`Index setup failed: ${message}`);
+		process.exitCode = 1;
+		return closeDb();
+	});
+}

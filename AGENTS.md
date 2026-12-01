@@ -14,11 +14,14 @@ Python 3.14 scripts ask the local models in LM Studio a series of questions, sav
 
 `frontend/` is reserved for the React app. `backend/` holds the Node services and shell commands. Python in `benchmark/` remains the working benchmark until the Node version is reliable.
 
+The Node commands write MongoDB through `backend/db/`. `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` leave `scenarios/` and `results/` unchanged. Question files stay on disk. A record the database does not have yet is read from the matching file. The file storage implementations stay in `backend/services/storage/`. Models that leave LM Studio stay in the database with `active: false`. `pnpm benchmark` and `pnpm evaluate` write one job document per run. The shell still prints the in-memory log.
+
 ## Docs
 
 | Change | Read |
 | --- | --- |
 | Project introduction | `README.md` |
+| MongoDB collections and the Node storage switch | `documentation/mongodb.md` |
 | Setup, modes, folders, clean, hand edits | `documentation/get-started.md` |
 | Scoring, resume, judge files | `documentation/evaluation.md` |
 | A backend in `benchmark/plugins/` | `documentation/plugin.md` |
@@ -43,9 +46,9 @@ Copy `.env.example` to `.env` in the repository root when a cloud evaluation nee
 | `python benchmark/models.py` | Replaces `scenarios/models.json` with the LLMs currently in LM Studio (`type` `llm` only). Discards hand edits. No flags. |
 | `python benchmark/scenarios.py` | Rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`. Keeps each scenario's `mode`. May rewrite `scenarios/info.md` when `HELPER_MODEL` is set. No flags. |
 | `python benchmark/run.py` | Unloads every model currently loaded in LM Studio, runs the tests, and writes result files. No flags. Controlled by `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `benchmark/config.py`. Calls `benchmark/scenarios.py` when finished. |
-| `pnpm benchmark` | Node pass for the same work. Flags on the command: `--dry-run`, `--scenario`, `--force-mode`. |
+| `pnpm benchmark` | Node pass for the same work. Writes transcripts, stats, and a job to MongoDB. Flags on the command: `--dry-run`, `--scenario`, `--force-mode`. |
 | `python benchmark/evaluate.py` | Sends transcripts to the cloud backend and rewrites the score files. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
-| `pnpm evaluate` | Node score run. Same flags as `evaluate.py`, on the command (`pnpm evaluate --dry-run`). Backends are `grok_api`, `openai`, `gemini`, and `anthropic`. A batch is written only after it succeeds. |
+| `pnpm evaluate` | Node score run. Writes scores, the judge conversation, and a job to MongoDB after a batch succeeds. Same flags as `evaluate.py`, on the command (`pnpm evaluate --dry-run`). Backends are `grok_api`, `openai`, `gemini`, and `anthropic`. |
 | `python benchmark/clean.py` | Archives historic models absent from the active list, then can delete those live records. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `benchmark/config.py` (archive then clean). |
 | `python -m py_compile benchmark/<file>` | Syntax check only. |
 
@@ -66,9 +69,9 @@ pnpm benchmark --dry-run --scenario "bug/cam parsing"
 pnpm evaluate --scenario "function/fetch weather"
 ```
 
-`pnpm benchmark` and `pnpm evaluate` are stricter than the Python scripts in a few places. A chat reply that is missing or not text fails that unit and does not write a transcript. An empty string from the model is still a successful turn. An existing JSON file that fails to parse is left in place. Ctrl-C finishes the current unit, unloads a loaded model, and exits 130. A second `pnpm benchmark` or `pnpm evaluate` exits while that command is already running. Whole numbers in Node JSON are integers. Context percent uses half-even rounding.
+`pnpm benchmark` and `pnpm evaluate` are stricter than the Python scripts in a few places. A chat reply that is missing or not text fails that unit and does not write a transcript. An empty string from the model is still a successful turn. An existing JSON file that fails to parse is left in place. Ctrl-C finishes the current unit, unloads a loaded model, and exits 130. A second `pnpm benchmark` or `pnpm evaluate` exits while that command is already running. Whole numbers in Node JSON are integers. Context percent uses half-even rounding. A dry run records a job and writes no transcripts or scores.
 
-Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, `benchmark/clean.py`, or the Node commands `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` only when the user asked for that run. They replace the active model list, call LM Studio, spend API credits, or archive and delete result files.
+Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, `benchmark/clean.py`, or the Node commands `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` only when the user asked for that run. The Python commands replace the active model list, call LM Studio, spend API credits, or archive and delete result files. The Node commands call LM Studio, can spend API credits, and write MongoDB.
 
 ## Layout
 
@@ -100,7 +103,7 @@ A scenario is any folder under `scenarios/` that contains `test.json`. The id is
 - Resolve `system.md` and `inference.json` from the scenario folder, then each parent, then `scenarios/`. The nearest file replaces the ones above it. An inline `system` string in `test.json` wins. `test.json` can set `"system_prompt": false`.
 - `<model>.json` stores `system_prompt` and `context_length` on the object. Messages are user and assistant turns only. The markdown transcript omits the system prompt.
 - Context length is the loaded LM Studio `load_config.context_length`, then the winning `inference.json`, then `DEFAULT_CONTEXT_LENGTH` (16384).
-- `evaluate.py` scores models that already have a transcript and a historic record. A model is scored when its record is in `results.json`. `--force` clears the conversation and replaces `results.json`. `pnpm evaluate` writes a batch only after it succeeds, so `--force` replaces those files only after the first new batch succeeds.
+- `evaluate.py` scores models that already have a transcript and a historic record. A model is scored when its record is in `results.json`. `--force` clears the conversation and replaces `results.json`. `pnpm evaluate` writes a batch to MongoDB only after it succeeds, so `--force` replaces those documents only after the first new batch succeeds.
 - `clean.py` reads the active list and does not call `models.py`. A missing or empty active list stops it. Live deletion archives first. `info.md`, `results.md`, `results.json`, `evaluation.json`, `evaluation-<model>.json`, and `evaluation-<model>.md` stay in the live folder.
 - Helper prose goes to `info.md`. `stats.md` and `scenarios.md` are rendered from the records.
 - `used_ram: true` means system RAM rose by at least `RAM_SPILL_THRESHOLD_PERCENT` of `INSTALLED_RAM_GB` while that model ran.

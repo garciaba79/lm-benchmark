@@ -4,7 +4,7 @@ Briefing for a cloud model that needs to understand this project without opening
 
 ## What it is
 
-LM Benchmark tests local models in LM Studio by asking them a series of questions across topics and categories. It saves each model's answers and the speed numbers, and can send those answers to a cloud model to evaluate, rank, and score them. Python 3.14. There is no database.
+LM Benchmark tests local models in LM Studio by asking them a series of questions across topics and categories. It saves each model's answers and the speed numbers, and can send those answers to a cloud model to evaluate, rank, and score them. The Python 3.14 scripts store that data in files. The Node commands write MongoDB and leave `scenarios/` and `results/` in place. See `documentation/mongodb.md`.
 
 A set of questions is a folder of markdown files. The saved answers are a matching folder of markdown and JSON. In the code those folders are `scenarios/` and `results/`. Scripts upsert records by key. They write JSON lists, not dicts. A normal run does not delete other models' results. `clean.py` is the only script that removes live results, and it archives those records first.
 
@@ -17,14 +17,14 @@ A set of questions is a folder of markdown files. The saved answers are a matchi
 | `models.py` | Reads `GET /api/v1/models` and replaces `scenarios/models.json` with the installed LLMs, sorted by parameter size, then name, then file size. | Does not run tests. Does not keep hand edits. Does not delete result files. |
 | `scenarios.py` | Scans `scenarios/` and rewrites `scenarios/scenarios.json` and `scenarios/scenarios.md`. Keeps the `mode` already stored for each scenario. A new scenario gets `update`. | Does not run tests. Does not change result files. |
 | `run.py` | Loads one active model at a time, asks that scenario's questions in order, and writes that model's result files. | Does not rewrite `scenarios/models.json`. Does not delete other models' transcripts or records. A failed test leaves the previous good files in place. |
-| `evaluate.py` | Sends result files for one scenario to the cloud backend named in `benchmark/config.py` and writes a ranking. `pnpm evaluate` does the same file writes. | Does not run local models. A dry run writes nothing. Node backends are `grok_api`, `openai`, `gemini`, and `anthropic`. |
+| `evaluate.py` | Sends result files for one scenario to the cloud backend named in `benchmark/config.py` and writes a ranking. | Does not run local models. A dry run writes nothing. |
 | `clean.py` | Archives historic models that are no longer on the active list, then removes those keys from the live results. | Does not call `models.py`. Refuses to run when the active list is missing or empty. |
 | `config.py` | Shared settings. | |
 | `utils.py` | JSON load and save, keyed upsert, stats tables, path and prompt lookup. | |
 
 `models.py`, `scenarios.py`, and `run.py` take no arguments. Change `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` in `benchmark/config.py`. `evaluate.py` accepts `--scenario`, `--force`, `--dry-run`, and `--batch-size`. `clean.py` accepts the words `archive`, `clean`, `results`, and `stats`. With no words it uses the defaults in `benchmark/config.py`, which archive and then clean.
 
-The Node commands are `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate`. `pnpm benchmark` follows the same workflow as `python benchmark/run.py`. Modern pnpm forwards arguments directly; do not use the extra `--` separator when calling the package scripts. Examples: `pnpm scenarios --dry-run`, `pnpm benchmark --dry-run --scenario "bug/cam parsing"`, `pnpm evaluate --scenario "function/fetch weather"`.
+The Node commands are `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate`. They follow the same workflow as the Python scripts and write MongoDB. Question files stay on disk. A record the database does not have yet is read from the matching file. `pnpm benchmark` and `pnpm evaluate` also write one job document per run. A dry run records that job and writes no transcripts or scores. Node evaluate backends are `grok_api`, `openai`, `gemini`, and `anthropic`. Modern pnpm forwards arguments directly; do not use the extra `--` separator when calling the package scripts. Examples: `pnpm scenarios --dry-run`, `pnpm benchmark --dry-run --scenario "bug/cam parsing"`, `pnpm evaluate --scenario "function/fetch weather"`.
 
 The Node benchmark and evaluate commands keep a few stricter rules. Ctrl-C finishes the current unit, unloads a loaded model, and exits. A second process for the same command exits while one is running. An existing JSON file that fails to parse is left in place. A chat reply that is missing or not text does not replace the transcript. Whole numbers in Node JSON are integers.
 
@@ -191,7 +191,7 @@ The runner unloads every loaded LM Studio instance before the first test model, 
 
 ## Helper model
 
-`HELPER_MODEL` is `lfm2.5-1.2b-instruct`. After a real run that wrote results, the helper writes a short paragraph to `results/<scenario>/info.md`. `scenarios.py` can write `scenarios/info.md`. The helper text is not written into `stats.md` or `scenarios.md`. If the helper fails, the script writes no placeholder.
+`HELPER_MODEL` is `lfm2.5-1.2b-instruct`. After a real run that wrote results, the helper writes a short paragraph to `results/<scenario>/info.md`. `scenarios.py` can write `scenarios/info.md`. The Node commands store that same helper text in MongoDB. The helper text is not written into `stats.md` or `scenarios.md`. If the helper fails, the script writes no placeholder.
 
 ## Parameter size in models.py
 
@@ -199,7 +199,7 @@ LM Studio's `params_string` is used when it parses as a number of billions, such
 
 ## Evaluation
 
-`evaluate.py` reads `<model>.md` files. It does not score `evaluation-<model>.md` or other notes. `pnpm evaluate` does the same file writes, one batch at a time. Its backends are `grok_api`, `openai`, `gemini`, and `anthropic`.
+`evaluate.py` reads `<model>.md` files. It does not score `evaluation-<model>.md` or other notes. `pnpm evaluate` applies the same batch rules and writes the score documents to MongoDB. Its backends are `grok_api`, `openai`, `gemini`, and `anthropic`.
 
 `EVAL_BACKEND` defaults to `grok_api`. `EVAL_MODEL` defaults to `grok-4.3`. The model name comes from `benchmark/config.py`, not from `.env`. Each backend reads one key:
 

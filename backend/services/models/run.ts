@@ -1,8 +1,8 @@
+import { modelsStorage } from "../../db/store.js";
 import { config } from "../config.js";
 import { lmStudioBaseUrl } from "../lmStudioUrl.js";
 import { messages } from "../messages.js";
 import { type JobHandle, startJob } from "../process/job.js";
-import { fileActiveModels } from "../storage/activeModels.js";
 import { errorText } from "../utils.js";
 import { buildActiveModels } from "./catalog.js";
 import { fetchLmModels } from "./fetchModels.js";
@@ -33,12 +33,14 @@ export function run(options: ModelsOptions = {}): JobHandle {
 			reverseSize: config.reverseSize,
 		});
 		try {
-			fileActiveModels.save(models);
+			// The saved list is the LM Studio catalog. Missing models stay
+			// stored and are marked inactive.
+			await modelsStorage().save(models);
 		} catch (error) {
 			log(messages.models.saveFailed(errorText(error)));
 			throw error;
 		}
-		log(messages.models.wrote(models.length, config.paths.modelsPath));
+		log(messages.models.wrote(models.length));
 		log(messages.models.replaced);
 		log(messages.models.handEdits);
 	});

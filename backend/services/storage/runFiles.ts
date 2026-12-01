@@ -14,30 +14,30 @@ import { commitWrites, type PendingWrite, stageWrite } from "./atomicWrite.js";
 import { pythonFileText } from "./pythonText.js";
 
 export type RunStorage = {
-	loadActiveModels(): unknown;
-	loadScenarios(): unknown;
-	loadInputs(scenarioId: string): ScenarioInputs;
-	resultExists(scenarioId: string, modelKey: string): boolean;
-	readHistoricModels(scenarioId: string): unknown;
-	readStats(scenarioId: string): unknown;
-	readTestMarkdown(scenarioId: string): string | null;
-	resultsMarkdownExists(scenarioId: string): boolean;
-	saveFiles(scenarioId: string, files: readonly UnitFile[]): void;
-	saveHistoricModels(scenarioId: string, json: string): void;
-	saveHardware(json: string): void;
-	readRootStats(): unknown;
-	saveRootStats(json: string, markdown: string): void;
-	listScenarioStats(): ScenarioStatsFile[];
+	loadActiveModels(): Promise<unknown>;
+	loadScenarios(): Promise<unknown>;
+	loadInputs(scenarioId: string): Promise<ScenarioInputs>;
+	resultExists(scenarioId: string, modelKey: string): Promise<boolean>;
+	readHistoricModels(scenarioId: string): Promise<unknown>;
+	readStats(scenarioId: string): Promise<unknown>;
+	readTestMarkdown(scenarioId: string): Promise<string | null>;
+	resultsMarkdownExists(scenarioId: string): Promise<boolean>;
+	saveFiles(scenarioId: string, files: readonly UnitFile[]): Promise<void>;
+	saveHistoricModels(scenarioId: string, json: string): Promise<void>;
+	saveHardware(json: string): Promise<void>;
+	readRootStats(): Promise<unknown>;
+	saveRootStats(json: string, markdown: string): Promise<void>;
+	listScenarioStats(): Promise<ScenarioStatsFile[]>;
 };
 
 export const fileRunStorage: RunStorage = {
-	loadActiveModels() {
+	async loadActiveModels() {
 		return readRequired(config.paths.modelsPath);
 	},
-	loadScenarios() {
+	async loadScenarios() {
 		return readRequired(config.paths.scenariosJson);
 	},
-	loadInputs(scenarioId) {
+	async loadInputs(scenarioId) {
 		const dir = scenarioDir(scenarioId);
 		return {
 			questions: loadQuestions(dir),
@@ -46,24 +46,24 @@ export const fileRunStorage: RunStorage = {
 			systemText: readNearestText(scenarioId, "system.md"),
 		};
 	},
-	resultExists(scenarioId, modelKey) {
+	async resultExists(scenarioId, modelKey) {
 		return existsSync(
 			scenarioResultPath(scenarioId, `${safeFilename(modelKey)}.md`),
 		);
 	},
-	readHistoricModels(scenarioId) {
+	async readHistoricModels(scenarioId) {
 		return readOptional(scenarioResultPath(scenarioId, "models.json"));
 	},
-	readStats(scenarioId) {
+	async readStats(scenarioId) {
 		return readOptional(scenarioResultPath(scenarioId, "stats.json"));
 	},
-	readTestMarkdown(scenarioId) {
+	async readTestMarkdown(scenarioId) {
 		return readOptionalText(scenarioResultPath(scenarioId, "test.md"));
 	},
-	resultsMarkdownExists(scenarioId) {
+	async resultsMarkdownExists(scenarioId) {
 		return existsSync(scenarioResultPath(scenarioId, "results.md"));
 	},
-	saveFiles(scenarioId, files) {
+	async saveFiles(scenarioId, files) {
 		const dir = resultDir(scenarioId);
 		saveTexts(
 			files.map((file) => ({
@@ -72,7 +72,7 @@ export const fileRunStorage: RunStorage = {
 			})),
 		);
 	},
-	saveHistoricModels(scenarioId, json) {
+	async saveHistoricModels(scenarioId, json) {
 		saveTexts([
 			{
 				filePath: scenarioResultPath(scenarioId, "models.json"),
@@ -80,19 +80,19 @@ export const fileRunStorage: RunStorage = {
 			},
 		]);
 	},
-	saveHardware(json) {
+	async saveHardware(json) {
 		saveTexts([{ filePath: config.paths.hardwarePath, content: json }]);
 	},
-	readRootStats() {
+	async readRootStats() {
 		return readOptional(config.paths.rootStatsJson);
 	},
-	saveRootStats(json, markdown) {
+	async saveRootStats(json, markdown) {
 		saveTexts([
 			{ filePath: config.paths.rootStatsJson, content: json },
 			{ filePath: config.paths.rootStatsMd, content: markdown },
 		]);
 	},
-	listScenarioStats() {
+	async listScenarioStats() {
 		return readScenarioStats();
 	},
 };

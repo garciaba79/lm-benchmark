@@ -35,12 +35,12 @@ Copy `.env.example` to `.env` when you want cloud scores. Public settings stay i
 | `python benchmark/models.py` | Writes `scenarios/models.json` from the LLMs installed in LM Studio. No flags. |
 | `python benchmark/scenarios.py` | Rebuilds the list of question folders and keeps each mode. No flags. |
 | `python benchmark/run.py` | Loads each model, asks the questions, and saves the answers. No flags. `DRY_RUN`, `FORCE_MODE`, and `BASE_URL` are in `benchmark/config.py`. |
-| `pnpm benchmark` | Same pass as `run.py`. Pass flags on the command (`pnpm benchmark --dry-run --scenario "bug/cam parsing"`). |
+| `pnpm benchmark` | Same pass as `run.py`, stored in MongoDB. Pass flags on the command (`pnpm benchmark --dry-run --scenario "bug/cam parsing"`). |
 | `python benchmark/evaluate.py` | Sends the saved answers to a cloud model and writes the scores. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
-| `pnpm evaluate` | Same score run as `evaluate.py`. Pass flags on the command (`pnpm evaluate --dry-run`). Backends are `grok_api`, `openai`, `gemini`, and `anthropic`. A batch is written only after it succeeds. |
+| `pnpm evaluate` | Same score run as `evaluate.py`, stored in MongoDB. Pass flags on the command (`pnpm evaluate --dry-run`). Backends are `grok_api`, `openai`, `gemini`, and `anthropic`. A batch is written only after it succeeds. |
 | `python benchmark/clean.py` | Archives models you have removed, then can delete those saved runs. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `benchmark/config.py`. |
 
-The Node scripts in `package.json` are `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate`. `pnpm benchmark` follows the same workflow as `python benchmark/run.py`. This repo uses pnpm 12.25.1. `pnpm-workspace.yaml` allows the `esbuild` install script, which `tsx` needs. Modern pnpm forwards arguments directly; do not use the extra `--` separator when calling the package scripts. A bare `--` is handed to `tsx`, which exits with `Unknown option: --` before `.env` is applied.
+The Node scripts in `package.json` are `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate`. They follow the same workflow as the Python scripts and write MongoDB. `scenarios/` and `results/` stay on disk. This repo uses pnpm 12.25.1. `pnpm-workspace.yaml` allows the `esbuild` install script, which `tsx` needs. Modern pnpm forwards arguments directly; do not use the extra `--` separator when calling the package scripts. A bare `--` is handed to `tsx`, which exits with `Unknown option: --` before `.env` is applied.
 
 `pnpm benchmark` and `pnpm evaluate` are stricter than the Python scripts in a few places. Ctrl-C finishes the current unit, unloads a loaded model, and exits 130. A second process for that same command exits while one is already running. An existing JSON file that cannot be parsed is left in place. A chat reply that is missing or not text fails that benchmark unit and does not replace the transcript. An empty string from the model is still a successful turn. Whole numbers in Node JSON are written as integers.
 

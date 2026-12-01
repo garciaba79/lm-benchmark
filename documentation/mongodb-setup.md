@@ -46,4 +46,4 @@ MONGODB_DB_NAME=lm_benchmark
 - `backend/db/connection.ts` — connection helper skeleton for the agent
 - `.env.example` — connection string template
 
-The agent can now implement the MongoDB storage interface against these pieces. Scenarios and results folders stay as files until step 5.
+The MongoDB storage interface is in `backend/db/`. The Node commands write those collections. `scenarios/` and `results/` stay on disk, and the file storage implementations remain available. Historical data has not been migrated.

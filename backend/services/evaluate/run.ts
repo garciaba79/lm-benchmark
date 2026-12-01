@@ -1,3 +1,4 @@
+import { evaluationStore, jobStore } from "../../db/store.js";
 import { pythonJson } from "../benchmark/jsonText.js";
 import { isRecord, keyedRecords } from "../benchmark/records.js";
 import { config } from "../config.js";
@@ -10,10 +11,7 @@ import {
 } from "../process/job.js";
 import { acquireWorkflowLock } from "../process/lock.js";
 import { safeFilename } from "../scenarios/names.js";
-import {
-	type EvaluationJsonInfo,
-	fileEvaluationStorage,
-} from "../storage/evaluationFiles.js";
+import type { EvaluationJsonInfo } from "../storage/evaluationFiles.js";
 import { errorText } from "../utils.js";
 import { createUsageLedger, type Judge, prepareJudge } from "./judge.js";
 import { buildBatchMessage, repairMessage } from "./prompt.js";
@@ -45,6 +43,8 @@ export type { EvaluateOptions };
 
 type Log = (line: string) => void;
 
+const storage = evaluationStore();
+
 let busy = false;
 
 export function cancel(handle: JobHandle): void {
@@ -52,29 +52,37 @@ export function cancel(handle: JobHandle): void {
 }
 
 export function run(options: EvaluateOptions = {}): JobHandle {
-	return startJob(async (log, control) => {
-		if (busy) {
-			log(messages.evaluate.alreadyRunning);
-			throw new Error(messages.evaluate.alreadyRunning);
-		}
-		busy = true;
-		let release: (() => void) | undefined;
-		try {
-			try {
-				release = acquireWorkflowLock(
-					"evaluate",
-					messages.evaluate.alreadyRunning,
-				);
-			} catch (error) {
-				log(errorText(error));
-				throw error;
+	return startJob(
+		async (log, control) => {
+			if (busy) {
+				log(messages.evaluate.alreadyRunning);
+				throw new Error(messages.evaluate.alreadyRunning);
 			}
-			await execute(options, log, control);
-		} finally {
-			busy = false;
-			release?.();
-		}
-	});
+			busy = true;
+			let release: (() => void) | undefined;
+			try {
+				try {
+					release = acquireWorkflowLock(
+						"evaluate",
+						messages.evaluate.alreadyRunning,
+					);
+				} catch (error) {
+					log(errorText(error));
+					throw error;
+				}
+				await execute(options, log, control);
+			} finally {
+				busy = false;
+				release?.();
+			}
+		},
+		{
+			type: "evaluate",
+			jobs: jobStore(),
+			scenario: options.scenario,
+			dryRun: options.dryRun === true,
+		},
+	);
 }
 
 async function execute(
@@ -95,7 +103,7 @@ async function execute(
 		log(messages.evaluate.dryRun);
 	}
 	const judge = prepareJudge(dryRun, log);
-	const scenarios = selectScenarios(options.scenario, log);
+	const scenarios = await selectScenarios(options.scenario, log);
 	if (scenarios.length === 0) {
 		log(messages.evaluate.noScenarios);
 		return;
@@ -153,18 +161,16 @@ async function evaluateScenario(
 	if (control.aborted()) {
 		return true;
 	}
-	if (!fileEvaluationStorage.exists(directory, "models.json")) {
+	if (!(await storage.exists(directory, "models.json"))) {
 		log(messages.evaluate.noModelsJson(directory));
 		return false;
 	}
-	const models = keyedRecords(
-		fileEvaluationStorage.readJson(directory, "models.json"),
-	);
+	const models = keyedRecords(await storage.readJson(directory, "models.json"));
 	if (models.length === 0) {
 		log(messages.evaluate.emptyModelsJson(directory));
 		return false;
 	}
-	const resultFiles = collectResultFiles(directory, models);
+	const resultFiles = await collectResultFiles(directory, models);
 	if (resultFiles.length === 0) {
 		log(messages.evaluate.noResultFiles(directory));
 		return false;
@@ -172,13 +178,10 @@ async function evaluateScenario(
 
 	const orderedKeys = resultFiles.map((file) => file.key);
 	const allowedKeys = new Set(orderedKeys);
-	const tpsMap = readTpsMap(directory);
+	const tpsMap = await readTpsMap(directory);
 	const safeName = safeModelName(judge.model);
 	const conversationName = `evaluation-${safeName}.json`;
-	const conversation = fileEvaluationStorage.readJson(
-		directory,
-		conversationName,
-	);
+	const conversation = await storage.readJson(directory, conversationName);
 	const history = force ? [] : loadMessages(conversation);
 	const ledger = createUsageLedger(
 		force ? null : storedUsage(conversation),
@@ -188,7 +191,7 @@ async function evaluateScenario(
 		? blankResults(scenario.id, judge.model)
 		: readyDocument(
 				loadResultsDocument(
-					fileEvaluationStorage.readJson(directory, "results.json"),
+					await storage.readJson(directory, "results.json"),
 					scenario.id,
 					judge.model,
 				),
@@ -202,7 +205,7 @@ async function evaluateScenario(
 	if (missing.length === 0 && !force) {
 		log(messages.evaluate.alreadyEvaluated(orderedKeys.length));
 		if (!dryRun) {
-			publish(
+			await publish(
 				directory,
 				document,
 				history,
@@ -218,7 +221,7 @@ async function evaluateScenario(
 
 	log(messages.evaluate.evaluating(missing.length, batchSize));
 	// Files change only after a batch succeeds, including a --force run.
-	const instructions = fileEvaluationStorage.readInstructions();
+	const instructions = await storage.readInstructions();
 	const totalBatches = Math.ceil(missing.length / batchSize);
 	for (let index = 0; index < missing.length; index += batchSize) {
 		if (control.aborted()) {
@@ -233,7 +236,11 @@ async function evaluateScenario(
 			log(messages.evaluate.dryRunWouldSend(batchKeys.length));
 			continue;
 		}
-		const transcripts = readTranscripts(directory, resultFiles, batchKeys);
+		const transcripts = await readTranscripts(
+			directory,
+			resultFiles,
+			batchKeys,
+		);
 		const userMessage = buildBatchMessage(
 			instructions,
 			document,
@@ -252,7 +259,7 @@ async function evaluateScenario(
 		);
 		document = exchange.document;
 		history.push(...exchange.messages);
-		publish(
+		await publish(
 			directory,
 			document,
 			history,
@@ -328,7 +335,7 @@ async function requestEvaluation(
 	throw new Error(lastProblem);
 }
 
-function publish(
+async function publish(
 	directory: string,
 	document: ResultsDocument,
 	conversation: readonly ChatMessage[],
@@ -337,7 +344,7 @@ function publish(
 	orderedKeys: readonly string[],
 	usage: UsageCounts | null,
 	log: Log,
-): void {
+): Promise<void> {
 	const stored = new Set(document.models.map((model) => model.key));
 	const missing = orderedKeys.filter((key) => !stored.has(key));
 	const evaluated = orderedKeys.filter((key) => stored.has(key));
@@ -351,7 +358,7 @@ function publish(
 		conversation,
 	);
 	const index = evaluationIndex(
-		fileEvaluationStorage.listEvaluationJson(directory),
+		await storage.listEvaluationJson(directory),
 		jsonName,
 		safeName,
 		Date.now() / 1000,
@@ -365,7 +372,7 @@ function publish(
 		{
 			name: "test.md",
 			content: withEvaluationStatus(
-				fileEvaluationStorage.readText(directory, "test.md"),
+				await storage.readText(directory, "test.md"),
 				evaluated.length,
 				orderedKeys.length,
 				missing,
@@ -373,7 +380,7 @@ function publish(
 		},
 	];
 	try {
-		fileEvaluationStorage.saveFiles(directory, files);
+		await storage.saveFiles(directory, files);
 	} catch (error) {
 		throw new Error(messages.evaluate.saveFailed(errorText(error)));
 	}
@@ -385,14 +392,14 @@ function publish(
 	log(messages.evaluate.updatedEvaluationStatus);
 }
 
-function selectScenarios(
+async function selectScenarios(
 	target: string | undefined,
 	log: Log,
-): { id: string; directory: string }[] {
+): Promise<{ id: string; directory: string }[]> {
 	if (!target) {
-		return fileEvaluationStorage.listScenarios();
+		return storage.listScenarios();
 	}
-	const found = fileEvaluationStorage.findScenario(target);
+	const found = await storage.findScenario(target);
 	if (!found) {
 		log(messages.evaluate.scenarioNotFound(target));
 		return [];
@@ -400,10 +407,10 @@ function selectScenarios(
 	return [found];
 }
 
-function collectResultFiles(
+async function collectResultFiles(
 	directory: string,
 	models: { key?: unknown }[],
-): { key: string; name: string }[] {
+): Promise<{ key: string; name: string }[]> {
 	const found: { key: string; name: string }[] = [];
 	for (const model of models) {
 		const key = typeof model.key === "string" ? model.key : "";
@@ -411,18 +418,18 @@ function collectResultFiles(
 			continue;
 		}
 		const name = `${safeFilename(key)}.md`;
-		if (fileEvaluationStorage.exists(directory, name)) {
+		if (await storage.exists(directory, name)) {
 			found.push({ key, name });
 		}
 	}
 	return found;
 }
 
-function readTranscripts(
+async function readTranscripts(
 	directory: string,
 	files: readonly { key: string; name: string }[],
 	batchKeys: readonly string[],
-): Map<string, string> {
+): Promise<Map<string, string>> {
 	const names = new Map(files.map((file) => [file.key, file.name]));
 	const transcripts = new Map<string, string>();
 	for (const key of batchKeys) {
@@ -430,7 +437,7 @@ function readTranscripts(
 		if (!name) {
 			throw new Error(messages.files.missing(key));
 		}
-		const text = fileEvaluationStorage.readText(directory, name);
+		const text = await storage.readText(directory, name);
 		if (text === null) {
 			throw new Error(messages.files.missing(name));
 		}
@@ -439,8 +446,8 @@ function readTranscripts(
 	return transcripts;
 }
 
-function readTpsMap(directory: string): Map<string, unknown> {
-	const stats = fileEvaluationStorage.readJson(directory, "stats.json");
+async function readTpsMap(directory: string): Promise<Map<string, unknown>> {
+	const stats = await storage.readJson(directory, "stats.json");
 	const found = new Map<string, unknown>();
 	if (!isRecord(stats)) {
 		return found;

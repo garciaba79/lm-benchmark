@@ -14,24 +14,24 @@ import { commitWrites, type PendingWrite, stageWrite } from "./atomicWrite.js";
 import { pythonFileText } from "./pythonText.js";
 
 export type ScenarioStorage = {
-	scenariosDirectoryExists(): boolean;
-	scenarioIds(): string[];
-	hasQuestionFile(scenarioId: string): boolean;
-	testJsonExists(scenarioId: string): boolean;
-	readTestJson(scenarioId: string): unknown;
-	readModelsJson(): unknown;
-	readScenariosJson(): unknown;
-	resultMtimeMs(scenarioId: string, modelKey: string): number | null;
-	saveScenarioList(json: string, markdown: string | null): void;
+	scenariosDirectoryExists(): Promise<boolean>;
+	scenarioIds(): Promise<string[]>;
+	hasQuestionFile(scenarioId: string): Promise<boolean>;
+	testJsonExists(scenarioId: string): Promise<boolean>;
+	readTestJson(scenarioId: string): Promise<unknown>;
+	readModelsJson(): Promise<unknown>;
+	readScenariosJson(): Promise<unknown>;
+	resultMtimeMs(scenarioId: string, modelKey: string): Promise<number | null>;
+	saveScenarioList(json: string, markdown: string | null): Promise<void>;
 };
 
 const questionFile = /^question\d+\.md$/i;
 
 export const fileScenarioStorage: ScenarioStorage = {
-	scenariosDirectoryExists() {
+	async scenariosDirectoryExists() {
 		return existsSync(config.paths.scenariosDir);
 	},
-	scenarioIds() {
+	async scenarioIds() {
 		const found: string[] = [];
 		walk(config.paths.scenariosDir, "", found);
 		found.sort((left, right) => {
@@ -47,7 +47,7 @@ export const fileScenarioStorage: ScenarioStorage = {
 		});
 		return found;
 	},
-	hasQuestionFile(scenarioId) {
+	async hasQuestionFile(scenarioId) {
 		let names: string[];
 		try {
 			names = readdirSync(scenarioDir(scenarioId));
@@ -59,19 +59,19 @@ export const fileScenarioStorage: ScenarioStorage = {
 		}
 		return names.some((name) => questionFile.test(name));
 	},
-	testJsonExists(scenarioId) {
+	async testJsonExists(scenarioId) {
 		return existsSync(testJsonPath(scenarioId));
 	},
-	readTestJson(scenarioId) {
+	async readTestJson(scenarioId) {
 		return readJson(testJsonPath(scenarioId));
 	},
-	readModelsJson() {
+	async readModelsJson() {
 		return readJson(config.paths.modelsPath);
 	},
-	readScenariosJson() {
+	async readScenariosJson() {
 		return readJson(config.paths.scenariosJson);
 	},
-	resultMtimeMs(scenarioId, modelKey) {
+	async resultMtimeMs(scenarioId, modelKey) {
 		const filePath = path.join(
 			scenarioResultDir(scenarioId),
 			`${safeFilename(modelKey)}.md`,
@@ -81,7 +81,7 @@ export const fileScenarioStorage: ScenarioStorage = {
 		}
 		return statSync(filePath).mtimeMs;
 	},
-	saveScenarioList(json, markdown) {
+	async saveScenarioList(json, markdown) {
 		const pending: PendingWrite[] = [];
 		try {
 			pending.push(

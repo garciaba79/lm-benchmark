@@ -1,3 +1,4 @@
+import { helperStore, jobStore, runStore } from "../../db/store.js";
 import { config } from "../config.js";
 import { lmStudioBaseUrl } from "../lmStudioUrl.js";
 import { messages } from "../messages.js";
@@ -10,8 +11,6 @@ import {
 import { acquireWorkflowLock } from "../process/lock.js";
 import { safeFilename } from "../scenarios/names.js";
 import { execute as executeScenarios } from "../scenarios/run.js";
-import { fileHelperInfoStorage } from "../storage/helperInfo.js";
-import { fileRunStorage } from "../storage/runFiles.js";
 import { errorText } from "../utils.js";
 import { answerQuestions } from "./answers.js";
 import {
@@ -61,13 +60,16 @@ import type {
 	ScenarioWork,
 	UnitFile,
 } from "./types.js";
-import { filterScenarios, selectWork } from "./work.js";
+import { filterScenarios } from "./work.js";
 
 export type { RunOptions };
 
 type Log = (line: string) => void;
 
 const freshContext = Symbol("fresh-context");
+
+const storage = runStore();
+const helpers = helperStore();
 
 let busy = false;
 
@@ -76,26 +78,37 @@ export function cancel(handle: JobHandle): void {
 }
 
 export function run(options: RunOptions = {}): JobHandle {
-	return startJob(async (log, control) => {
-		if (busy) {
-			log(messages.run.alreadyRunning);
-			throw new Error(messages.run.alreadyRunning);
-		}
-		busy = true;
-		let release: (() => void) | undefined;
-		try {
-			try {
-				release = acquireWorkflowLock("benchmark", messages.run.alreadyRunning);
-			} catch (error) {
-				log(errorText(error));
-				throw error;
+	return startJob(
+		async (log, control) => {
+			if (busy) {
+				log(messages.run.alreadyRunning);
+				throw new Error(messages.run.alreadyRunning);
 			}
-			await execute(options, log, control);
-		} finally {
-			busy = false;
-			release?.();
-		}
-	});
+			busy = true;
+			let release: (() => void) | undefined;
+			try {
+				try {
+					release = acquireWorkflowLock(
+						"benchmark",
+						messages.run.alreadyRunning,
+					);
+				} catch (error) {
+					log(errorText(error));
+					throw error;
+				}
+				await execute(options, log, control);
+			} finally {
+				busy = false;
+				release?.();
+			}
+		},
+		{
+			type: "benchmark",
+			jobs: jobStore(),
+			scenario: options.scenario,
+			dryRun: options.dryRun === true,
+		},
+	);
 }
 
 async function execute(
@@ -109,9 +122,9 @@ async function execute(
 	useStudioUrl(readStudioUrl(log));
 
 	const models = keyedRecords(
-		readRequired(log, () => fileRunStorage.loadActiveModels()),
+		await readRequired(log, () => storage.loadActiveModels()),
 	);
-	const scenarios = readScenarioEntries(log);
+	const scenarios = await readScenarioEntries(log);
 	const selected = selectScenarios(scenarios, options.scenario, log);
 	log(messages.run.modelsAvailable(models.length));
 	log(messages.run.scenarioCount(selected.length));
@@ -128,7 +141,7 @@ async function execute(
 	if (dryRun) {
 		log(messages.run.dryRun);
 	} else {
-		writePreparation(models, selected, forceMode, baseRam, log);
+		await writePreparation(models, selected, forceMode, baseRam, log);
 	}
 
 	const touched = new Set<string>();
@@ -143,7 +156,7 @@ async function execute(
 			if (!modelKey) {
 				continue;
 			}
-			const work = planWork(modelKey, selected, forceMode, log);
+			const work = await planWork(modelKey, selected, forceMode, log);
 			if (work.length === 0) {
 				continue;
 			}
@@ -213,7 +226,15 @@ async function execute(
 					continue;
 				}
 				const fileName = `${safeFilename(modelKey)}.md`;
-				saveUnit(model, modelKey, item, outcome, contextLength, fileName, log);
+				await saveUnit(
+					model,
+					modelKey,
+					item,
+					outcome,
+					contextLength,
+					fileName,
+					log,
+				);
 				log(messages.run.wroteTranscript(fileName));
 				touched.add(item.name);
 				scenarioStats.push(
@@ -242,13 +263,8 @@ async function execute(
 
 		const elapsed = (Date.now() - started) / 1000;
 		if (!dryRun && touched.size > 0) {
-			saveRoot(elapsed, ramUpdates, log);
-			log(
-				messages.run.updatedRootStats(
-					config.paths.rootStatsJson,
-					config.paths.rootStatsMd,
-				),
-			);
+			await saveRoot(elapsed, ramUpdates, log);
+			log(messages.run.updatedRootStats());
 		}
 		if (!control.aborted()) {
 			if (!dryRun && touched.size > 0 && config.helperModel) {
@@ -278,18 +294,21 @@ function readStudioUrl(log: Log): string {
 	}
 }
 
-function readRequired(log: Log, load: () => unknown): unknown {
+async function readRequired(
+	log: Log,
+	load: () => Promise<unknown>,
+): Promise<unknown> {
 	try {
-		return load();
+		return await load();
 	} catch (error) {
 		log(errorText(error));
 		throw error;
 	}
 }
 
-function readScenarioEntries(log: Log): ScenarioEntry[] {
+async function readScenarioEntries(log: Log): Promise<ScenarioEntry[]> {
 	try {
-		return scenarioEntries(fileRunStorage.loadScenarios());
+		return scenarioEntries(await storage.loadScenarios());
 	} catch (error) {
 		log(errorText(error));
 		throw error;
@@ -312,16 +331,16 @@ function selectScenarios(
 	return selected;
 }
 
-function writePreparation(
+async function writePreparation(
 	models: LooseRecord[],
 	scenarios: ScenarioEntry[],
 	forceMode: string | null,
 	baseRam: number | null,
 	log: Log,
-): void {
+): Promise<void> {
 	try {
-		fileRunStorage.saveHardware(pythonJson(hardwareRecord(baseRam)));
-		const added = backfillHistoric(models, scenarios, forceMode);
+		await storage.saveHardware(pythonJson(hardwareRecord(baseRam)));
+		const added = await backfillHistoric(models, scenarios, forceMode);
 		if (added > 0) {
 			log(messages.run.backfill(added));
 		}
@@ -331,36 +350,48 @@ function writePreparation(
 	}
 }
 
-function planWork(
+async function planWork(
 	modelKey: string,
 	scenarios: ScenarioEntry[],
 	forceMode: string | null,
 	log: Log,
-): ScenarioWork[] {
-	return selectWork(
-		scenarios,
-		forceMode,
-		config.defaultMode,
-		(scenarioId) => {
+): Promise<ScenarioWork[]> {
+	const pending: ScenarioEntry[] = [];
+	for (const scenario of scenarios) {
+		const mode = forceMode || scenario.mode || config.defaultMode;
+		if (mode === "none" || !scenario.ready) {
+			continue;
+		}
+		let exists = false;
+		if (mode === "update") {
 			try {
-				return fileRunStorage.resultExists(scenarioId, modelKey);
+				exists = await storage.resultExists(scenario.scenario, modelKey);
 			} catch {
-				return false;
+				exists = false;
 			}
-		},
-		(scenarioId) => {
-			try {
-				return toWork(scenarioId);
-			} catch (error) {
-				log(errorText(error));
-				return null;
+		}
+		if (mode === "update" && exists) {
+			continue;
+		}
+		pending.push(scenario);
+	}
+	const work: ScenarioWork[] = [];
+	for (const scenario of pending) {
+		try {
+			const item = await toWork(scenario.scenario);
+			if (item && item.questions.length > 0) {
+				work.push(item);
 			}
-		},
-	);
+		} catch (error) {
+			log(errorText(error));
+		}
+	}
+	work.sort((left, right) => (right.context ?? -1) - (left.context ?? -1));
+	return work;
 }
 
-function toWork(scenarioId: string): ScenarioWork | null {
-	const inputs = fileRunStorage.loadInputs(scenarioId);
+async function toWork(scenarioId: string): Promise<ScenarioWork | null> {
+	const inputs = await storage.loadInputs(scenarioId);
 	const testInfo = isRecord(inputs.testInfo) ? inputs.testInfo : {};
 	const inference = inferenceForRun(config.useCustomInfer, inputs.inference);
 	if (inputs.questions.length === 0) {
@@ -376,7 +407,7 @@ function toWork(scenarioId: string): ScenarioWork | null {
 	};
 }
 
-function saveUnit(
+async function saveUnit(
 	model: LooseRecord,
 	modelKey: string,
 	item: ScenarioWork,
@@ -389,7 +420,7 @@ function saveUnit(
 	contextLength: number,
 	fileName: string,
 	log: Log,
-): void {
+): Promise<void> {
 	try {
 		const created = isoTimestamp();
 		const contextLabel = formatContext(contextLength);
@@ -405,11 +436,11 @@ function saveUnit(
 			fileName,
 		);
 		const historic = upsertRecord(
-			fileRunStorage.readHistoricModels(item.name),
+			await storage.readHistoricModels(item.name),
 			model,
 		);
 		const stats = mergeStats(
-			fileRunStorage.readStats(item.name),
+			await storage.readStats(item.name),
 			stat,
 			item.name,
 			created,
@@ -419,7 +450,7 @@ function saveUnit(
 			: [];
 		const testMd = appendEvaluationSection(
 			testMarkdown(item.testInfo, item.name, created, summary),
-			evaluationSection(fileRunStorage.readTestMarkdown(item.name) ?? ""),
+			evaluationSection((await storage.readTestMarkdown(item.name)) ?? ""),
 		);
 		const files: UnitFile[] = [
 			{
@@ -451,21 +482,21 @@ function saveUnit(
 			{ name: "stats.md", content: statsMarkdown(stats) },
 			{ name: "test.md", content: testMd },
 		];
-		if (!fileRunStorage.resultsMarkdownExists(item.name)) {
+		if (!(await storage.resultsMarkdownExists(item.name))) {
 			files.push({ name: "results.md", content: resultsPlaceholder });
 		}
-		fileRunStorage.saveFiles(item.name, files);
+		await storage.saveFiles(item.name, files);
 	} catch (error) {
 		log(messages.run.saveFailed(errorText(error)));
 		throw error;
 	}
 }
 
-function backfillHistoric(
+async function backfillHistoric(
 	models: LooseRecord[],
 	scenarios: readonly ScenarioEntry[],
 	forceMode: string | null,
-): number {
+): Promise<number> {
 	let added = 0;
 	for (const scenario of scenarios) {
 		const mode = forceMode || scenario.mode || config.defaultMode;
@@ -473,7 +504,7 @@ function backfillHistoric(
 			continue;
 		}
 		let existing = keyedRecords(
-			fileRunStorage.readHistoricModels(scenario.scenario),
+			await storage.readHistoricModels(scenario.scenario),
 		);
 		const have = new Set<string>();
 		for (const record of existing) {
@@ -487,7 +518,7 @@ function backfillHistoric(
 			if (typeof key !== "string" || !key || have.has(key)) {
 				continue;
 			}
-			if (!fileRunStorage.resultExists(scenario.scenario, key)) {
+			if (!(await storage.resultExists(scenario.scenario, key))) {
 				continue;
 			}
 			existing = upsertRecord(existing, model);
@@ -496,29 +527,26 @@ function backfillHistoric(
 			added += 1;
 		}
 		if (changed) {
-			fileRunStorage.saveHistoricModels(
-				scenario.scenario,
-				pythonJson(existing),
-			);
+			await storage.saveHistoricModels(scenario.scenario, pythonJson(existing));
 		}
 	}
 	return added;
 }
 
-function saveRoot(
+async function saveRoot(
 	elapsed: number,
 	ramUpdates: ReadonlyMap<string, RamUpdate>,
 	log: Log,
-): void {
+): Promise<void> {
 	try {
-		const previous = fileRunStorage.readRootStats();
+		const previous = await storage.readRootStats();
 		const previousModels = isRecord(previous) ? previous.models : [];
 		const models = aggregateRootModels(
 			previousModels,
 			ramUpdates,
-			fileRunStorage.listScenarioStats(),
+			await storage.listScenarioStats(),
 		);
-		fileRunStorage.saveRootStats(
+		await storage.saveRootStats(
 			pythonJson({
 				run_time: isoTimestamp(),
 				overall_seconds: elapsed,
@@ -536,7 +564,7 @@ async function writeHelpers(names: readonly string[], log: Log): Promise<void> {
 	log(messages.run.generatingHelpers);
 	await unloadModels(log);
 	for (const name of names) {
-		const stats = fileRunStorage.readStats(name);
+		const stats = await storage.readStats(name);
 		const models = isRecord(stats) ? stats.models : [];
 		const brief = speedBrief(models);
 		const summary = brief ? await requestRunSummary(brief) : null;
@@ -546,7 +574,7 @@ async function writeHelpers(names: readonly string[], log: Log): Promise<void> {
 		}
 		let infoPath: string | null;
 		try {
-			infoPath = fileHelperInfoStorage.saveScenario(name, {
+			infoPath = await helpers.saveScenario(name, {
 				helper_summary: summary,
 			});
 		} catch (error) {

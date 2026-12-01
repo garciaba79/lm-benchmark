@@ -8,10 +8,10 @@ import { commitWrites, type PendingWrite, stageWrite } from "./atomicWrite.js";
 import { pythonFileText } from "./pythonText.js";
 
 export type HelperInfoStorage = {
-	loadScenarios(): HelperInfo | null;
-	saveScenarios(info: HelperInfo): string | null;
-	loadScenario(scenarioId: string): HelperInfo | null;
-	saveScenario(scenarioId: string, info: HelperInfo): string | null;
+	loadScenarios(): Promise<HelperInfo | null>;
+	saveScenarios(info: HelperInfo): Promise<string | null>;
+	loadScenario(scenarioId: string): Promise<HelperInfo | null>;
+	saveScenario(scenarioId: string, info: HelperInfo): Promise<string | null>;
 };
 
 function isHelperInfo(value: unknown): value is HelperInfo {
@@ -78,20 +78,20 @@ function savePair(
 }
 
 export const fileHelperInfoStorage: HelperInfoStorage = {
-	loadScenarios() {
+	async loadScenarios() {
 		return readHelperInfo(config.paths.scenariosInfoJson);
 	},
-	saveScenarios(info) {
+	async saveScenarios(info) {
 		return savePair(
 			config.paths.scenariosInfoJson,
 			config.paths.scenariosInfoMd,
 			info,
 		);
 	},
-	loadScenario(scenarioId) {
+	async loadScenario(scenarioId) {
 		return readHelperInfo(path.join(scenarioDir(scenarioId), "info.json"));
 	},
-	saveScenario(scenarioId, info) {
+	async saveScenario(scenarioId, info) {
 		const dir = scenarioDir(scenarioId);
 		return savePair(
 			path.join(dir, "info.json"),

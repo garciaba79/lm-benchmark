@@ -32,22 +32,25 @@ The index script loads `.env` from the repository root when `MONGODB_URI` is not
 | `stats` | One scenario document and one root document | `scope_scenario_unique` on `scope` and `scenario` (unique), `model_key` on `models.key` |
 | `scores` | Judge score table, one document per scenario | `scenario_unique` on `scenario` (unique), `model_key` on `models.key` |
 | `evaluations` | One judge conversation per scenario and judge model | `scenario_judge_unique` on `scenario` and `model` (unique) |
-| `jobs` | Later job status | `state_created` on `state` and `created`, `type_state_created` on `type`, `state`, and `created`, `created_desc` on `created` |
+| `jobs` | One benchmark or evaluate run | `id_unique` on `id` (unique), `state_created` on `state` and `created`, `type_state_created` on `type`, `state`, and `created`, `created_desc` on `created` |
 | `meta` | Catalog helper and the latest hardware snapshot | `name_unique` on `name` (unique) |
 
 ## Document shapes
 
-- **models.** `key` is unique. `active` is indexed.
-- **scenarios.** `scenario` is unique. `mode` and `status` are indexed. Questions, the test record, the system prompt, inference settings, and the per-scenario helper summary live on this document.
-- **results.** One transcript per scenario and model key. The unique key is `scenario` plus `key`.
+- **models.** `key` is unique. `active` is true while LM Studio lists that model. `position` keeps the active-list order. Inactive models stay in the collection.
+- **scenarios.** `scenario` is unique. `mode` and `status` are indexed. Questions, the test record, the system prompt, inference settings, the per-scenario helper summary, and `historic_models` live on this document. `catalog: true` marks the current list.
+- **results.** One transcript per scenario and model key. The unique key is `scenario` plus `key`. The transcript document is written last in a unit.
 - **stats.** A scenario document uses `scope` `"scenario"`. The root document uses `scope` `"root"` and `scenario` null. Model stat rows stay inside `models`.
-- **scores.** The judge table, one document per scenario. Model rows stay inside `models`.
+- **scores.** The judge table, one document per scenario. Model rows stay inside `models`. This document is written last in a batch.
 - **evaluations.** One judge conversation per scenario and judge model. The unique key is `scenario` plus `model`.
-- **jobs.** Present for later status tracking. No job documents are written yet. The indexes use `state`, `type`, and `created`.
-- **meta.** The catalog helper and the hardware snapshot. `name` is unique. Those documents are named `scenarios_helper` and `hardware`.
+- **jobs.** One document per `pnpm benchmark` or `pnpm evaluate` run, including a dry run. `id` is unique. The fields include `type`, `state`, `scenario`, and `dry_run`.
+- **meta.** The catalog helper, the catalog marker, and the hardware snapshot. `name` is unique. Those documents are named `scenarios_helper`, `scenario_catalog`, and `hardware`.
 
 ## Current status
 
-- `scenarios/` and `results/` are still the source of truth until step 5.
-- No data has been migrated.
-- The index script is idempotent and has been run successfully against `lm_benchmark`.
+- `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` write these collections. Services call the storage interface in `backend/db/store.ts`.
+- The file implementations remain in `backend/services/storage/`.
+- Question files stay in `scenarios/`. `results/` stays on disk. No historical data has been migrated.
+- A missing database document is read from the matching file, so existing transcripts and saved modes still count.
+- Markdown is rendered from the stored records.
+- The shell still prints the in-memory log. Job documents are the stored status.

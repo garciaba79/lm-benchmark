@@ -6,16 +6,18 @@ import type { ActiveModel } from "../models/types.js";
 import { errorText } from "../utils.js";
 import { commitWrites, type PendingWrite, stageWrite } from "./atomicWrite.js";
 
+export type ModelScope = "active" | "inactive" | "all";
+
 export type ActiveModelsStorage = {
-	load(): ActiveModel[];
-	save(models: ActiveModel[]): void;
+	load(scope?: ModelScope): Promise<ActiveModel[]>;
+	save(models: ActiveModel[]): Promise<void>;
 };
 
 export const fileActiveModels: ActiveModelsStorage = {
-	load() {
+	async load() {
 		return readActiveModels(config.paths.modelsPath);
 	},
-	save(models) {
+	async save(models) {
 		const pending: PendingWrite[] = [];
 		try {
 			pending.push(

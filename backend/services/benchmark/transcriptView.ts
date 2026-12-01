@@ -1,8 +1,42 @@
-import { formatDuration, pythonFixed0 } from "./format.js";
+import { formatContext, formatDuration, pythonFixed0 } from "./format.js";
 import { isRecord, type LooseRecord } from "./records.js";
 
 export const resultsPlaceholder =
 	"# Evaluation Results\n\nPaste the cloud model evaluation here.\n";
+
+export function transcriptMarkdownFromRecord(record: LooseRecord): string {
+	const messages = Array.isArray(record.messages) ? record.messages : [];
+	const turns: { user: string; assistant: string; statsLine: string }[] = [];
+	for (let index = 0; index < messages.length; index += 1) {
+		const message = messages[index];
+		if (!isRecord(message) || message.role !== "user") {
+			continue;
+		}
+		const next = messages[index + 1];
+		const assistant = isRecord(next) && next.role === "assistant" ? next : null;
+		turns.push({
+			user: typeof message.content === "string" ? message.content : "",
+			assistant:
+				assistant && typeof assistant.content === "string"
+					? assistant.content
+					: "",
+			statsLine:
+				assistant && typeof assistant.stats_line === "string"
+					? assistant.stats_line
+					: "",
+		});
+		if (assistant) {
+			index += 1;
+		}
+	}
+	return transcriptMarkdown(
+		{ key: record.key, display_name: record.display_name ?? null },
+		typeof record.created === "string" ? record.created : "",
+		formatContext(record.context_length),
+		turns,
+		{ name: typeof record.test === "string" ? record.test : "" },
+	);
+}
 
 export function transcriptMarkdown(
 	model: LooseRecord,

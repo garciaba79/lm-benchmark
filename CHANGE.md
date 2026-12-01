@@ -2,17 +2,27 @@
 
 ## 2026-12-01
 
-### MongoDB
+### Converted scripts from files to MongoDB storage
+
+`pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` now write through the storage interface in `backend/db/`. The file implementations remain in `backend/services/storage/` for later import or export. Question files stay on disk.
+
+When a database document is missing, the read uses the matching file. Nothing is deleted from the database. A model that leaves LM Studio stays stored with `active: false`.
+
+`pnpm benchmark` and `pnpm evaluate` write one job document per run. The shell still prints the in-memory log. A dry run records that job and writes no transcripts or scores. A benchmark unit is written after that model finishes the scenario, and the transcript document is replaced last. An evaluate batch is written after it succeeds, and the score document is replaced last. Markdown is rendered from the stored records.
+
+A job document has `id`, `type`, `state`, `scenario`, and `dry_run`.
+
+### Added MongoDB
 
 Docker Compose runs MongoDB 7 as `lm-benchmark-mongodb` on host port 10020. The database name is `lm_benchmark`, and the data volume is `lm-benchmark-mongo-data`. Setup is in `documentation/mongodb-setup.md`. `package.json` depends on `mongodb`.
 
 `.env.example` lists `MONGODB_URI` and `MONGODB_DB_NAME`. `backend/db/connection.ts` reads `MONGODB_URI`. When `MONGODB_DB_NAME` is set, that name is the database. Otherwise the database is the path in the URI.
 
-`npx tsx backend/db/setup-indexes.ts` creates the collections and indexes. It is safe to run more than once. It does not read or copy `scenarios/` or `results/`. Those folders stay the source of truth, and the Node commands still write files.
+`npx tsx backend/db/setup-indexes.ts` creates the collections and indexes. It is safe to run more than once. It does not read or copy `scenarios/` or `results/`.
 
-The collections are `models`, `scenarios`, `results` (one transcript per scenario and model), `stats` (one document per scenario, plus one root document), `scores` (the judge table, one document per scenario), `evaluations` (one judge conversation per scenario and judge model), `jobs`, and `meta`. Questions, the system prompt, inference settings, and the per-scenario helper summary are fields on the scenario document. The catalog helper and the latest hardware snapshot are `meta` documents. Job documents are not written yet.
+The collections are `models`, `scenarios`, `results` (one transcript per scenario and model), `stats` (one document per scenario, plus one root document), `scores` (the judge table, one document per scenario), `evaluations` (one judge conversation per scenario and judge model), `jobs`, and `meta`. Questions, the system prompt, inference settings, and the per-scenario helper summary are fields on the scenario document. The catalog helper and the latest hardware snapshot are the `meta` documents named `scenarios_helper` and `hardware`.
 
-### pnpm 12.25.1
+### Updated pnpm to 12.25.1
 
 `package.json` sets `"packageManager": "pnpm@12.25.1"`. Corepack uses that version inside this repository. `pnpm install` rewrites the lockfile for that version and recreates `node_modules` because the virtual store length differs from pnpm 9. `pnpm-workspace.yaml` sets `allowBuilds.esbuild` to true so pnpm 12 runs the `esbuild` install script that `tsx` needs.
 

@@ -43,14 +43,14 @@ export const messages = {
 	models: {
 		fetching: (url: string) => `Fetching models from ${url} ...`,
 		fetchFailed: (error: string) => `Failed to fetch models: ${error}`,
-		wrote: (count: number, filePath: string) =>
-			`Wrote ${count} models to ${filePath}`,
+		wrote: (count: number) =>
+			`Wrote ${count} active models to the models collection.`,
 		replaced:
-			"This replaced the active model list with the models currently in LM Studio.",
+			"Models currently in LM Studio are active. Models that are no longer listed stay in the database and are marked inactive.",
 		handEdits:
-			"Hand edits in that file are not kept. Edit it again after this refresh if you want to test a smaller set of models.",
+			"Nothing is deleted. A model that reappears becomes active again.",
 		dryRun: (url: string) =>
-			`DRY RUN — would fetch models from ${url} and replace the active model list. No request will be sent and no file will be written.`,
+			`DRY RUN — would fetch models from ${url} and replace the active model list. No request will be sent and no records will be written.`,
 		unknownOption: (option: string) => `Unknown option: ${option}`,
 		notAList: (filePath: string) =>
 			`${filePath} must be a list of model records.`,
@@ -59,17 +59,12 @@ export const messages = {
 	},
 	scenarios: {
 		folderMissing: (dir: string) => `No ${dir}/ folder found.`,
-		wroteJson: (count: number, filePath: string) =>
-			`Wrote ${count} scenarios to ${filePath}`,
+		wroteJson: (count: number) =>
+			`Wrote ${count} scenarios to the scenarios collection.`,
 		wrote: (filePath: string) => `Wrote ${filePath}`,
 		defaultMode: (mode: string) => `Default mode for new scenarios: ${mode}`,
-		dryRun: (
-			dir: string,
-			jsonPath: string,
-			markdownPath: string,
-			url: string,
-		) =>
-			`DRY RUN — would scan ${dir} and rewrite ${jsonPath} and ${markdownPath}. A helper summary would be requested from ${url}. No request will be sent and no file will be written.`,
+		dryRun: (dir: string, url: string) =>
+			`DRY RUN — would scan ${dir} and rewrite the scenario catalog. A helper summary would be requested from ${url}. No request will be sent and no records will be written.`,
 		unknownOption: (option: string) => `Unknown option: ${option}`,
 		saveFailed: (error: string) =>
 			`Failed to write the scenario files: ${error}`,
@@ -90,7 +85,7 @@ export const messages = {
 		customInferenceOff: "Custom inference: off (LMS defaults)",
 		baseRam: (gb: string) => `Base RAM used: ${gb} GB`,
 		dryRun:
-			"DRY RUN — no models will be loaded and no result files will be written\n",
+			"DRY RUN — no models will be loaded and no results will be written\n",
 		backfill: (count: number) =>
 			`Added ${count} missing historic model record(s) for result files that already exist.`,
 		modelHeader: (modelKey: string, count: number) =>
@@ -105,8 +100,7 @@ export const messages = {
 		questionError: (modelKey: string, name: string, error: string) =>
 			`  Error with ${modelKey} on ${name}: ${error}`,
 		wroteTranscript: (name: string) => `  Wrote ${name}`,
-		updatedRootStats: (jsonPath: string, mdPath: string) =>
-			`\nUpdated ${jsonPath} and ${mdPath}`,
+		updatedRootStats: () => "\nUpdated root stats.",
 		generatingHelpers: "\nGenerating helper summaries...",
 		updatingScenarioStatus: "\nUpdating scenario status...",
 		scenariosRefreshFailed: (error: string) =>
@@ -122,7 +116,7 @@ export const messages = {
 		scenarioOptionMissing: "Option --scenario needs a scenario id.",
 		forceModeInvalid: (value: string) =>
 			`Option --force-mode must be none, update, or refresh. Received ${value}.`,
-		saveFailed: (error: string) => `Failed to write result files: ${error}`,
+		saveFailed: (error: string) => `Failed to write results: ${error}`,
 		helperSkipped: (name: string) => `  Helper summary skipped for ${name}`,
 		interrupted: "\n\nInterrupted by user (Ctrl-C).",
 	},
@@ -136,7 +130,7 @@ export const messages = {
 		requestFailed: (problem: string) => `  Request failed: ${problem}`,
 		replyUnusable: (problem: string) => `  Reply was not usable: ${problem}`,
 		wroteResults: (names: string) => `  Wrote ${names}`,
-		updatedEvaluationStatus: "  Updated evaluation status in test.md",
+		updatedEvaluationStatus: "  Updated evaluation status.",
 		noModelsJson: (dir: string) => `  No models.json in ${dir}, skipping.`,
 		emptyModelsJson: (dir: string) =>
 			`  Empty models.json in ${dir}, skipping.`,
@@ -152,11 +146,10 @@ export const messages = {
 			`  [dry-run] Would send batch of ${count} models`,
 		sendingBatch: (current: number) => `  Sending batch ${current}...`,
 		batchComplete: (current: number) => `  Batch ${current} complete.`,
-		dryRunSkipFiles: "  [dry-run] Skipping result files",
+		dryRunSkipFiles: "  [dry-run] Skipping score writes",
 		scenarioNotFound: (target: string) => `Scenario not found: ${target}`,
 		batchSize: (size: number) => `Batch size: ${size}`,
-		dryRun:
-			"DRY RUN — no API calls will be made and no result files will be written",
+		dryRun: "DRY RUN — no API calls will be made and no scores will be written",
 		batchSizeInvalid: "Batch size must be at least 1.",
 		backendLoadFailed: (error: string) => `Failed to load backend: ${error}`,
 		noScenarios: "No scenarios found.",
@@ -176,6 +169,6 @@ export const messages = {
 		alreadyRunning: "An evaluation is already in progress.",
 		interrupted: "\n\nInterrupted by user (Ctrl-C).",
 		cancelled: "Cancelled.",
-		saveFailed: (error: string) => `Failed to write evaluation files: ${error}`,
+		saveFailed: (error: string) => `Failed to write scores: ${error}`,
 	},
 } as const;

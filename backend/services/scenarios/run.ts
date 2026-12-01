@@ -1,8 +1,7 @@
+import { helperStore, scenarioStore } from "../../db/store.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
 import { type JobHandle, startJob } from "../process/job.js";
-import { fileHelperInfoStorage } from "../storage/helperInfo.js";
-import { fileScenarioStorage } from "../storage/scenarioFiles.js";
 import { errorText } from "../utils.js";
 import { assembleScenario } from "./assemble.js";
 import { completionFromMtimes } from "./completion.js";
@@ -25,62 +24,68 @@ export async function execute(
 ): Promise<void> {
 	if (options.dryRun) {
 		log(
-			messages.scenarios.dryRun(
-				config.paths.scenariosDir,
-				config.paths.scenariosJson,
-				config.paths.scenariosMd,
-				helperSummaryUrl(),
-			),
+			messages.scenarios.dryRun(config.paths.scenariosDir, helperSummaryUrl()),
 		);
 		return;
 	}
-	if (!fileScenarioStorage.scenariosDirectoryExists()) {
+	const scenarios = scenarioStore();
+	if (!(await scenarios.scenariosDirectoryExists())) {
 		log(messages.scenarios.folderMissing(config.paths.scenariosDir));
-		writeScenarioFiles(scenariosJson([]), null, log);
+		await writeScenarioFiles(scenariosJson([]), null, log);
 		return;
 	}
-	const records = loadScenarioRecords();
-	writeScenarioFiles(scenariosJson(records), scenariosMarkdown(records), log);
-	log(messages.scenarios.wroteJson(records.length, config.paths.scenariosJson));
-	log(messages.scenarios.wrote(config.paths.scenariosMd));
+	const records = await loadScenarioRecords();
+	await writeScenarioFiles(
+		scenariosJson(records),
+		scenariosMarkdown(records),
+		log,
+	);
+	log(messages.scenarios.wroteJson(records.length));
 	await writeHelperSummary(records, log);
 	log(messages.scenarios.defaultMode(config.defaultMode));
 }
 
-export function loadScenarioRecords(): ScenarioRecord[] {
-	const modelKeys = activeModelKeys(fileScenarioStorage.readModelsJson());
-	const modes = savedModes(fileScenarioStorage.readScenariosJson());
+export async function loadScenarioRecords(): Promise<ScenarioRecord[]> {
+	const scenarios = scenarioStore();
+	const modelKeys = activeModelKeys(await scenarios.readModelsJson());
+	const modes = savedModes(await scenarios.readScenariosJson());
 	const settings = {
 		defaultMode: config.defaultMode,
 		requireTestJson: config.requireTestJson,
 		requireAtLeastOneQuestion: config.requireAtLeastOneQuestion,
 	};
-	return fileScenarioStorage.scenarioIds().map((id) => {
-		const data = fileScenarioStorage.readTestJson(id);
-		const mtimes = modelKeys.map((key) =>
-			fileScenarioStorage.resultMtimeMs(id, key),
+	const ids = await scenarios.scenarioIds();
+	const records: ScenarioRecord[] = [];
+	for (const id of ids) {
+		const data = await scenarios.readTestJson(id);
+		const mtimes: (number | null)[] = [];
+		for (const key of modelKeys) {
+			mtimes.push(await scenarios.resultMtimeMs(id, key));
+		}
+		records.push(
+			assembleScenario(
+				{
+					id,
+					hasQuestions: await scenarios.hasQuestionFile(id),
+					testFileExists: await scenarios.testJsonExists(id),
+					test: testFields(data),
+				},
+				completionFromMtimes(mtimes),
+				modes,
+				settings,
+			),
 		);
-		return assembleScenario(
-			{
-				id,
-				hasQuestions: fileScenarioStorage.hasQuestionFile(id),
-				testFileExists: fileScenarioStorage.testJsonExists(id),
-				test: testFields(data),
-			},
-			completionFromMtimes(mtimes),
-			modes,
-			settings,
-		);
-	});
+	}
+	return records;
 }
 
-function writeScenarioFiles(
+async function writeScenarioFiles(
 	json: string,
 	markdown: string | null,
 	log: (line: string) => void,
-): void {
+): Promise<void> {
 	try {
-		fileScenarioStorage.saveScenarioList(json, markdown);
+		await scenarioStore().saveScenarioList(json, markdown);
 	} catch (error) {
 		log(messages.scenarios.saveFailed(errorText(error)));
 		throw error;
@@ -98,7 +103,7 @@ async function writeHelperSummary(
 	}
 	let infoPath: string | null;
 	try {
-		infoPath = fileHelperInfoStorage.saveScenarios({
+		infoPath = await helperStore().saveScenarios({
 			helper_summary: summary,
 		});
 	} catch (error) {

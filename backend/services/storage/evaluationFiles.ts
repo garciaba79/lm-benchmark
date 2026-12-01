@@ -29,39 +29,39 @@ export type EvaluationFile = {
 };
 
 export type EvaluationStorage = {
-	listScenarios(): ScenarioLocation[];
-	findScenario(target: string): ScenarioLocation | null;
-	exists(directory: string, name: string): boolean;
-	readJson(directory: string, name: string): unknown;
-	readText(directory: string, name: string): string | null;
-	readInstructions(): string;
-	listEvaluationJson(directory: string): EvaluationJsonInfo[];
-	saveFiles(directory: string, files: readonly EvaluationFile[]): void;
+	listScenarios(): Promise<ScenarioLocation[]>;
+	findScenario(target: string): Promise<ScenarioLocation | null>;
+	exists(directory: string, name: string): Promise<boolean>;
+	readJson(directory: string, name: string): Promise<unknown>;
+	readText(directory: string, name: string): Promise<string | null>;
+	readInstructions(): Promise<string>;
+	listEvaluationJson(directory: string): Promise<EvaluationJsonInfo[]>;
+	saveFiles(directory: string, files: readonly EvaluationFile[]): Promise<void>;
 };
 
 export const fileEvaluationStorage: EvaluationStorage = {
-	listScenarios() {
+	async listScenarios() {
 		return listScenarioDirs();
 	},
-	findScenario(target) {
+	async findScenario(target) {
 		return findScenarioDir(target);
 	},
-	exists(directory, name) {
+	async exists(directory, name) {
 		return existsSync(leafPath(directory, name));
 	},
-	readJson(directory, name) {
+	async readJson(directory, name) {
 		return readOptionalJson(leafPath(directory, name));
 	},
-	readText(directory, name) {
+	async readText(directory, name) {
 		return readOptionalText(leafPath(directory, name));
 	},
-	readInstructions() {
+	async readInstructions() {
 		return readInstructionsText();
 	},
-	listEvaluationJson(directory) {
+	async listEvaluationJson(directory) {
 		return listEvaluationFiles(directory);
 	},
-	saveFiles(directory, files) {
+	async saveFiles(directory, files) {
 		saveScenarioFiles(directory, files);
 	},
 };

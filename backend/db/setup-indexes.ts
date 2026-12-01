@@ -7,13 +7,11 @@
  * Shapes follow the JSON the services already write. This script does not
  * read or migrate scenarios/ or results/.
  *
- * results is one transcript per scenario and model key (<model>.json).
- * scores is the judge table (results.json), one document per scenario,
- * with model rows in models. evaluations is one judge conversation per
- * scenario and judge model. evaluation.json and Markdown stay views.
- * stats is one document per scenario plus one root document. A scenario
- * stats document uses scope "scenario". The root document uses scope
- * "root" and scenario null. Model stat rows stay inside models.
+ * results keeps every transcript. The unique key is scenario, model key,
+ * and created. evaluations keeps every judge conversation. The unique key
+ * is scenario, judge model, and updated. scenarios, scores, and stats
+ * keep every dated copy. The newest date is the current copy. Readers
+ * choose it. This script does not import the files.
  * Questions, test, system_prompt, inference, and per-scenario
  * helper_summary are fields on the scenario document. The catalog helper
  * and the latest hardware snapshot are meta documents named
@@ -53,7 +51,12 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 	{
 		name: collections.scenarios,
 		indexes: [
-			{ key: { scenario: 1 }, unique: true, name: "scenario_unique" },
+			{
+				key: { scenario: 1, created: 1 },
+				unique: true,
+				name: "scenario_unique",
+			},
+			{ key: { scenario: 1 }, name: "scenario" },
 			{ key: { mode: 1 }, name: "mode" },
 			{ key: { status: 1 }, name: "status" },
 		],
@@ -62,7 +65,7 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 		name: collections.results,
 		indexes: [
 			{
-				key: { scenario: 1, key: 1 },
+				key: { scenario: 1, key: 1, created: 1 },
 				unique: true,
 				name: "scenario_model_unique",
 			},
@@ -73,7 +76,7 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 		name: collections.stats,
 		indexes: [
 			{
-				key: { scope: 1, scenario: 1 },
+				key: { scope: 1, scenario: 1, run_time: 1 },
 				unique: true,
 				name: "scope_scenario_unique",
 			},
@@ -83,7 +86,11 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 	{
 		name: collections.scores,
 		indexes: [
-			{ key: { scenario: 1 }, unique: true, name: "scenario_unique" },
+			{
+				key: { scenario: 1, created: 1 },
+				unique: true,
+				name: "scenario_unique",
+			},
 			{ key: { "models.key": 1 }, name: "model_key" },
 		],
 	},
@@ -91,7 +98,7 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 		name: collections.evaluations,
 		indexes: [
 			{
-				key: { scenario: 1, model: 1 },
+				key: { scenario: 1, model: 1, updated: 1 },
 				unique: true,
 				name: "scenario_judge_unique",
 			},
@@ -118,14 +125,21 @@ type ListedIndex = {
 	unique?: boolean;
 };
 
+export async function ensureIndexes(): Promise<void> {
+	const db = await getDb();
+	for (const spec of collectionIndexes) {
+		await ensureCollection(spec.name);
+		await syncIndexes(db.collection(spec.name), spec.indexes);
+	}
+}
+
 async function main(): Promise<void> {
 	loadLocalEnv();
 	const db = await getDb();
 	try {
 		console.log(`Connected to ${db.databaseName}`);
+		await ensureIndexes();
 		for (const spec of collectionIndexes) {
-			await ensureCollection(spec.name);
-			await syncIndexes(db.collection(spec.name), spec.indexes);
 			console.log(`${spec.name} indexes ready`);
 		}
 		console.log("All indexes ensured.");

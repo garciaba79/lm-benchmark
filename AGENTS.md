@@ -14,7 +14,7 @@ Python 3.14 scripts ask the local models in LM Studio a series of questions, sav
 
 `frontend/` is reserved for the React app. `backend/` holds the Node services and shell commands. Python in `benchmark/` remains the working benchmark until the Node version is reliable.
 
-The Node commands write MongoDB through `backend/db/`. `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` leave `scenarios/` and `results/` unchanged. Question files stay on disk. A record the database does not have yet is read from the matching file. The file storage implementations stay in `backend/services/storage/`. Models that leave LM Studio stay in the database with `active: false`. `pnpm benchmark` and `pnpm evaluate` write one job document per run. The shell still prints the in-memory log.
+The Node commands write MongoDB through `backend/db/`. MongoDB is the source of truth. A missing document is missing. `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` leave `scenarios/` and `results/` unchanged. Question files stay on disk. `pnpm scenarios` still reads those question files and copies them onto the newest scenario document. `pnpm import-data` reads `scenarios/`, `results/`, and `archive/` and inserts dated copies without replacing documents already in the database. The shell is `backend/shell/import.ts`. The file storage implementations stay in `backend/services/storage/`. Models that leave LM Studio stay in the database with `active: false`. `pnpm benchmark` and `pnpm evaluate` write one job document per run. The shell still prints the in-memory log.
 
 ## Docs
 
@@ -49,6 +49,7 @@ Copy `.env.example` to `.env` in the repository root when a cloud evaluation nee
 | `pnpm benchmark` | Node pass for the same work. Writes transcripts, stats, and a job to MongoDB. Flags on the command: `--dry-run`, `--scenario`, `--force-mode`. |
 | `python benchmark/evaluate.py` | Sends transcripts to the cloud backend and rewrites the score files. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
 | `pnpm evaluate` | Node score run. Writes scores, the judge conversation, and a job to MongoDB after a batch succeeds. Same flags as `evaluate.py`, on the command (`pnpm evaluate --dry-run`). Backends are `grok_api`, `openai`, `gemini`, and `anthropic`. |
+| `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/` into MongoDB. Does not replace documents already stored. `--dry-run` writes nothing. `pnpm import` is pnpm's lockfile command and does not run this script. |
 | `python benchmark/clean.py` | Archives historic models absent from the active list, then can delete those live records. Words: `archive`, `clean`, `results`, `stats`. No words uses the defaults in `benchmark/config.py` (archive then clean). |
 | `python -m py_compile benchmark/<file>` | Syntax check only. |
 
@@ -71,7 +72,7 @@ pnpm evaluate --scenario "function/fetch weather"
 
 `pnpm benchmark` and `pnpm evaluate` are stricter than the Python scripts in a few places. A chat reply that is missing or not text fails that unit and does not write a transcript. An empty string from the model is still a successful turn. An existing JSON file that fails to parse is left in place. Ctrl-C finishes the current unit, unloads a loaded model, and exits 130. A second `pnpm benchmark` or `pnpm evaluate` exits while that command is already running. Whole numbers in Node JSON are integers. Context percent uses half-even rounding. A dry run records a job and writes no transcripts or scores.
 
-Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, `benchmark/clean.py`, or the Node commands `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` only when the user asked for that run. The Python commands replace the active model list, call LM Studio, spend API credits, or archive and delete result files. The Node commands call LM Studio, can spend API credits, and write MongoDB.
+Run `benchmark/models.py`, `benchmark/scenarios.py`, `benchmark/run.py`, `benchmark/evaluate.py`, `benchmark/clean.py`, or the Node commands `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`, and `pnpm import-data` only when the user asked for that run. The Python commands replace the active model list, call LM Studio, spend API credits, or archive and delete result files. The Node commands call LM Studio, can spend API credits, and write MongoDB. `pnpm import-data` writes MongoDB.
 
 ## Layout
 

@@ -69,6 +69,9 @@ export const messages = {
 		saveFailed: (error: string) =>
 			`Failed to write the scenario files: ${error}`,
 	},
+	import: {
+		unknownOption: (option: string) => `Unknown option: ${option}`,
+	},
 	run: {
 		noModelsLoaded: "No models currently loaded.",
 		unloading: (count: number) => `Unloading ${count} loaded model(s)...`,

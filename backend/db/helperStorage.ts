@@ -2,12 +2,14 @@
  * Helper summaries in MongoDB.
  *
  * The catalog summary is the meta document scenarios_helper. A scenario
- * summary is helper_summary on that scenario document. infoMarkdown renders
- * the text. A blank summary writes nothing.
+ * summary is helper_summary on the newest scenario document. Older dated
+ * copies stay in place. infoMarkdown renders the text. A blank summary
+ * writes nothing. A missing summary is missing.
  */
 
 import type { HelperInfo } from "../services/infoView.js";
 import { getDb } from "./connection.js";
+import { findNewest, updateNewest } from "./current.js";
 import { collections } from "./setup-indexes.js";
 
 const catalogHelper = "scenarios_helper";
@@ -37,9 +39,9 @@ export const mongoHelperStorage = {
 	},
 	async loadScenario(scenarioId: string): Promise<HelperInfo | null> {
 		const db = await getDb();
-		const document = await db
-			.collection(collections.scenarios)
-			.findOne({ scenario: scenarioId }, { projection: { helper_summary: 1 } });
+		const document = await findNewest(db.collection(collections.scenarios), {
+			scenario: scenarioId,
+		});
 		return helperFrom(document?.helper_summary);
 	},
 	async saveScenario(
@@ -51,13 +53,11 @@ export const mongoHelperStorage = {
 			return null;
 		}
 		const db = await getDb();
-		await db
-			.collection(collections.scenarios)
-			.updateOne(
-				{ scenario: scenarioId },
-				{ $set: { scenario: scenarioId, helper_summary: summary } },
-				{ upsert: true },
-			);
+		await updateNewest(
+			db.collection(collections.scenarios),
+			{ scenario: scenarioId },
+			{ scenario: scenarioId, helper_summary: summary },
+		);
 		return `scenario ${scenarioId} helper`;
 	},
 };

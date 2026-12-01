@@ -1,8 +1,8 @@
 /**
  * Shared document helpers for the MongoDB storage implementations.
  *
- * Scenario definitions still live in scenarios/ until step 5. Result files
- * are read only when the database has no document for that record yet.
+ * Question files stay in scenarios/. Result documents are read from
+ * MongoDB. A missing document is missing.
  */
 
 import path from "node:path";
@@ -33,15 +33,6 @@ export function scenarioIdFrom(directory: string): string {
 		return relative.split(path.sep).join("/");
 	}
 	return directory.replaceAll("\\", "/").trim();
-}
-
-export function resultsDirectory(directory: string): string | null {
-	const resolved = path.resolve(directory);
-	const relative = path.relative(config.paths.resultsDir, resolved);
-	if (!relative || isOutside(relative)) {
-		return null;
-	}
-	return resolved;
 }
 
 function isOutside(relative: string): boolean {

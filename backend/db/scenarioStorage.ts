@@ -1,17 +1,22 @@
 /**
  * MongoDB scenario catalog.
  *
- * The scenarios/ folder remains the test definitions until step 5. This
- * store writes the catalog, questions, prompt, and inference onto scenario
- * documents. Markdown is not stored; scenariosMarkdown rebuilds it from the
- * same records. A missing catalog falls back to scenarios.json so the first
- * run keeps saved modes.
+ * Question files stay in scenarios/. `pnpm scenarios` still scans those
+ * files and copies the current questions, prompt, and inference onto the
+ * newest scenario document. Older dated copies stay in place. Markdown is
+ * not stored; scenariosMarkdown rebuilds it from the records. A missing
+ * catalog document is missing.
  */
 
-import type { AnyBulkWriteOperation } from "mongodb";
 import { fileRunStorage } from "../services/storage/runFiles.js";
 import { fileScenarioStorage } from "../services/storage/scenarioFiles.js";
 import { getDb } from "./connection.js";
+import {
+	findNewest,
+	pickNewestBy,
+	updateNewest,
+	versionMillis,
+} from "./current.js";
 import { isRecord, parseJson } from "./documents.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
 import { collections } from "./setup-indexes.js";
@@ -47,9 +52,23 @@ export async function readScenarioCatalog(): Promise<
 	const documents = await db
 		.collection(collections.scenarios)
 		.find({ catalog: true })
-		.sort({ position: 1, scenario: 1 })
 		.toArray();
-	return documents.map((document) => ({
+	const newest = pickNewestBy(documents, (document) => text(document.scenario));
+	newest.sort((left, right) => {
+		const leftPosition =
+			typeof left.position === "number"
+				? left.position
+				: Number.MAX_SAFE_INTEGER;
+		const rightPosition =
+			typeof right.position === "number"
+				? right.position
+				: Number.MAX_SAFE_INTEGER;
+		if (leftPosition !== rightPosition) {
+			return leftPosition - rightPosition;
+		}
+		return compareText(text(left.scenario), text(right.scenario));
+	});
+	return newest.map((document) => ({
 		scenario: text(document.scenario),
 		name: text(document.name),
 		description: text(document.description),
@@ -77,27 +96,25 @@ export const mongoScenarioStorage = {
 		return loadModelDocuments("active");
 	},
 	async readScenariosJson(): Promise<unknown> {
-		const catalog = await readScenarioCatalog();
-		if (catalog) {
-			return catalog;
-		}
-		return fileScenarioStorage.readScenariosJson();
+		return readScenarioCatalog();
 	},
 	async resultMtimeMs(
 		scenarioId: string,
 		modelKey: string,
 	): Promise<number | null> {
 		const db = await getDb();
-		const document = await db
-			.collection(collections.results)
-			.findOne(
-				{ scenario: scenarioId, key: modelKey },
-				{ projection: { finished_ms: 1 } },
-			);
-		if (document && typeof document.finished_ms === "number") {
+		const document = await findNewest(db.collection(collections.results), {
+			scenario: scenarioId,
+			key: modelKey,
+		});
+		if (!document) {
+			return null;
+		}
+		if (typeof document.finished_ms === "number") {
 			return document.finished_ms;
 		}
-		return fileScenarioStorage.resultMtimeMs(scenarioId, modelKey);
+		const millis = versionMillis(document);
+		return millis > 0 ? millis : null;
 	},
 	async saveScenarioList(
 		json: string,
@@ -106,7 +123,6 @@ export const mongoScenarioStorage = {
 		const records = catalogRecords(json);
 		const db = await getDb();
 		const scenarios = db.collection(collections.scenarios);
-		const writes: AnyBulkWriteOperation[] = [];
 		for (const [position, record] of records.entries()) {
 			const inputs = await fileRunStorage.loadInputs(record.scenario);
 			const replacement: CatalogFields = {
@@ -118,16 +134,7 @@ export const mongoScenarioStorage = {
 				system_prompt: inputs.systemText,
 				inference: inputs.inference,
 			};
-			writes.push({
-				updateOne: {
-					filter: { scenario: record.scenario },
-					update: { $set: replacement },
-					upsert: true,
-				},
-			});
-		}
-		if (writes.length > 0) {
-			await scenarios.bulkWrite(writes, { ordered: true });
+			await updateNewest(scenarios, { scenario: record.scenario }, replacement);
 		}
 		const ids = records.map((record) => record.scenario);
 		await scenarios.updateMany(
@@ -181,4 +188,14 @@ function catalogRecords(
 
 function text(value: unknown): string {
 	return typeof value === "string" ? value : "";
+}
+
+function compareText(left: string, right: string): number {
+	if (left < right) {
+		return -1;
+	}
+	if (left > right) {
+		return 1;
+	}
+	return 0;
 }

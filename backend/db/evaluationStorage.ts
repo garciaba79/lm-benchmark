@@ -2,9 +2,10 @@
  * MongoDB scores and judge conversations.
  *
  * saveFiles parses the finished batch and writes complete documents.
- * The score document is replaced last. Markdown views are rebuilt from
- * those documents. A missing document is still read from results/ until
- * step 5 copies the older files.
+ * The score document is written last. Markdown views are rebuilt from
+ * those documents. Scores and judge conversations keep every dated copy.
+ * Readers use the newest date. A missing document is missing.
+ * The judge instructions stay in documentation/instructions.md.
  */
 
 import {
@@ -21,14 +22,20 @@ import {
 } from "../services/evaluate/view.js";
 import type {
 	EvaluationFile,
+	EvaluationJsonInfo,
 	EvaluationStorage,
 } from "../services/storage/evaluationFiles.js";
 import { fileEvaluationStorage } from "../services/storage/evaluationFiles.js";
 import { getDb } from "./connection.js";
 import {
+	findNewest,
+	pickNewestBy,
+	replaceNewest,
+	updateNewest,
+} from "./current.js";
+import {
 	isRecord,
 	parseJson,
-	resultsDirectory,
 	scenarioIdFrom,
 	withoutInternal,
 } from "./documents.js";
@@ -50,8 +57,6 @@ const sideNames = new Set([
 
 export const mongoEvaluationStorage: EvaluationStorage = {
 	async listScenarios() {
-		const listed = await fileEvaluationStorage.listScenarios();
-		const seen = new Set(listed.map((scenario) => scenario.id));
 		const db = await getDb();
 		const ids = new Set<string>();
 		for (const name of [collections.results, collections.scores]) {
@@ -62,19 +67,11 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 				}
 			}
 		}
-		const extra = [...ids]
-			.filter((id) => !seen.has(id))
-			.sort((left, right) => compareText(left, right));
-		for (const id of extra) {
-			listed.push({ id, directory: id });
-		}
-		return listed;
+		return [...ids]
+			.sort((left, right) => compareText(left, right))
+			.map((id) => ({ id, directory: id }));
 	},
 	async findScenario(target) {
-		const fromFile = await fileEvaluationStorage.findScenario(target);
-		if (fromFile) {
-			return fromFile;
-		}
 		const id = target.replaceAll("\\", "/").trim();
 		if (!id) {
 			return null;
@@ -94,38 +91,13 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 		return { id, directory: id };
 	},
 	async exists(directory, name) {
-		if (await mongoExists(scenarioIdFrom(directory), name)) {
-			return true;
-		}
-		const folder = resultsDirectory(directory);
-		if (!folder) {
-			return false;
-		}
-		return fileEvaluationStorage.exists(folder, name);
+		return mongoExists(scenarioIdFrom(directory), name);
 	},
 	async readJson(directory, name) {
-		const id = scenarioIdFrom(directory);
-		const stored = await readStoredJson(id, name);
-		if (stored !== undefined) {
-			return stored;
-		}
-		const folder = resultsDirectory(directory);
-		if (!folder) {
-			return null;
-		}
-		return fileEvaluationStorage.readJson(folder, name);
+		return readStoredJson(scenarioIdFrom(directory), name);
 	},
 	async readText(directory, name) {
-		const id = scenarioIdFrom(directory);
-		const stored = await readStoredText(id, name);
-		if (stored !== undefined) {
-			return stored;
-		}
-		const folder = resultsDirectory(directory);
-		if (!folder) {
-			return null;
-		}
-		return fileEvaluationStorage.readText(folder, name);
+		return readStoredText(scenarioIdFrom(directory), name);
 	},
 	readInstructions() {
 		return fileEvaluationStorage.readInstructions();
@@ -136,16 +108,14 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 		const documents = await db
 			.collection(collections.evaluations)
 			.find({ scenario: id })
-			.sort({ file: 1, model: 1 })
 			.toArray();
-		if (documents.length === 0) {
-			const folder = resultsDirectory(directory);
-			if (!folder) {
-				return [];
+		const newest = pickNewestBy(documents, (document) => {
+			if (typeof document.file === "string" && document.file) {
+				return document.file;
 			}
-			return fileEvaluationStorage.listEvaluationJson(folder);
-		}
-		return documents.map((document) => ({
+			return text(document.model);
+		});
+		const listed: EvaluationJsonInfo[] = newest.map((document) => ({
 			name:
 				typeof document.file === "string"
 					? document.file
@@ -153,13 +123,16 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 			model: text(document.model),
 			updated: typeof document.updated === "number" ? document.updated : 0,
 		}));
+		listed.sort((left, right) => compareText(left.name, right.name));
+		return listed;
 	},
 	async saveFiles(directory, files) {
 		const id = scenarioIdFrom(directory);
 		const parsed = parseBatch(files);
 		const db = await getDb();
 		if (parsed.conversation) {
-			await db.collection(collections.evaluations).replaceOne(
+			await replaceNewest(
+				db.collection(collections.evaluations),
 				{ scenario: id, model: parsed.conversation.model },
 				{
 					...parsed.conversation.record,
@@ -168,28 +141,35 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 					file: parsed.conversation.file,
 					updated: parsed.conversation.updated,
 				},
-				{ upsert: true },
 			);
 		}
 		if (parsed.evaluationSection !== null) {
-			await db.collection(collections.scenarios).updateOne(
+			await updateNewest(
+				db.collection(collections.scenarios),
 				{ scenario: id },
 				{
-					$set: {
-						scenario: id,
-						evaluation_section: parsed.evaluationSection,
-					},
+					scenario: id,
+					evaluation_section: parsed.evaluationSection,
 				},
-				{ upsert: true },
 			);
 		}
-		await db
-			.collection(collections.scores)
-			.replaceOne(
-				{ scenario: id },
-				{ ...parsed.scores, scenario: id },
-				{ upsert: true },
-			);
+		const scores = db.collection(collections.scores);
+		const current = await findNewest(scores, { scenario: id });
+		const created =
+			typeof parsed.scores.created === "string"
+				? parsed.scores.created
+				: typeof current?.created === "string"
+					? current.created
+					: new Date().toISOString();
+		await replaceNewest(
+			scores,
+			{ scenario: id },
+			{
+				...parsed.scores,
+				scenario: id,
+				created,
+			},
+		);
 	},
 };
 
@@ -210,13 +190,10 @@ async function mongoExists(scenarioId: string, name: string): Promise<boolean> {
 		return scores !== null;
 	}
 	if (name === "test.md") {
-		const scenario = await db
-			.collection(collections.scenarios)
-			.findOne(
-				{ scenario: scenarioId },
-				{ projection: { evaluation_section: 1 } },
-			);
-		return typeof scenario?.evaluation_section === "string";
+		const scenario = await findNewest(db.collection(collections.scenarios), {
+			scenario: scenarioId,
+		});
+		return scenario !== null;
 	}
 	if (name.startsWith("evaluation-") && name.endsWith(".json")) {
 		const found = await db
@@ -242,43 +219,37 @@ async function mongoExists(scenarioId: string, name: string): Promise<boolean> {
 async function readStoredJson(
 	scenarioId: string,
 	name: string,
-): Promise<unknown | undefined> {
+): Promise<unknown> {
 	if (name === "models.json") {
 		const models = await readHistoricForScenario(scenarioId);
-		if (Array.isArray(models)) {
-			return models;
-		}
-		return undefined;
+		return Array.isArray(models) ? models : null;
 	}
+	const db = await getDb();
 	if (name === "stats.json") {
-		const db = await getDb();
-		const document = await db
-			.collection(collections.stats)
-			.findOne({ scope: "scenario", scenario: scenarioId });
+		const document = await findNewest(db.collection(collections.stats), {
+			scope: "scenario",
+			scenario: scenarioId,
+		});
 		if (!document) {
-			return undefined;
+			return null;
 		}
 		const body = withoutInternal(document);
 		delete body.scope;
 		return body;
 	}
 	if (name === "results.json") {
-		const db = await getDb();
-		const document = await db
-			.collection(collections.scores)
-			.findOne({ scenario: scenarioId });
-		if (!document) {
-			return undefined;
-		}
-		return withoutInternal(document);
+		const document = await findNewest(db.collection(collections.scores), {
+			scenario: scenarioId,
+		});
+		return document ? withoutInternal(document) : null;
 	}
 	if (name.startsWith("evaluation-") && name.endsWith(".json")) {
-		const db = await getDb();
-		const document = await db
-			.collection(collections.evaluations)
-			.findOne({ scenario: scenarioId, file: name });
+		const document = await findNewest(db.collection(collections.evaluations), {
+			scenario: scenarioId,
+			file: name,
+		});
 		if (!document) {
-			return undefined;
+			return null;
 		}
 		const body = withoutInternal(document);
 		delete body.scenario;
@@ -286,55 +257,48 @@ async function readStoredJson(
 		delete body.updated;
 		return body;
 	}
-	return undefined;
+	return null;
 }
 
 async function readStoredText(
 	scenarioId: string,
 	name: string,
-): Promise<string | null | undefined> {
+): Promise<string | null> {
 	const db = await getDb();
 	if (name === "results.md") {
-		const document = await db
-			.collection(collections.scores)
-			.findOne({ scenario: scenarioId });
+		const document = await findNewest(db.collection(collections.scores), {
+			scenario: scenarioId,
+		});
 		if (!document) {
-			return undefined;
+			return null;
 		}
 		return resultsMarkdown(withoutInternal(document) as ResultsDocument);
 	}
 	if (name === "test.md") {
-		const scenario = await db
-			.collection(collections.scenarios)
-			.findOne(
-				{ scenario: scenarioId },
-				{ projection: { evaluation_section: 1 } },
-			);
-		if (!scenario || typeof scenario.evaluation_section !== "string") {
-			return undefined;
-		}
 		return mongoRunStorage.readTestMarkdown(scenarioId);
 	}
 	if (name.startsWith("evaluation-") && name.endsWith(".md")) {
 		const file = name.replace(/\.md$/, ".json");
-		const document = await db
-			.collection(collections.evaluations)
-			.findOne({ scenario: scenarioId, file });
+		const document = await findNewest(db.collection(collections.evaluations), {
+			scenario: scenarioId,
+			file,
+		});
 		if (!document || !Array.isArray(document.messages)) {
-			return undefined;
+			return null;
 		}
 		return conversationMarkdown(document.messages as ChatMessage[]);
 	}
 	if (name.endsWith(".md") && !sideNames.has(name)) {
-		const document = await db
-			.collection(collections.results)
-			.findOne({ scenario: scenarioId, file: name });
+		const document = await findNewest(db.collection(collections.results), {
+			scenario: scenarioId,
+			file: name,
+		});
 		if (!document || !isRecord(document)) {
-			return undefined;
+			return null;
 		}
 		return transcriptMarkdownFromRecord(withoutInternal(document));
 	}
-	return undefined;
+	return null;
 }
 
 function parseBatch(files: readonly EvaluationFile[]): {

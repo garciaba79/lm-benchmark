@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@9.15.0",
+  "packageManager": "pnpm@12.25.1",
   "license": "MIT",
   "scripts": {
     "models": "tsx --env-file=.env backend/shell/models.ts",
@@ -27,5 +27,8 @@
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "mongodb": "^7.9.1"
   }
 }

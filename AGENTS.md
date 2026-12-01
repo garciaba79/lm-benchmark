@@ -57,7 +57,7 @@ python benchmark/evaluate.py --dry-run --scenario "code/fim 1"
 
 `benchmark/evaluate.py --dry-run` prints the plan and writes nothing. A `benchmark/run.py` pass that skips loads and writes needs `DRY_RUN = True` in `benchmark/config.py`. Put that flag back after the check.
 
-Modern pnpm forwards arguments directly. Do not use the extra `--` separator when calling the package scripts (`pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`). This repo uses pnpm 9.15.0. A bare `--` is passed to `tsx`, which exits with `Unknown option: --` before `.env` is applied.
+Modern pnpm forwards arguments directly. Do not use the extra `--` separator when calling the package scripts (`pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`). This repo uses pnpm 12.25.1. `pnpm-workspace.yaml` allows the `esbuild` install script. A bare `--` is passed to `tsx`, which exits with `Unknown option: --` before `.env` is applied.
 
 ```bash
 pnpm models --dry-run

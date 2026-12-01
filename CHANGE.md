@@ -2,11 +2,21 @@
 
 ## 2026-12-01
 
+### Imported file data into MongoDB
+
+MongoDB is the source of truth for the Node commands. A missing document is missing. `pnpm import-data` reads `scenarios/`, `results/`, and `archive/` and inserts dated copies. The service is `backend/services/import/run.ts`. The shell is `backend/shell/import.ts`. `pnpm import` is pnpm's lockfile command and does not run this script.
+
+JSON is the source. Markdown fills a transcript, evaluation, or score table only when the matching JSON is missing or incomplete. The date stored in the file is kept. A file with no date uses its modification time. Results, evaluations, scenarios, scores, and stats keep every dated copy. The newest parsed date is the current copy. The models collection is not versioned. Each result stores a snapshot of the model. Models that appear only under `archive/` are stored with `active: false`.
+
+The import does not replace or delete documents already in the database. Evaluations match results by scenario, local model key, and local calendar day (`YYYY-MM-DD`). The files stay on disk.
+
+`pnpm scenarios` still reads the question files and copies them onto the newest scenario document. Judge instructions stay in `documentation/instructions.md`.
+
 ### Converted scripts from files to MongoDB storage
 
 `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` now write through the storage interface in `backend/db/`. The file implementations remain in `backend/services/storage/` for later import or export. Question files stay on disk.
 
-When a database document is missing, the read uses the matching file. Nothing is deleted from the database. A model that leaves LM Studio stays stored with `active: false`.
+When a database document was missing, the read used the matching file. The import above removed that read. Nothing is deleted from the database. A model that leaves LM Studio stays stored with `active: false`.
 
 `pnpm benchmark` and `pnpm evaluate` write one job document per run. The shell still prints the in-memory log. A dry run records that job and writes no transcripts or scores. A benchmark unit is written after that model finishes the scenario, and the transcript document is replaced last. An evaluate batch is written after it succeeds, and the score document is replaced last. Markdown is rendered from the stored records.
 

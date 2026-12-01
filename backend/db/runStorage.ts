@@ -2,11 +2,13 @@
  * MongoDB results, stats, and hardware.
  *
  * A unit is written only after the service has a complete transcript.
- * The transcript document is replaced last, so a failed unit does not
+ * The transcript document is written last, so a failed unit does not
  * become an existing result. Markdown is rebuilt from the stored JSON.
  *
- * Until step 5, a missing database document is read from the matching
- * result file. New writes do not change those files.
+ * Results, stats, and scenarios keep every dated copy. Readers use the
+ * newest date. A new transcript is inserted for its own created time.
+ * Stats and scenario fields update that newest copy and leave older
+ * copies in place. A missing document is missing.
  */
 
 import { isRecord as isLooseRecord } from "../services/benchmark/records.js";
@@ -18,8 +20,13 @@ import {
 import type { ScenarioStatsFile } from "../services/benchmark/types.js";
 import { messages } from "../services/messages.js";
 import type { RunStorage } from "../services/storage/runFiles.js";
-import { fileRunStorage } from "../services/storage/runFiles.js";
 import { getDb } from "./connection.js";
+import {
+	findNewest,
+	pickNewestBy,
+	replaceNewest,
+	updateNewest,
+} from "./current.js";
 import { isRecord, parseJson, withoutInternal } from "./documents.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
 import { readScenarioCatalog } from "./scenarioStorage.js";
@@ -36,38 +43,69 @@ export async function readHistoricForScenario(
 	scenarioId: string,
 ): Promise<unknown> {
 	const db = await getDb();
-	const scenario = await db
-		.collection(collections.scenarios)
-		.findOne({ scenario: scenarioId }, { projection: { historic_models: 1 } });
-	if (Array.isArray(scenario?.historic_models)) {
-		return scenario.historic_models;
-	}
 	const results = await db
 		.collection(collections.results)
-		.find({ scenario: scenarioId })
-		.sort({ finished_ms: 1, key: 1 })
+		.find(
+			{ scenario: scenarioId },
+			{
+				projection: {
+					key: 1,
+					display_name: 1,
+					model: 1,
+					created: 1,
+					finished_ms: 1,
+					last_run: 1,
+					run_time: 1,
+					updated: 1,
+					source: 1,
+				},
+			},
+		)
 		.toArray();
-	if (results.length > 0) {
-		return results.map((result) =>
-			isRecord(result.model)
-				? withoutInternal(result.model)
-				: { key: result.key, display_name: result.display_name ?? null },
-		);
+	const newestResults = pickNewestBy(results, (result) =>
+		typeof result.key === "string" ? result.key : "",
+	);
+	const scenario = await findNewest(db.collection(collections.scenarios), {
+		scenario: scenarioId,
+	});
+	const byKey = new Map<string, Record<string, unknown>>();
+	if (Array.isArray(scenario?.historic_models)) {
+		for (const item of scenario.historic_models) {
+			if (isRecord(item) && typeof item.key === "string" && item.key) {
+				byKey.set(item.key, withoutInternal(item));
+			}
+		}
 	}
-	return fileRunStorage.readHistoricModels(scenarioId);
+	for (const result of newestResults) {
+		if (typeof result.key !== "string" || !result.key) {
+			continue;
+		}
+		if (isRecord(result.model)) {
+			byKey.set(result.key, withoutInternal(result.model));
+			continue;
+		}
+		if (!byKey.has(result.key)) {
+			byKey.set(result.key, {
+				key: result.key,
+				display_name: result.display_name ?? null,
+			});
+		}
+	}
+	if (byKey.size === 0) {
+		return null;
+	}
+	return [...byKey.values()];
 }
 
 export async function readStatsForScenario(
 	scenarioId: string,
 ): Promise<unknown> {
 	const db = await getDb();
-	const document = await db
-		.collection(collections.stats)
-		.findOne({ scope: "scenario", scenario: scenarioId });
-	if (document) {
-		return statsBody(document);
-	}
-	return fileRunStorage.readStats(scenarioId);
+	const document = await findNewest(db.collection(collections.stats), {
+		scope: "scenario",
+		scenario: scenarioId,
+	});
+	return document ? statsBody(document) : null;
 }
 
 export const mongoRunStorage: RunStorage = {
@@ -79,13 +117,33 @@ export const mongoRunStorage: RunStorage = {
 	},
 	async loadScenarios() {
 		const catalog = await readScenarioCatalog();
-		if (catalog) {
-			return catalog;
+		if (!catalog) {
+			throw new Error(messages.run.scenariosJsonShape);
 		}
-		return fileRunStorage.loadScenarios();
+		return catalog;
 	},
-	loadInputs(scenarioId) {
-		return fileRunStorage.loadInputs(scenarioId);
+	async loadInputs(scenarioId) {
+		const db = await getDb();
+		const scenario = await findNewest(db.collection(collections.scenarios), {
+			scenario: scenarioId,
+		});
+		if (!scenario) {
+			throw new Error(messages.files.missing(scenarioId));
+		}
+		const questions = Array.isArray(scenario.questions)
+			? scenario.questions.filter(
+					(question): question is string => typeof question === "string",
+				)
+			: [];
+		return {
+			questions,
+			testInfo: scenario.test ?? null,
+			inference: scenario.inference ?? null,
+			systemText:
+				typeof scenario.system_prompt === "string"
+					? scenario.system_prompt
+					: null,
+		};
 	},
 	async resultExists(scenarioId, modelKey) {
 		const db = await getDb();
@@ -95,10 +153,7 @@ export const mongoRunStorage: RunStorage = {
 				{ scenario: scenarioId, key: modelKey },
 				{ projection: { _id: 1 } },
 			);
-		if (document) {
-			return true;
-		}
-		return fileRunStorage.resultExists(scenarioId, modelKey);
+		return document !== null;
 	},
 	readHistoricModels(scenarioId) {
 		return readHistoricForScenario(scenarioId);
@@ -108,26 +163,27 @@ export const mongoRunStorage: RunStorage = {
 	},
 	async readTestMarkdown(scenarioId) {
 		const db = await getDb();
-		const scenario = await db
-			.collection(collections.scenarios)
-			.findOne(
-				{ scenario: scenarioId },
-				{ projection: { evaluation_section: 1, test: 1 } },
-			);
-		if (scenario && typeof scenario.evaluation_section === "string") {
-			const stats = await readStatsForScenario(scenarioId);
-			const body = isRecord(stats) ? stats : {};
-			const models = Array.isArray(body.models)
-				? body.models.filter(isLooseRecord)
-				: [];
-			const testInfo = isLooseRecord(scenario.test) ? scenario.test : {};
-			const created = typeof body.run_time === "string" ? body.run_time : "";
-			return appendEvaluationSection(
-				testMarkdown(testInfo, scenarioId, created, models),
-				scenario.evaluation_section,
-			);
+		const scenario = await findNewest(db.collection(collections.scenarios), {
+			scenario: scenarioId,
+		});
+		if (!scenario) {
+			return null;
 		}
-		return fileRunStorage.readTestMarkdown(scenarioId);
+		const stats = await readStatsForScenario(scenarioId);
+		const body = isRecord(stats) ? stats : {};
+		const models = Array.isArray(body.models)
+			? body.models.filter(isLooseRecord)
+			: [];
+		const testInfo = isLooseRecord(scenario.test) ? scenario.test : {};
+		const created = typeof body.run_time === "string" ? body.run_time : "";
+		const section =
+			typeof scenario.evaluation_section === "string"
+				? scenario.evaluation_section
+				: "";
+		return appendEvaluationSection(
+			testMarkdown(testInfo, scenarioId, created, models),
+			section,
+		);
 	},
 	async resultsMarkdownExists(scenarioId) {
 		const db = await getDb();
@@ -137,16 +193,10 @@ export const mongoRunStorage: RunStorage = {
 		if (scores) {
 			return true;
 		}
-		const scenario = await db
-			.collection(collections.scenarios)
-			.findOne(
-				{ scenario: scenarioId },
-				{ projection: { results_placeholder: 1 } },
-			);
-		if (scenario?.results_placeholder === true) {
-			return true;
-		}
-		return fileRunStorage.resultsMarkdownExists(scenarioId);
+		const scenario = await findNewest(db.collection(collections.scenarios), {
+			scenario: scenarioId,
+		});
+		return scenario?.results_placeholder === true;
 	},
 	async saveFiles(scenarioId, files) {
 		const transcript = files.find(
@@ -182,31 +232,30 @@ export const mongoRunStorage: RunStorage = {
 		if (files.some((file) => file.name === "results.md")) {
 			scenarioUpdate.results_placeholder = true;
 		}
-		await scenarios.updateOne(
-			{ scenario: scenarioId },
-			{ $set: scenarioUpdate },
-			{ upsert: true },
-		);
+		await updateNewest(scenarios, { scenario: scenarioId }, scenarioUpdate);
 		if (isRecord(stats)) {
-			await db
-				.collection(collections.stats)
-				.replaceOne(
-					{ scope: "scenario", scenario: scenarioId },
-					{
-						...withoutInternal(stats),
-						scope: "scenario",
-						scenario: scenarioId,
-					},
-					{ upsert: true },
-				);
+			await replaceNewest(
+				db.collection(collections.stats),
+				{ scope: "scenario", scenario: scenarioId },
+				{
+					...withoutInternal(stats),
+					scope: "scenario",
+					scenario: scenarioId,
+				},
+			);
 		}
 		const modelRecord = modelFromList(historic, transcriptRecord.key);
+		const created =
+			typeof transcriptRecord.created === "string" && transcriptRecord.created
+				? transcriptRecord.created
+				: new Date().toISOString();
 		await db.collection(collections.results).replaceOne(
-			{ scenario: scenarioId, key: transcriptRecord.key },
+			{ scenario: scenarioId, key: transcriptRecord.key, created },
 			{
 				...withoutInternal(transcriptRecord),
 				scenario: scenarioId,
 				key: transcriptRecord.key,
+				created,
 				model: modelRecord,
 				file: transcript.name.replace(/\.json$/, ".md"),
 				finished_ms: Date.now(),
@@ -220,13 +269,11 @@ export const mongoRunStorage: RunStorage = {
 			throw new Error("Historic models must be a list.");
 		}
 		const db = await getDb();
-		await db
-			.collection(collections.scenarios)
-			.updateOne(
-				{ scenario: scenarioId },
-				{ $set: { scenario: scenarioId, historic_models: parsed } },
-				{ upsert: true },
-			);
+		await updateNewest(
+			db.collection(collections.scenarios),
+			{ scenario: scenarioId },
+			{ scenario: scenarioId, historic_models: parsed },
+		);
 	},
 	async saveHardware(json) {
 		const parsed = parseJson(json);
@@ -244,13 +291,11 @@ export const mongoRunStorage: RunStorage = {
 	},
 	async readRootStats() {
 		const db = await getDb();
-		const document = await db
-			.collection(collections.stats)
-			.findOne({ scope: "root", scenario: null });
-		if (document) {
-			return statsBody(document);
-		}
-		return fileRunStorage.readRootStats();
+		const document = await findNewest(db.collection(collections.stats), {
+			scope: "root",
+			scenario: null,
+		});
+		return document ? statsBody(document) : null;
 	},
 	async saveRootStats(json, _markdown) {
 		const parsed = parseJson(json);
@@ -258,13 +303,11 @@ export const mongoRunStorage: RunStorage = {
 			throw new Error("Root stats must be an object.");
 		}
 		const db = await getDb();
-		await db
-			.collection(collections.stats)
-			.replaceOne(
-				{ scope: "root", scenario: null },
-				{ ...withoutInternal(parsed), scope: "root", scenario: null },
-				{ upsert: true },
-			);
+		await replaceNewest(
+			db.collection(collections.stats),
+			{ scope: "root", scenario: null },
+			{ ...withoutInternal(parsed), scope: "root", scenario: null },
+		);
 	},
 	async listScenarioStats() {
 		const db = await getDb();
@@ -272,19 +315,18 @@ export const mongoRunStorage: RunStorage = {
 			.collection(collections.stats)
 			.find({ scope: "scenario" })
 			.toArray();
-		const byScenario = new Map<string, unknown>();
-		for (const item of await fileRunStorage.listScenarioStats()) {
-			byScenario.set(item.scenario, item.stats);
-		}
-		for (const document of documents) {
+		const newest = pickNewestBy(documents, (document) =>
+			typeof document.scenario === "string" ? document.scenario : "",
+		);
+		const stats: ScenarioStatsFile[] = [];
+		for (const document of newest) {
 			if (typeof document.scenario !== "string" || !document.scenario) {
 				continue;
 			}
-			byScenario.set(document.scenario, statsBody(document));
-		}
-		const stats: ScenarioStatsFile[] = [];
-		for (const [scenario, value] of byScenario) {
-			stats.push({ scenario, stats: value });
+			stats.push({
+				scenario: document.scenario,
+				stats: statsBody(document),
+			});
 		}
 		stats.sort((left, right) => compareText(left.scenario, right.scenario));
 		return stats;

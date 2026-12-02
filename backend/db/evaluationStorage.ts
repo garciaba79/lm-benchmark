@@ -2,10 +2,11 @@
  * MongoDB scores and judge conversations.
  *
  * saveFiles parses the finished batch and writes complete documents.
- * The score document is written last. Markdown views are rebuilt from
- * those documents. Scores and judge conversations keep every dated copy.
- * Readers use the newest date. A missing document is missing.
- * The judge instructions stay in documentation/instructions.md.
+ * A judge conversation is inserted only when it references the result
+ * snapshots it scored. The score table is inserted for its own time.
+ * Readers use the newest date. Older copies stay in place. A missing
+ * document is missing. The judge instructions stay in
+ * documentation/instructions.md.
  */
 
 import {
@@ -27,12 +28,7 @@ import type {
 } from "../services/storage/evaluationFiles.js";
 import { fileEvaluationStorage } from "../services/storage/evaluationFiles.js";
 import { getDb } from "./connection.js";
-import {
-	findNewest,
-	pickNewestBy,
-	replaceNewest,
-	updateNewest,
-} from "./current.js";
+import { findNewest, pickNewestBy, updateNewest } from "./current.js";
 import {
 	isRecord,
 	parseJson,
@@ -45,6 +41,7 @@ import {
 	readStatsForScenario,
 } from "./runStorage.js";
 import { collections } from "./setup-indexes.js";
+import { evaluatedKeys, type ResultRef, scenarioLabels } from "./snapshot.js";
 
 const sideNames = new Set([
 	"results.json",
@@ -130,19 +127,9 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 		const id = scenarioIdFrom(directory);
 		const parsed = parseBatch(files);
 		const db = await getDb();
-		if (parsed.conversation) {
-			await replaceNewest(
-				db.collection(collections.evaluations),
-				{ scenario: id, model: parsed.conversation.model },
-				{
-					...parsed.conversation.record,
-					scenario: id,
-					model: parsed.conversation.model,
-					file: parsed.conversation.file,
-					updated: parsed.conversation.updated,
-				},
-			);
-		}
+		const results = parsed.conversation
+			? await resultReferences(id, evaluatedKeys(parsed.conversation.record))
+			: [];
 		if (parsed.evaluationSection !== null) {
 			await updateNewest(
 				db.collection(collections.scenarios),
@@ -150,26 +137,28 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 				{
 					scenario: id,
 					evaluation_section: parsed.evaluationSection,
+					...scenarioLabels(id),
 				},
 			);
 		}
-		const scores = db.collection(collections.scores);
-		const current = await findNewest(scores, { scenario: id });
-		const created =
-			typeof parsed.scores.created === "string"
-				? parsed.scores.created
-				: typeof current?.created === "string"
-					? current.created
-					: new Date().toISOString();
-		await replaceNewest(
-			scores,
-			{ scenario: id },
-			{
-				...parsed.scores,
+		if (parsed.conversation) {
+			const updated = Date.now();
+			await db.collection(collections.evaluations).insertOne({
+				...parsed.conversation.record,
 				scenario: id,
-				created,
-			},
-		);
+				model: parsed.conversation.model,
+				file: parsed.conversation.file,
+				updated,
+				created: new Date(updated).toISOString(),
+				results,
+			});
+		}
+		await db.collection(collections.scores).insertOne({
+			...parsed.scores,
+			scenario: id,
+			created: new Date().toISOString(),
+			...(results.length > 0 ? { results } : {}),
+		});
 	},
 };
 
@@ -299,6 +288,37 @@ async function readStoredText(
 		return transcriptMarkdownFromRecord(withoutInternal(document));
 	}
 	return null;
+}
+
+async function resultReferences(
+	scenarioId: string,
+	keys: readonly string[],
+): Promise<ResultRef[]> {
+	if (keys.length === 0) {
+		throw new Error("Evaluation requires a result snapshot.");
+	}
+	const db = await getDb();
+	const refs: ResultRef[] = [];
+	const missing: string[] = [];
+	for (const key of keys) {
+		const document = await findNewest(db.collection(collections.results), {
+			scenario: scenarioId,
+			key,
+		});
+		const created =
+			document && typeof document.created === "string" ? document.created : "";
+		if (!created) {
+			missing.push(key);
+			continue;
+		}
+		refs.push({ scenario: scenarioId, key, created });
+	}
+	if (missing.length > 0) {
+		throw new Error(
+			`Evaluation requires a result snapshot for ${missing.join(", ")}.`,
+		);
+	}
+	return refs;
 }
 
 function parseBatch(files: readonly EvaluationFile[]): {

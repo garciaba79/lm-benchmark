@@ -11,6 +11,7 @@ import type { HelperInfo } from "../services/infoView.js";
 import { getDb } from "./connection.js";
 import { findNewest, updateNewest } from "./current.js";
 import { collections } from "./setup-indexes.js";
+import { scenarioLabels } from "./snapshot.js";
 
 const catalogHelper = "scenarios_helper";
 
@@ -56,7 +57,11 @@ export const mongoHelperStorage = {
 		await updateNewest(
 			db.collection(collections.scenarios),
 			{ scenario: scenarioId },
-			{ scenario: scenarioId, helper_summary: summary },
+			{
+				scenario: scenarioId,
+				helper_summary: summary,
+				...scenarioLabels(scenarioId),
+			},
 		);
 		return `scenario ${scenarioId} helper`;
 	},

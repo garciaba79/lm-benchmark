@@ -28,6 +28,8 @@ The Node commands are `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm e
 
 The Node benchmark and evaluate commands keep a few stricter rules. Ctrl-C finishes the current unit, unloads a loaded model, and exits. A second process for the same command exits while one is running. An existing JSON file that fails to parse is left in place. A chat reply that is missing or not text does not replace the transcript. Whole numbers in Node JSON are integers.
 
+A Node benchmark run inserts a new result. It stores the model snapshot, the inference settings that were used, and the scenario version or the questions from that run. A Node evaluation is stored only when it points at those result snapshots. Scenario question, prompt, or inference changes insert a new dated scenario document. The newest date is the current copy. The models collection is not versioned. Details are in `documentation/mongodb.md`.
+
 ## Folders
 
 Python code is in `benchmark/`. `scenarios/`, `results/`, `archive/`, and `documentation/` stay at the repository root. `frontend/` is reserved for the React app. `backend/` holds the Node services and shell commands. `tests/backend/` and `tests/frontend/` are empty. `benchmark/config.py` resolves the data folders from the repository root.

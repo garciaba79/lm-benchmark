@@ -2,24 +2,25 @@
  * MongoDB scenario catalog.
  *
  * Question files stay in scenarios/. `pnpm scenarios` still scans those
- * files and copies the current questions, prompt, and inference onto the
- * newest scenario document. Older dated copies stay in place. Markdown is
- * not stored; scenariosMarkdown rebuilds it from the records. A missing
- * catalog document is missing.
+ * files. A change to the questions, test, system prompt, or inference
+ * inserts a new dated scenario document. The newest date is current.
+ * Category is the parent folder. An unchanged definition updates that
+ * newest copy and leaves older copies in place. Markdown is not stored.
+ * A missing catalog document is missing.
  */
 
 import { fileRunStorage } from "../services/storage/runFiles.js";
 import { fileScenarioStorage } from "../services/storage/scenarioFiles.js";
 import { getDb } from "./connection.js";
-import {
-	findNewest,
-	pickNewestBy,
-	updateNewest,
-	versionMillis,
-} from "./current.js";
+import { findNewest, pickNewestBy, versionMillis } from "./current.js";
 import { isRecord, parseJson } from "./documents.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
 import { collections } from "./setup-indexes.js";
+import {
+	definitionFrom,
+	sameScenarioDefinition,
+	scenarioLabels,
+} from "./snapshot.js";
 
 const catalogMarker = "scenario_catalog";
 
@@ -134,7 +135,32 @@ export const mongoScenarioStorage = {
 				system_prompt: inputs.systemText,
 				inference: inputs.inference,
 			};
-			await updateNewest(scenarios, { scenario: record.scenario }, replacement);
+			const definition = definitionFrom(replacement);
+			const current = await findNewest(scenarios, {
+				scenario: record.scenario,
+			});
+			const labels = scenarioLabels(record.scenario);
+			const stored = current
+				? definitionFrom({
+						questions: current.questions,
+						test: current.test,
+						system_prompt: current.system_prompt,
+						inference: current.inference,
+					})
+				: null;
+			if (!current || !stored || !sameScenarioDefinition(stored, definition)) {
+				await scenarios.insertOne({
+					...carriedFields(current),
+					...replacement,
+					...labels,
+					created: versionCreated(current?.created),
+				});
+				continue;
+			}
+			await scenarios.updateOne(
+				{ _id: current._id },
+				{ $set: { ...replacement, ...labels } },
+			);
 		}
 		const ids = records.map((record) => record.scenario);
 		await scenarios.updateMany(
@@ -184,6 +210,34 @@ function catalogRecords(
 		});
 	}
 	return records;
+}
+
+function carriedFields(
+	document: Record<string, unknown> | null,
+): Record<string, unknown> {
+	if (!document) {
+		return {};
+	}
+	const carried: Record<string, unknown> = {};
+	for (const field of [
+		"historic_models",
+		"evaluation_section",
+		"helper_summary",
+		"results_placeholder",
+	] as const) {
+		if (field in document) {
+			carried[field] = document[field];
+		}
+	}
+	return carried;
+}
+
+function versionCreated(current: unknown): string {
+	const created = new Date().toISOString();
+	if (typeof current === "string" && current === created) {
+		return new Date(Date.parse(created) + 1).toISOString();
+	}
+	return created;
 }
 
 function text(value: unknown): string {

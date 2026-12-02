@@ -6,8 +6,11 @@
  * become an existing result. Markdown is rebuilt from the stored JSON.
  *
  * Results, stats, and scenarios keep every dated copy. Readers use the
- * newest date. A new transcript is inserted for its own created time.
- * Stats and scenario fields update that newest copy and leave older
+ * newest date. A new transcript is inserted for its own created time and
+ * does not replace an older result. The document stores the model
+ * snapshot, the inference settings that were used, and the scenario
+ * version or the questions from that run. Stats and scenario fields that
+ * are not a new scenario version update the newest copy and leave older
  * copies in place. A missing document is missing.
  */
 
@@ -31,6 +34,14 @@ import { isRecord, parseJson, withoutInternal } from "./documents.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
 import { readScenarioCatalog } from "./scenarioStorage.js";
 import { collections } from "./setup-indexes.js";
+import {
+	assertScenarioCapture,
+	inferenceUsed,
+	modelSnapshot,
+	scenarioLabels,
+	scenarioVersionFrom,
+	stringList,
+} from "./snapshot.js";
 
 const reservedJson = new Set([
 	"models.json",
@@ -130,11 +141,11 @@ export const mongoRunStorage: RunStorage = {
 		if (!scenario) {
 			throw new Error(messages.files.missing(scenarioId));
 		}
-		const questions = Array.isArray(scenario.questions)
-			? scenario.questions.filter(
-					(question): question is string => typeof question === "string",
-				)
-			: [];
+		const questions = stringList(scenario.questions) ?? [];
+		const created =
+			typeof scenario.created === "string" && scenario.created
+				? scenario.created
+				: "";
 		return {
 			questions,
 			testInfo: scenario.test ?? null,
@@ -143,6 +154,7 @@ export const mongoRunStorage: RunStorage = {
 				typeof scenario.system_prompt === "string"
 					? scenario.system_prompt
 					: null,
+			scenarioVersion: created ? { scenario: scenarioId, created } : null,
 		};
 	},
 	async resultExists(scenarioId, modelKey) {
@@ -154,6 +166,14 @@ export const mongoRunStorage: RunStorage = {
 				{ projection: { _id: 1 } },
 			);
 		return document !== null;
+	},
+	async readCurrentResult(scenarioId, modelKey) {
+		const db = await getDb();
+		const document = await findNewest(db.collection(collections.results), {
+			scenario: scenarioId,
+			key: modelKey,
+		});
+		return document ? withoutInternal(document) : null;
 	},
 	readHistoricModels(scenarioId) {
 		return readHistoricForScenario(scenarioId);
@@ -222,7 +242,10 @@ export const mongoRunStorage: RunStorage = {
 		const stats = statsJson === null ? null : parseJson(statsJson);
 		const db = await getDb();
 		const scenarios = db.collection(collections.scenarios);
-		const scenarioUpdate: Record<string, unknown> = { scenario: scenarioId };
+		const scenarioUpdate: Record<string, unknown> = {
+			scenario: scenarioId,
+			...scenarioLabels(scenarioId),
+		};
 		if (Array.isArray(historic)) {
 			scenarioUpdate.historic_models = historic;
 		}
@@ -249,19 +272,45 @@ export const mongoRunStorage: RunStorage = {
 			typeof transcriptRecord.created === "string" && transcriptRecord.created
 				? transcriptRecord.created
 				: new Date().toISOString();
-		await db.collection(collections.results).replaceOne(
-			{ scenario: scenarioId, key: transcriptRecord.key, created },
-			{
-				...withoutInternal(transcriptRecord),
-				scenario: scenarioId,
-				key: transcriptRecord.key,
-				created,
-				model: modelRecord,
-				file: transcript.name.replace(/\.json$/, ".md"),
-				finished_ms: Date.now(),
-			},
-			{ upsert: true },
-		);
+		const scenario = await findNewest(scenarios, { scenario: scenarioId });
+		const scenarioRecord = scenario ? withoutInternal(scenario) : null;
+		const inference = inferenceUsed(transcriptRecord, scenarioRecord);
+		const questions =
+			stringList(transcriptRecord.questions) ??
+			stringList(scenarioRecord?.questions) ??
+			[];
+		const scenarioVersion =
+			scenarioVersionFrom(transcriptRecord.scenario_version) ??
+			scenarioVersionFrom(scenarioRecord);
+		const scenarioSettings = isRecord(transcriptRecord.scenario_settings)
+			? transcriptRecord.scenario_settings
+			: {
+					test: scenarioRecord?.test ?? null,
+					system_prompt:
+						typeof scenarioRecord?.system_prompt === "string"
+							? scenarioRecord.system_prompt
+							: null,
+					inference: scenarioRecord?.inference ?? null,
+				};
+		assertScenarioCapture(scenarioVersion, questions);
+		await db.collection(collections.results).insertOne({
+			...withoutInternal(transcriptRecord),
+			scenario: scenarioId,
+			key: transcriptRecord.key,
+			created,
+			model: modelSnapshot(
+				transcriptRecord.key,
+				transcriptRecord,
+				modelRecord,
+				inference,
+			),
+			inference,
+			questions,
+			scenario_version: scenarioVersion,
+			scenario_settings: scenarioSettings,
+			file: transcript.name.replace(/\.json$/, ".md"),
+			finished_ms: Date.now(),
+		});
 	},
 	async saveHistoricModels(scenarioId, json) {
 		const parsed = parseJson(json);
@@ -272,7 +321,11 @@ export const mongoRunStorage: RunStorage = {
 		await updateNewest(
 			db.collection(collections.scenarios),
 			{ scenario: scenarioId },
-			{ scenario: scenarioId, historic_models: parsed },
+			{
+				scenario: scenarioId,
+				historic_models: parsed,
+				...scenarioLabels(scenarioId),
+			},
 		);
 	},
 	async saveHardware(json) {

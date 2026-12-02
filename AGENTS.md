@@ -12,7 +12,7 @@ Python 3.14 scripts ask the local models in LM Studio a series of questions, sav
 
 `benchmark/config.py` exits on import if the interpreter is older than 3.14. Dependencies are `requests` and `psutil`.
 
-`frontend/` is reserved for the React app. `backend/` holds the Node services and shell commands. Python in `benchmark/` remains the working benchmark until the Node version is reliable.
+`frontend/` is the Vite React app. `backend/` holds the Node services and shell commands. Python in `benchmark/` remains the working benchmark until the Node version is reliable.
 
 The Node commands write MongoDB through `backend/db/`. MongoDB is the source of truth. A missing document is missing. `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` leave `scenarios/` and `results/` unchanged. Question files stay on disk. `pnpm scenarios` still reads those question files and copies them onto the newest scenario document. `pnpm import-data` reads `scenarios/`, `results/`, and `archive/` and inserts dated copies without replacing documents already in the database. The shell is `backend/shell/import.ts`. The file storage implementations stay in `backend/services/storage/`. Models that leave LM Studio stay in the database with `active: false`. `pnpm benchmark` and `pnpm evaluate` write one job document per run. The shell still prints the in-memory log.
 

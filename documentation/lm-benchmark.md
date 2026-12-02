@@ -32,7 +32,7 @@ A Node benchmark run inserts a new result. It stores the model snapshot, the inf
 
 ## Folders
 
-Python code is in `benchmark/`. `scenarios/`, `results/`, `archive/`, and `documentation/` stay at the repository root. `frontend/` is reserved for the React app. `backend/` holds the Node services and shell commands. `tests/backend/` and `tests/frontend/` are empty. `benchmark/config.py` resolves the data folders from the repository root.
+Python code is in `benchmark/`. `scenarios/`, `results/`, `archive/`, and `documentation/` stay at the repository root. `frontend/` is the Vite React app. Start it with `pnpm dev` from `frontend/`. `backend/` holds the Node services and shell commands. `tests/backend/` and `tests/frontend/` are empty. `benchmark/config.py` resolves the data folders from the repository root.
 
 ```
 benchmark/

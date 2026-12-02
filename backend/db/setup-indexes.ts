@@ -8,10 +8,11 @@
  * read or migrate scenarios/ or results/.
  *
  * results keeps every transcript. The unique key is scenario, model key,
- * and created. evaluations keeps every judge conversation. The unique key
- * is scenario, judge model, and updated. scenarios, scores, and stats
- * keep every dated copy. The newest date is the current copy. Readers
- * choose it. This script does not import the files.
+ * and created. A new run inserts a document. evaluations keeps every
+ * judge conversation. The unique key is scenario, judge model, and
+ * updated. A service write stores result links and inserts a document.
+ * scenarios, scores, and stats keep every dated copy. The newest date is
+ * the current copy. Readers choose it. This script does not import the files.
  * Questions, test, system_prompt, inference, and per-scenario
  * helper_summary are fields on the scenario document. The catalog helper
  * and the latest hardware snapshot are meta documents named

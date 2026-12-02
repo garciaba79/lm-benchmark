@@ -1,3 +1,4 @@
+import { samePlannedSnapshot } from "../../db/snapshot.js";
 import { helperStore, jobStore, runStore } from "../../db/store.js";
 import { config } from "../config.js";
 import { lmStudioBaseUrl } from "../lmStudioUrl.js";
@@ -356,35 +357,32 @@ async function planWork(
 	forceMode: string | null,
 	log: Log,
 ): Promise<ScenarioWork[]> {
-	const pending: ScenarioEntry[] = [];
+	const work: ScenarioWork[] = [];
 	for (const scenario of scenarios) {
 		const mode = forceMode || scenario.mode || config.defaultMode;
 		if (mode === "none" || !scenario.ready) {
 			continue;
 		}
-		let exists = false;
-		if (mode === "update") {
-			try {
-				exists = await storage.resultExists(scenario.scenario, modelKey);
-			} catch {
-				exists = false;
-			}
-		}
-		if (mode === "update" && exists) {
-			continue;
-		}
-		pending.push(scenario);
-	}
-	const work: ScenarioWork[] = [];
-	for (const scenario of pending) {
+		let item: ScenarioWork | null = null;
 		try {
-			const item = await toWork(scenario.scenario);
-			if (item && item.questions.length > 0) {
-				work.push(item);
-			}
+			item = await toWork(scenario.scenario);
 		} catch (error) {
 			log(errorText(error));
+			continue;
 		}
+		if (!item || item.questions.length === 0) {
+			continue;
+		}
+		if (mode === "update") {
+			const current = await storage.readCurrentResult(
+				scenario.scenario,
+				modelKey,
+			);
+			if (samePlannedSnapshot(current, item)) {
+				continue;
+			}
+		}
+		work.push(item);
 	}
 	work.sort((left, right) => (right.context ?? -1) - (left.context ?? -1));
 	return work;
@@ -404,6 +402,12 @@ async function toWork(scenarioId: string): Promise<ScenarioWork | null> {
 		inference,
 		context: requestedContext(inference),
 		testInfo,
+		scenarioVersion: inputs.scenarioVersion ?? null,
+		scenarioSettings: {
+			test: inputs.testInfo ?? null,
+			system_prompt: inputs.systemText,
+			inference: inputs.inference ?? null,
+		},
 	};
 }
 
@@ -424,6 +428,10 @@ async function saveUnit(
 	try {
 		const created = isoTimestamp();
 		const contextLabel = formatContext(contextLength);
+		const usedInference: LooseRecord = {
+			...item.inference,
+			context_length: contextLength,
+		};
 		const stat = modelStatRecord(
 			model,
 			modelKey,
@@ -474,6 +482,12 @@ async function saveUnit(
 						contextLength,
 						item.systemPrompt,
 						outcome.turns,
+						{
+							inference: usedInference,
+							scenarioVersion: item.scenarioVersion,
+							questions: item.questions,
+							scenarioSettings: item.scenarioSettings,
+						},
 					),
 				),
 			},

@@ -18,6 +18,7 @@ export type RunStorage = {
 	loadScenarios(): Promise<unknown>;
 	loadInputs(scenarioId: string): Promise<ScenarioInputs>;
 	resultExists(scenarioId: string, modelKey: string): Promise<boolean>;
+	readCurrentResult(scenarioId: string, modelKey: string): Promise<unknown>;
 	readHistoricModels(scenarioId: string): Promise<unknown>;
 	readStats(scenarioId: string): Promise<unknown>;
 	readTestMarkdown(scenarioId: string): Promise<string | null>;
@@ -49,6 +50,11 @@ export const fileRunStorage: RunStorage = {
 	async resultExists(scenarioId, modelKey) {
 		return existsSync(
 			scenarioResultPath(scenarioId, `${safeFilename(modelKey)}.md`),
+		);
+	},
+	async readCurrentResult(scenarioId, modelKey) {
+		return readOptional(
+			scenarioResultPath(scenarioId, `${safeFilename(modelKey)}.json`),
 		);
 	},
 	async readHistoricModels(scenarioId) {

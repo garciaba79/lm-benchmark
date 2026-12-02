@@ -73,6 +73,12 @@ export function transcriptRecord(
 	contextLength: number,
 	systemPrompt: string | null,
 	turns: readonly { user: string; assistant: string; statsLine: string }[],
+	snapshot?: {
+		inference: LooseRecord;
+		scenarioVersion: { scenario: string; created: string } | null;
+		questions: readonly string[];
+		scenarioSettings: LooseRecord;
+	},
 ): LooseRecord {
 	const messages: LooseRecord[] = [];
 	for (const turn of turns) {
@@ -86,7 +92,7 @@ export function transcriptRecord(
 		}
 		messages.push(assistant);
 	}
-	return {
+	const record: LooseRecord = {
 		key: textOr(model.key, ""),
 		display_name: model.display_name ?? null,
 		scenario: scenarioId,
@@ -96,6 +102,13 @@ export function transcriptRecord(
 		system_prompt: systemPrompt,
 		messages,
 	};
+	if (snapshot) {
+		record.inference = snapshot.inference;
+		record.scenario_version = snapshot.scenarioVersion;
+		record.questions = [...snapshot.questions];
+		record.scenario_settings = snapshot.scenarioSettings;
+	}
+	return record;
 }
 
 export function modelStatRecord(

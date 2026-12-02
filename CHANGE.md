@@ -2,6 +2,14 @@
 
 ## 2026-12-01
 
+### Result and evaluation snapshots
+
+A benchmark run inserts a new result document. It does not replace an older result for that model. The document stores the model key, the run time, a model snapshot (display name, context length, and the inference settings that were used), the inference settings, the questions, the scenario settings, and `scenario_version` when that scenario copy has a date.
+
+An evaluation is inserted only when it references those result snapshots with `{ scenario, key, created }`. A batch that cannot make that link is not written. The score table is inserted as its own dated copy. Imported evaluations stay as they are. The one-time import is unchanged.
+
+A scenario change to the questions, test, system prompt, or inference inserts a new dated scenario document. Category is the parent folder. The newest date is current. The models collection is still the current list only. Inactive models stay. `update` skips a model when the newest result is the same snapshot. An imported result has no scenario version and stays in place unless its questions, system prompt, or stored inference settings differ. `refresh` inserts another dated result. `backend/db/history.ts` lists older scenario, result, and evaluation copies.
+
 ### Imported file data into MongoDB
 
 MongoDB is the source of truth for the Node commands. A missing document is missing. `pnpm import-data` reads `scenarios/`, `results/`, and `archive/` and inserts dated copies. The service is `backend/services/import/run.ts`. The shell is `backend/shell/import.ts`. `pnpm import` is pnpm's lockfile command and does not run this script.

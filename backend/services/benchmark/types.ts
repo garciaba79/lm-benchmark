@@ -13,11 +13,17 @@ export type ScenarioEntry = {
 	mode: string;
 };
 
+export type ScenarioVersionRef = {
+	scenario: string;
+	created: string;
+};
+
 export type ScenarioInputs = {
 	questions: string[];
 	testInfo: unknown;
 	inference: unknown;
 	systemText: string | null;
+	scenarioVersion?: ScenarioVersionRef | null;
 };
 
 export type ScenarioWork = {
@@ -27,6 +33,8 @@ export type ScenarioWork = {
 	inference: LooseRecord;
 	context: number | null;
 	testInfo: LooseRecord;
+	scenarioVersion: ScenarioVersionRef | null;
+	scenarioSettings: LooseRecord;
 };
 
 export type Turn = {

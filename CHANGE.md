@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-02
+
+### Frontend app
+
+`frontend/` is a Vite, React, and TypeScript app. Dependencies are `@mantine/core`, `@mantine/hooks`, `@tanstack/react-table`, `@tanstack/react-virtual`, `lucide-react`, and `react-router-dom`. `MantineProvider` and `BrowserRouter` wrap the root. The `/` route renders a placeholder heading. CSS modules use Vite's defaults. `shared/types` is a TypeScript and Vite path alias, and no type files were added. Empty folders are `pages/`, `components/`, `hooks/`, and `lib/`.
+
+`pnpm-workspace.yaml` includes the `frontend` package, so a root `pnpm install` installs it. Start the dev server with `pnpm dev` from `frontend/`.
+
 ## 2026-12-01
 
 ### Result and evaluation snapshots

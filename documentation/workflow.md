@@ -1,6 +1,6 @@
 ## Local Model Testing Workflow
 
-This document is the manual process for testing local models in LM Studio. The same steps are what `run.py` and `evaluate.py` automate. Use this page when you run a test by hand. Use the scripts for the normal path.
+This document is the manual process for testing local models in LM Studio. The same steps are what `pnpm benchmark` and `pnpm evaluate` run. Use this page when you run a test by hand. Use the shells for the normal path. Setup and shell options are in [get-started.md](get-started.md).
 
 ### Overview
 
@@ -20,7 +20,7 @@ Each test uses the same prompts and questions for every model. After the convers
 - Load each model in LM Studio.
 - Run the full conversation with the same prompts and questions.
 - Let the model finish every turn before you move to the next model.
-- `run.py` does this load, chat, and unload loop. `update` runs models that do not already have a result file. `refresh` reruns every model on the active list. `none` skips the scenario.
+- `pnpm benchmark` does this load, chat, and unload loop. `update` runs a model when the newest stored result is a different snapshot. `refresh` runs every active model again. `none` skips the scenario.
 
 #### Capture performance metrics
 
@@ -37,20 +37,20 @@ The percent is how full the context window is after that reply: tokens used so f
 
 - Save the complete turn-by-turn conversation for each model.
 - A hand export can use a filename with the model name and the date.
-- `run.py` writes `results/<scenario>/<model>.md` for reading, and `<model>.json` for reconstruction. The JSON object holds `system_prompt` and `context_length`. The system prompt is not a message in that file, and it is not copied into the markdown.
+- `pnpm benchmark` stores the transcript in MongoDB. The result keeps `system_prompt` and `context_length` on the document. The system prompt is not one of the saved messages. The messages are the questions and the replies.
 
 #### Collect the test artifacts
 
-- Gather the chat files.
+- Gather the chats.
 - Include tokens per second and the other test information: model key, display name, parameter size, quantization, and context length.
-- The script stores those fields in `results/<scenario>/stats.json` and `models.json`. Both files are lists of records updated by key.
+- The benchmark stores those fields on the result and on the stats documents.
 
 #### Evaluate with a cloud model
 
-- Share the collected files and test information with a large cloud model.
+- Share the collected transcripts and test information with a large cloud model.
 - Ask it to review the results, compare the models, and rank them on the test.
-- By hand, save the JSON score table as `results.json`.
-- `python benchmark/evaluate.py` sends the result files in batches, saves `results.json`, and writes `results.md` from that file. The default cloud backend is the Grok API.
+- By hand, keep the JSON score table the judge returns. The shape is in [instructions.md](instructions.md). The paste prompt is in [instructions-prompt.md](instructions-prompt.md).
+- `pnpm evaluate` sends the stored transcripts in batches and writes the score documents. The default cloud backend is the Grok API.
 
 ### Consistency rules
 
@@ -61,4 +61,4 @@ The percent is how full the context window is after that reply: tokens used so f
 
 ### Note
 
-The standard path is `python benchmark/run.py` for the conversations and `python benchmark/evaluate.py` for the ranking. Setup, modes, and hand edits are in [get-started.md](get-started.md). A full project briefing for a cloud model is [lm-benchmark.md](lm-benchmark.md).
+The standard path is `pnpm benchmark` for the conversations and `pnpm evaluate` for the ranking. A full project briefing for a cloud model is [lm-benchmark.md](lm-benchmark.md).

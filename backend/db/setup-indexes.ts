@@ -22,13 +22,10 @@
  */
 
 import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import type { Collection, IndexDescription } from "mongodb";
+import { config } from "../services/config.js";
 import { closeDb, getDb } from "./connection.js";
-
-const sourceDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(sourceDir, "../..");
 
 export const collections = {
 	models: "models",
@@ -192,7 +189,7 @@ function loadLocalEnv(): void {
 	if (process.env.MONGODB_URI?.trim()) {
 		return;
 	}
-	const envPath = path.join(repoRoot, ".env");
+	const envPath = config.paths.envPath;
 	if (!existsSync(envPath)) {
 		return;
 	}

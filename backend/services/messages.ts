@@ -1,7 +1,7 @@
 export const messages = {
 	config: {
-		repoRootMissing: (root: string) =>
-			`Repository root was not found at ${root}.`,
+		repoRootMissing: (start: string) =>
+			`Repository root was not found above ${start}. Expected a package.json named lm-benchmark.`,
 		expectedPositive: (name: string) => `${name} must be a positive number.`,
 		expectedPositiveInt: (name: string) =>
 			`${name} must be a positive whole number.`,

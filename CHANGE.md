@@ -2,6 +2,14 @@
 
 ## 2026-12-03
 
+### UUID stored in `_id`
+
+The document UUID is MongoDB `_id`. There is no separate `id` field. A new insert assigns the UUID. A replace of the same document keeps it. Compass shows `_id` as the UUID string.
+
+### Shared collection types
+
+`shared/types` holds the interfaces, enums, and types for the eight MongoDB collections. The frontend imports them as `shared/types`. The backend imports them with a relative `.js` path. Each document stores a UUID in `_id`. A new insert assigns one. An update of that same document keeps it. A new dated copy gets a new `_id`. The business keys are unchanged. `pnpm import-data` assigns `_id` when it inserts a document.
+
 ### Repository root
 
 `backend/services/config.ts` finds the repository root by walking up from its own file until it finds `package.json` with `"name": "lm-benchmark"`. Removing `benchmark/` no longer breaks that lookup. The index script loads `.env` from the same root.

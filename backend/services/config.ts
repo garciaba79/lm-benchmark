@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ScenarioMode, scenarioModes } from "../../shared/types/scenario.js";
 import type { ApiKeyName } from "./apiKeys.js";
 import { messages } from "./messages.js";
 
 const sourceDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = findRepoRoot(sourceDir);
 
-export const scenarioModes = ["none", "update", "refresh"] as const;
-export type ScenarioMode = (typeof scenarioModes)[number];
+export { ScenarioMode, scenarioModes };
 
 export const evalBackendNames = [
 	"grok_api",
@@ -67,7 +67,7 @@ export const config = {
 	clean: true,
 	results: true,
 	stats: true,
-	defaultMode: "update" as ScenarioMode,
+	defaultMode: ScenarioMode.Update,
 	requireTestJson: true,
 	requireAtLeastOneQuestion: true,
 	reverseParams: false,

@@ -50,6 +50,7 @@ backend/
   routes/         reserved for the HTTP API
 
 frontend/         Vite React app. Start with pnpm dev from frontend/
+shared/types/     collection types imported by the backend and the frontend
 
 scenarios/        question files. The catalog is copied into MongoDB.
 results/          older file results. pnpm import-data can copy them in.

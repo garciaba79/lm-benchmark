@@ -9,10 +9,16 @@
  * A missing catalog document is missing.
  */
 
+import { MetaName } from "../../shared/types/meta.js";
+import {
+	asScenarioMode,
+	asScenarioStatus,
+} from "../../shared/types/scenario.js";
 import { fileRunStorage } from "../services/storage/runFiles.js";
 import { fileScenarioStorage } from "../services/storage/scenarioFiles.js";
 import { getDb } from "./connection.js";
 import { findNewest, pickNewestBy, versionMillis } from "./current.js";
+import { insertNewDocument, replaceNamed } from "./documentId.js";
 import { isRecord, parseJson } from "./documents.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
 import { collections } from "./setup-indexes.js";
@@ -22,7 +28,7 @@ import {
 	scenarioLabels,
 } from "./snapshot.js";
 
-const catalogMarker = "scenario_catalog";
+const catalogMarker = MetaName.ScenarioCatalog;
 
 type CatalogFields = {
 	scenario: string;
@@ -149,7 +155,7 @@ export const mongoScenarioStorage = {
 					})
 				: null;
 			if (!current || !stored || !sameScenarioDefinition(stored, definition)) {
-				await scenarios.insertOne({
+				await insertNewDocument(scenarios, {
 					...carriedFields(current),
 					...replacement,
 					...labels,
@@ -167,13 +173,9 @@ export const mongoScenarioStorage = {
 			{ catalog: true, scenario: { $nin: ids } },
 			{ $set: { catalog: false } },
 		);
-		await db
-			.collection(collections.meta)
-			.replaceOne(
-				{ name: catalogMarker },
-				{ name: catalogMarker, saved_at: new Date().toISOString() },
-				{ upsert: true },
-			);
+		await replaceNamed(db.collection(collections.meta), catalogMarker, {
+			saved_at: new Date().toISOString(),
+		});
 	},
 };
 
@@ -201,8 +203,8 @@ function catalogRecords(
 			name: text(item.name),
 			description: text(item.description),
 			ready: item.ready === true,
-			status: text(item.status) || "none",
-			mode: text(item.mode),
+			status: asScenarioStatus(item.status),
+			mode: asScenarioMode(item.mode),
 			last_run:
 				typeof item.last_run === "string" && item.last_run
 					? item.last_run

@@ -7,8 +7,9 @@
  * leaves the older copies in place.
  */
 
-import type { Collection, Document, Filter, OptionalId, WithId } from "mongodb";
+import type { Collection, Document, Filter, WithId } from "mongodb";
 import { pickNewest, versionMillis } from "../services/import/dates.js";
+import { insertNewDocument } from "./documentId.js";
 
 export {
 	pickNewest,
@@ -27,14 +28,22 @@ export async function findNewest<T extends Document>(
 export async function replaceNewest(
 	collection: Collection,
 	filter: Filter<Document>,
-	replacement: OptionalId<Document>,
+	replacement: Record<string, unknown>,
 ): Promise<void> {
 	const current = await findNewest(collection, filter);
 	if (current?._id) {
-		await collection.replaceOne({ _id: current._id }, replacement);
+		const next: Record<string, unknown> = {
+			...replacement,
+			_id: current._id,
+		};
+		delete next.id;
+		await collection.replaceOne(
+			{ _id: current._id },
+			next as unknown as Document,
+		);
 		return;
 	}
-	await collection.insertOne(replacement);
+	await insertNewDocument(collection, replacement);
 }
 
 export async function updateNewest(
@@ -47,7 +56,10 @@ export async function updateNewest(
 		await collection.updateOne({ _id: current._id }, { $set: set });
 		return;
 	}
-	await collection.insertOne({ ...plainFilter(filter), ...set });
+	await insertNewDocument(collection, {
+		...plainFilter(filter),
+		...set,
+	});
 }
 
 export function newestMillis(document: Record<string, unknown>): number {

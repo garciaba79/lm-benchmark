@@ -15,6 +15,7 @@
  * is missing and the page contains a model table.
  */
 
+import type { ScoreRow } from "../../../shared/types/score.js";
 import { isRecord } from "../../db/documents.js";
 
 const userMarker = "> #### 💬 User";
@@ -58,19 +59,7 @@ const scoreColumns: Record<string, string> = {
 	notes: "notes",
 };
 
-export type ScoreRow = {
-	key: string;
-	avg_tps: number | null;
-	correctness: number | null;
-	quality: number | null;
-	task_understanding: number | null;
-	instruction_following: number | null;
-	usefulness: number | null;
-	faithfulness: number | null;
-	pros: string;
-	cons: string;
-	notes: string;
-};
+export type { ScoreRow };
 
 export function scenarioParts(scenarioId: string): {
 	category: string | null;

@@ -6,16 +6,12 @@
  * records the result versions it scored. Category is the parent folder.
  */
 
-export type ScenarioVersionRef = {
-	scenario: string;
-	created: string;
-};
+import type {
+	ResultRef,
+	ScenarioVersionRef,
+} from "../../shared/types/common.js";
 
-export type ResultRef = {
-	scenario: string;
-	key: string;
-	created: string;
-};
+export type { ResultRef, ScenarioVersionRef };
 
 export type ScenarioDefinition = {
 	questions: string[];

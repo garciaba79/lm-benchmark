@@ -7,15 +7,12 @@
  */
 
 import type { AnyBulkWriteOperation } from "mongodb";
+import type { ModelDocument } from "../../shared/types/model.js";
 import type { ActiveModel } from "../services/models/types.js";
 import type { ModelScope } from "../services/storage/activeModels.js";
 import { getDb } from "./connection.js";
+import { documentId } from "./documentId.js";
 import { collections } from "./setup-indexes.js";
-
-type ModelDocument = ActiveModel & {
-	active: boolean;
-	position: number;
-};
 
 const modelFields = [
 	"key",
@@ -56,13 +53,27 @@ export async function saveActiveModels(
 ): Promise<void> {
 	const db = await getDb();
 	const collection = db.collection<ModelDocument>(collections.models);
+	const keys = models.flatMap((model) =>
+		typeof model.key === "string" && model.key ? [model.key] : [],
+	);
+	const existing = await collection
+		.find({ key: { $in: keys } })
+		.project({ key: 1, _id: 1 })
+		.toArray();
+	const knownIds = new Map<string, string>();
+	for (const document of existing) {
+		if (typeof document.key === "string" && typeof document._id === "string") {
+			knownIds.set(document.key, document._id);
+		}
+	}
 	const documents = models.flatMap((model, position) => {
 		if (typeof model.key !== "string" || !model.key) {
 			return [];
 		}
-		return [modelDocument(model, position)];
+		return [
+			modelDocument(model, position, knownIds.get(model.key) ?? documentId()),
+		];
 	});
-	const keys = documents.map((document) => document.key);
 	if (documents.length > 0) {
 		const writes: AnyBulkWriteOperation<ModelDocument>[] = documents.map(
 			(document) => ({
@@ -81,9 +92,14 @@ export async function saveActiveModels(
 	);
 }
 
-function modelDocument(model: ActiveModel, position: number): ModelDocument {
+function modelDocument(
+	model: ActiveModel,
+	position: number,
+	id: string,
+): ModelDocument {
 	return {
-		key: model.key,
+		_id: id,
+		key: model.key ?? "",
 		display_name: model.display_name,
 		params: model.params,
 		quant: model.quant,

@@ -10,5 +10,5 @@
     "rootDir": ".",
     "types": ["node"]
   },
-  "include": ["backend/**/*"]
+  "include": ["backend/**/*", "shared/**/*.ts"]
 }

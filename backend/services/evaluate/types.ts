@@ -1,3 +1,6 @@
+import type { UsageCounts } from "../../../shared/types/evaluation.js";
+import type { ScoreBody, ScoreRow } from "../../../shared/types/score.js";
+
 export type EvaluateOptions = {
 	dryRun?: boolean;
 	force?: boolean;
@@ -5,42 +8,15 @@ export type EvaluateOptions = {
 	batchSize?: number;
 };
 
+export type { UsageCounts };
+export type ModelScore = ScoreRow;
+
 export type ChatMessage = {
 	role: string;
 	content: string;
 };
 
-export type UsageCounts = {
-	requests: number;
-	prompt_tokens: number;
-	completion_tokens: number;
-	total_tokens: number;
-};
-
-export type ModelScore = {
-	key: string;
-	avg_tps: number | null;
-	correctness: number | null;
-	quality: number | null;
-	task_understanding: number | null;
-	instruction_following: number | null;
-	usefulness: number | null;
-	faithfulness: number | null;
-	pros: string;
-	cons: string;
-	notes: string;
-};
-
-export type ResultsDocument = {
-	version: number;
-	scenario: string;
-	judge_model: string;
-	summary: string;
-	takeaways: string[];
-	practical: string[];
-	notes: string[];
-	models: ModelScore[];
-};
+export type ResultsDocument = ScoreBody;
 
 export type ParsedEvaluation = {
 	summary: string;

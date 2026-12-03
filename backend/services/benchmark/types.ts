@@ -1,5 +1,8 @@
+import type { ScenarioVersionRef } from "../../../shared/types/common.js";
 import type { ScenarioMode } from "../config.js";
 import type { LooseRecord } from "./records.js";
+
+export type { ScenarioVersionRef };
 
 export type RunOptions = {
 	dryRun?: boolean;
@@ -11,11 +14,6 @@ export type ScenarioEntry = {
 	scenario: string;
 	ready: boolean;
 	mode: string;
-};
-
-export type ScenarioVersionRef = {
-	scenario: string;
-	created: string;
 };
 
 export type ScenarioInputs = {

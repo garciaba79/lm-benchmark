@@ -14,7 +14,7 @@ The shells are the source of truth. When a doc and a shell disagree, follow the 
 
 `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` ask the local models in LM Studio a series of questions, save the answers and the speed numbers in MongoDB, and can send those answers to one cloud model to rank and score them. `pnpm import-data` inserts dated copies from `scenarios/`, `results/`, and `archive/` without replacing documents already stored.
 
-`frontend/` is the Vite React app. `backend/` holds the services, the database layer, and the shells. `tests/backend/` and `tests/frontend/` are empty.
+`frontend/` is the Vite React app. `backend/` holds the services, the database layer, and the shells. `shared/types` holds the MongoDB document interfaces, enums, and types used by the backend and the frontend. `tests/backend/` and `tests/frontend/` are empty.
 
 ## Docs
 
@@ -76,6 +76,7 @@ Edit these:
 
 - `backend/shell/` and `backend/services/`
 - `backend/db/`
+- `shared/types/` for the collection types the backend and the frontend share
 - `backend/services/config.ts` for shared defaults
 - `documentation/`, `README.md`, `CHANGE.md`, `.env.example`
 - Scenario sources under `scenarios/`: `test.json`, `question*.md`, `system.md`, `inference.json`

@@ -1,4 +1,9 @@
-export type ScenarioStatus = "none" | "partial" | "complete";
+import {
+	ScenarioMode,
+	ScenarioStatus,
+} from "../../../shared/types/scenario.js";
+
+export { ScenarioMode, ScenarioStatus };
 
 export type TestFields = {
 	name: string;
@@ -24,12 +29,12 @@ export type ScenarioRecord = {
 	description: string;
 	ready: boolean;
 	status: ScenarioStatus;
-	mode: string;
+	mode: ScenarioMode;
 	lastRun: string | null;
 };
 
 export type ScenarioSettings = {
-	defaultMode: string;
+	defaultMode: ScenarioMode;
 	requireTestJson: boolean;
 	requireAtLeastOneQuestion: boolean;
 };

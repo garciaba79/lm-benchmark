@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
+import {
+	type JobDocument,
+	JobState,
+	JobType,
+} from "../../../shared/types/job.js";
 import { errorText } from "../utils.js";
 
-export type JobState = "running" | "finished" | "error" | "cancelled";
+export type { JobDocument };
+export { JobState, JobType };
 
 export type JobStatus = {
 	id: string;
@@ -10,24 +16,14 @@ export type JobStatus = {
 	aborted: boolean;
 };
 
-export type StoredJob = {
-	id: string;
-	type: string;
-	state: JobState;
-	error: string | null;
-	created: string;
-	updated: string;
-	finished: string | null;
-	scenario: string | null;
-	dry_run: boolean;
-};
+export type StoredJob = JobDocument;
 
 export type JobStore = {
 	save(job: StoredJob): Promise<void>;
 };
 
 export type JobOptions = {
-	type?: string;
+	type?: JobType;
 	jobs?: JobStore;
 	scenario?: string;
 	dryRun?: boolean;
@@ -60,7 +56,11 @@ export function startJob(
 ): JobHandle {
 	const id = randomUUID();
 	const created = new Date().toISOString();
-	const record: JobRecord = { state: "running", error: null, abort: false };
+	const record: JobRecord = {
+		state: JobState.Running,
+		error: null,
+		abort: false,
+	};
 	jobs.set(id, record);
 	const queue: string[] = [];
 	const log = (line: string) => {
@@ -97,16 +97,16 @@ async function runStoredJob(
 	try {
 		await persistJob(options, log, {
 			id,
-			state: "running",
+			state: JobState.Running,
 			error: null,
 			created,
 			finished: null,
 		});
 		await work(log, control);
-		if (record.state !== "running") {
+		if (record.state !== JobState.Running) {
 			return;
 		}
-		const state = record.abort ? "cancelled" : "finished";
+		const state = record.abort ? JobState.Cancelled : JobState.Finished;
 		await persistJob(options, log, {
 			id,
 			state,
@@ -116,18 +116,18 @@ async function runStoredJob(
 		});
 		record.state = state;
 	} catch (reason) {
-		if (record.state !== "running") {
+		if (record.state !== JobState.Running) {
 			return;
 		}
 		record.error = errorText(reason);
 		await persistJob(options, log, {
 			id,
-			state: "error",
+			state: JobState.Error,
 			error: record.error,
 			created,
 			finished: new Date().toISOString(),
 		});
-		record.state = "error";
+		record.state = JobState.Error;
 	}
 }
 
@@ -148,7 +148,7 @@ async function persistJob(
 	const updated = new Date().toISOString();
 	try {
 		await options.jobs.save({
-			id: job.id,
+			_id: job.id,
 			type: options.type,
 			state: job.state,
 			error: job.error,
@@ -159,7 +159,7 @@ async function persistJob(
 			dry_run: options.dryRun === true,
 		});
 	} catch (error) {
-		if (job.state === "running") {
+		if (job.state === JobState.Running) {
 			throw error;
 		}
 		log(`Failed to record job status: ${errorText(error)}`);
@@ -168,7 +168,7 @@ async function persistJob(
 
 export function cancelJob(handle: JobHandle): void {
 	const record = jobs.get(handle.id);
-	if (record?.state !== "running") {
+	if (record?.state !== JobState.Running) {
 		return;
 	}
 	record.abort = true;

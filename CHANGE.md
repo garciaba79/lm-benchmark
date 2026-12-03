@@ -1,6 +1,20 @@
 # CHANGELOG
 
+## 2026-12-03
+
+### Repository root
+
+`backend/services/config.ts` finds the repository root by walking up from its own file until it finds `package.json` with `"name": "lm-benchmark"`. Removing `benchmark/` no longer breaks that lookup. The index script loads `.env` from the same root.
+
+### MongoDB setup guide
+
+`documentation/mongodb-setup.md` is the first-time database setup. Docker Compose starts MongoDB. The page also covers stopping and starting the container, logs, `mongosh`, and `pnpm import-data`.
+
 ## 2026-12-02
+
+### Documentation describes the TypeScript shells
+
+The user docs on this branch describe the shells in `backend/shell/` and the MongoDB writes those services make. Python commands, the file-cleanup workflow, `documentation/plugin.md`, and `documentation/grok-cli.md` are no longer part of the documentation. `README.md`, `AGENTS.md`, `documentation/get-started.md`, `documentation/lm-benchmark.md`, `documentation/summary-app.md`, `documentation/evaluation.md`, and `documentation/workflow.md` match the shells. The `main` branch still has the Python documentation.
 
 ### Frontend app
 

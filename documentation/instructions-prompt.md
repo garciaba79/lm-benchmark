@@ -22,4 +22,4 @@ On the first batch, use an empty table:
 
 Put each transcript under a `### model-key` heading. Save the JSON object the model returns, and send that object back as the current results with the next batch.
 
-`python benchmark/evaluate.py` does this itself. It keeps any model the reply leaves out, then writes `results.json` and `results.md`.
+`pnpm evaluate` does this itself. It keeps any model the reply leaves out, then stores the score documents in MongoDB.

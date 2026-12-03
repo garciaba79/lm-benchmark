@@ -1,16 +1,15 @@
 # LM Benchmark
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/downloads/)
 
 LM Benchmark tests local models by asking them a series of questions across topics and categories. It saves each model's answers, then evaluates, ranks, and scores them. You get a set of small-model results you can read through. They show how different models respond, behave, and perform, and they help you understand their capability and decide which model to use for a task.
 
 ## Test Example
 
-Here is an example of a test that tests the local models on a code completion task.  
+Here is an example of a test that tests the local models on a code completion task.
 
-This test is interesting. It simulates the model's ability to fill in the middle (FIM) while writing code.  
-Only certain models have the capability for FIM, but the test is a question and the model should be able to respond reasonably well.  
+This test is interesting. It simulates the model's ability to fill in the middle (FIM) while writing code.
+Only certain models have the capability for FIM, but the test is a question and the model should be able to respond reasonably well.
 
 | Model | t/s | Time | Correctness | Quality |
 | --- | ---: | ---: | ---: | ---: |
@@ -39,12 +38,19 @@ Qwen2.5 Coder 1.5B scored 45. The evaluation called it the least broken of the s
 
 LFM2.5 230M ran at 962 t/s and finished in 1s. Correctness was 10. The code was syntactically broken.
 
-See the test [question](scenarios/code/fim%201/question1.md)  
-See the test [results](results/code/fim%201/results.md)  
+See the test [question](scenarios/code/fim%201/question1.md)
+See the test [results](results/code/fim%201/results.md)
 
 ## Get Started
 
-Python scripts live in `benchmark/`. Question folders stay in `scenarios/` and saved answers stay in `results/`. From the repository root, run a script such as `python benchmark/models.py`.
+Question folders stay in `scenarios/`. The shells in `backend/shell/` run the workflow, and the services store the answers in MongoDB. From the repository root:
+
+```bash
+pnpm models
+pnpm scenarios
+pnpm benchmark
+pnpm evaluate
+```
 
 See the documentation to [get started](documentation/get-started.md)
 
@@ -52,20 +58,21 @@ See the documentation to [get started](documentation/get-started.md)
 
 | Document | Description |
 | --- | --- |
-| [Get Started](documentation/get-started.md) | Instructions on how to get started with the benchmark |
-| [Evaluation information](documentation/evaluation.md) | Instructions on how to evaluate models |
+| [Get Started](documentation/get-started.md) | How to run the shells, their options, and where the data is stored |
+| [Evaluation information](documentation/evaluation.md) | How to score stored transcripts with a cloud model |
 | [Evaluation instructions](documentation/instructions.md) | Instructions for the cloud model evaluation |
 | [Example scenario](documentation/example/examples.md) | An example of a question |
-| [Project briefing](documentation/lm-benchmark.md) | The full description for a model that cannot open the repo i.e. chat agent |
-| [Manual evaluation](documentation/workflow.md) | Evaluate the results with a cloud model chat in the browser |
+| [Project briefing](documentation/lm-benchmark.md) | The full description for a model that cannot open the repo |
+| [Manual evaluation](documentation/workflow.md) | The same test done by hand in LM Studio |
 | [Manual evaluation instructions](documentation/instructions-prompt.md) | The prompt to paste if you score a batch yourself |
-| [Plugins](documentation/plugin.md) | Information for adding new plugins |
-| [Grok CLI](documentation/grok-cli.md) | Evaluate the results with the Grok CLI |
+| [MongoDB](documentation/mongodb.md) | Collections, indexes, and document shapes |
+| [MongoDB setup](documentation/mongodb-setup.md) | How to start the database |
+| [Short summary](documentation/summary-app.md) | A one-page description of the app |
 | [Changelog](CHANGE.md) | What changed |
 | [AGENTS.md](AGENTS.md) | Notes for a coding agent working in this repo |
 
 ## License
 
-Copyright (c) 2026 BillyJoe Garcia  
-[garciaba79](https://github.com/garciaba79)  
-[MIT](LICENSE)  
+Copyright (c) 2026 BillyJoe Garcia
+[garciaba79](https://github.com/garciaba79)
+[MIT](LICENSE)

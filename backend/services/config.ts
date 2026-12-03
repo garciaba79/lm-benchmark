@@ -1,11 +1,11 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ApiKeyName } from "./apiKeys.js";
 import { messages } from "./messages.js";
 
 const sourceDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(sourceDir, "../..");
+const repoRoot = findRepoRoot(sourceDir);
 
 export const scenarioModes = ["none", "update", "refresh"] as const;
 export type ScenarioMode = (typeof scenarioModes)[number];
@@ -127,13 +127,37 @@ function requireMode(name: string, value: string): void {
 	}
 }
 
-function validateConfig(): void {
-	if (
-		!existsSync(path.join(repoRoot, "package.json")) ||
-		!existsSync(path.join(repoRoot, "benchmark", "config.py"))
-	) {
-		throw new Error(messages.config.repoRootMissing(repoRoot));
+function findRepoRoot(startDir: string): string {
+	let dir = path.resolve(startDir);
+	while (true) {
+		if (isRepoPackage(path.join(dir, "package.json"))) {
+			return dir;
+		}
+		const parent = path.dirname(dir);
+		if (parent === dir) {
+			throw new Error(messages.config.repoRootMissing(startDir));
+		}
+		dir = parent;
 	}
+}
+
+function isRepoPackage(pkgPath: string): boolean {
+	if (!existsSync(pkgPath)) {
+		return false;
+	}
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(readFileSync(pkgPath, "utf8"));
+	} catch {
+		return false;
+	}
+	if (!parsed || typeof parsed !== "object") {
+		return false;
+	}
+	return "name" in parsed && parsed.name === "lm-benchmark";
+}
+
+function validateConfig(): void {
 	requireMode("defaultMode", config.defaultMode);
 	if (config.forceMode !== null) {
 		requireMode("forceMode", config.forceMode);

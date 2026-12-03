@@ -1,49 +1,114 @@
 # Setting up MongoDB
 
-## Start the database
+First-time setup for the database the shells use. Docker runs MongoDB. This setup does not install a MongoDB server on the machine.
 
-From the project root:
+The app talks to that server through the `mongodb` driver. That driver is already a dependency in the root `package.json`. `pnpm install` from the repository root installs it with the rest of the app. Run that once when you set up the app. The steps below do not install packages.
 
-```bash
-docker compose up -d
-```
+Collection shapes are in [mongodb.md](mongodb.md).
 
-Check it is healthy:
+## Before you start
 
-```bash
-docker compose ps
-```
-
-## Create indexes
-
-Install the driver if it is not already present:
+- Docker is running.
+- From the repository root, dependencies are installed:
 
 ```bash
-npm install mongodb
+pnpm install
 ```
 
-Then run the setup script:
-
-```bash
-npx tsx backend/db/setup-indexes.ts
-```
-
-It is safe to run more than once.
-
-## Environment
-
-Add these lines to `.env` and `.env.test`:
+- The repository root has a `.env`. Copy `.env.example` if you do not have one yet, then set the database lines:
 
 ```
 MONGODB_URI=mongodb://localhost:10020/lm_benchmark
 MONGODB_DB_NAME=lm_benchmark
 ```
 
-## Files added
+`MONGODB_URI` is the connection string. `MONGODB_DB_NAME` is the database name when it is set. When it is empty, the app uses the database in the URI path, then `lm_benchmark`.
 
-- `docker-compose.yml` — MongoDB service on host port 10020
-- `backend/db/setup-indexes.ts` — idempotent index creation
-- `backend/db/connection.ts` — connection helper skeleton for the agent
-- `.env.example` — connection string template
+The host port `10020` is set in `docker-compose.yml`. The URI above matches that file. Compose does not read `.env`.
 
-The MongoDB storage interface is in `backend/db/`. The Node commands write those collections. `scenarios/` and `results/` stay on disk, and the file storage implementations remain available. Historical data has not been migrated.
+## Start the database
+
+From the repository root:
+
+```bash
+docker compose up -d
+```
+
+Compose pulls `mongo:7` and starts a container named `lm-benchmark-mongodb`. Port `10020` on the machine is forwarded to `27017` in the container. The database name inside the server is `lm_benchmark`. The data is stored in the Docker volume `lm-benchmark-mongo-data`.
+
+Check that the container is healthy:
+
+```bash
+docker compose ps
+```
+
+Wait until the status is healthy. The first start can take a short time while the image is pulled.
+
+## Create the indexes
+
+From the repository root, after the container is healthy:
+
+```bash
+npx tsx backend/db/setup-indexes.ts
+```
+
+The script reads `MONGODB_URI`. When that variable is not already set in the environment, it loads `.env` from the repository root. It creates the collections and indexes. Running it again is safe. It does not read `scenarios/`, `results/`, or `archive/`.
+
+After this, `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` can write to the database.
+
+## Stop and start
+
+Stop the container and keep the data volume:
+
+```bash
+docker compose stop
+```
+
+Start it again:
+
+```bash
+docker compose start
+```
+
+`docker compose up -d` also starts it, and creates the container when it is missing.
+
+`docker compose down` removes the container and the network. The volume `lm-benchmark-mongo-data` stays, so the data is still there on the next `docker compose up -d`.
+
+`docker compose down -v` deletes that volume and the data in it.
+
+## Logs
+
+```bash
+docker compose logs mongodb
+```
+
+Add `--follow` to keep the log open.
+
+## Open a shell
+
+`mongosh` is inside the container. From the repository root:
+
+```bash
+docker compose exec mongodb mongosh lm_benchmark
+```
+
+## Import the file tree
+
+When `scenarios/`, `results/`, or `archive/` already hold a run you want in the database:
+
+```bash
+pnpm import-data --dry-run
+pnpm import-data
+```
+
+`--dry-run` prints the plan and writes nothing. A real run inserts dated copies. A document that is already stored is left as it is. The files stay on disk. `pnpm import` is pnpm's lockfile command and does not run this import.
+
+Run the index script before the import.
+
+## Create the indexes again
+
+Run the same script after a change that adds or updates indexes:
+
+```bash
+npx tsx backend/db/setup-indexes.ts
+```

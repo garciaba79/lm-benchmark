@@ -1,3 +1,4 @@
+import { asScenarioMode } from "../../../shared/types/scenario.js";
 import { pythonTitle } from "./names.js";
 import type {
 	ScenarioCompletion,
@@ -19,7 +20,7 @@ export function assembleScenario(
 		description: named.description,
 		ready: isReady(source, settings),
 		status: completion.status,
-		mode: savedModes.get(source.id) ?? settings.defaultMode,
+		mode: asScenarioMode(savedModes.get(source.id) ?? settings.defaultMode),
 		lastRun: completion.lastRun,
 	};
 }

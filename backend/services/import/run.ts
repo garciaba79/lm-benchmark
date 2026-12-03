@@ -20,7 +20,14 @@ import {
 	type Filter,
 	MongoBulkWriteError,
 } from "mongodb";
+import { DocumentSource } from "../../../shared/types/common.js";
+import {
+	ScenarioMode,
+	ScenarioStatus,
+} from "../../../shared/types/scenario.js";
+import { StatsScope } from "../../../shared/types/stats.js";
 import { getDb } from "../../db/connection.js";
+import { withDocumentId } from "../../db/documentId.js";
 import { isRecord, parseJson } from "../../db/documents.js";
 import { collections, ensureIndexes } from "../../db/setup-indexes.js";
 import { evaluationSection } from "../benchmark/transcriptView.js";
@@ -325,14 +332,14 @@ async function readScenarioDefinitions(
 			name: scenarioName,
 			description: "",
 			ready: false,
-			status: "none",
-			mode: "update",
+			status: ScenarioStatus.None,
+			mode: ScenarioMode.Update,
 			last_run: null,
 			created,
 			catalog: false,
 			category,
 			scenario_name: scenarioName,
-			source: "file",
+			source: DocumentSource.File,
 		});
 	}
 }
@@ -402,7 +409,7 @@ async function scenarioDocument(
 		inference: inputs?.inference ?? null,
 		category,
 		scenario_name: scenarioName,
-		source: "file",
+		source: DocumentSource.File,
 	};
 	if (Array.isArray(historic)) {
 		document.historic_models = historic;
@@ -462,7 +469,7 @@ function readTranscript(
 		finished_ms: Math.round(dated.millis),
 		model: modelSnapshot(key, parsed.record, row),
 		file: `${safeFilename(key)}.md`,
-		source: "file",
+		source: DocumentSource.File,
 	};
 	if (
 		document.context_length === undefined &&
@@ -590,7 +597,7 @@ function evaluationDocument(
 		updated,
 		created: isoFromMillis(millis),
 		messages,
-		source: "file",
+		source: DocumentSource.File,
 	};
 	if (!Array.isArray(document.evaluated_keys)) {
 		document.evaluated_keys = keys;
@@ -628,7 +635,7 @@ function readScores(
 					...parsed,
 					scenario: scenarioId,
 					created: isoFromMillis(millis),
-					source: "file",
+					source: DocumentSource.File,
 				},
 			};
 		}
@@ -657,7 +664,7 @@ function readScores(
 			notes: [],
 			models: rows,
 			created: isoFromMillis(fileMtime(markdownPath)),
-			source: "file",
+			source: DocumentSource.File,
 		},
 	};
 }
@@ -678,9 +685,9 @@ function readStatsFile(
 	}
 	return {
 		...parsed,
-		scope: "scenario",
+		scope: StatsScope.Scenario,
 		scenario: scenarioId,
-		source: "file",
+		source: DocumentSource.File,
 	};
 }
 
@@ -699,9 +706,9 @@ function readRootStats(
 	}
 	documents.stats.push({
 		...parsed,
-		scope: "root",
+		scope: StatsScope.Root,
 		scenario: null,
-		source: "file",
+		source: DocumentSource.File,
 	});
 }
 
@@ -724,7 +731,7 @@ function readCatalogHelper(
 	documents.meta.push({
 		name: "scenarios_helper",
 		helper_summary: summary,
-		source: "file",
+		source: DocumentSource.File,
 	});
 }
 
@@ -846,13 +853,16 @@ async function insertNew(
 	for (let index = 0; index < documents.length; index += chunk) {
 		const slice = documents.slice(index, index + chunk);
 		const operations: AnyBulkWriteOperation<Document>[] = slice.map(
-			(document) => ({
-				updateOne: {
-					filter: filterOf(document) as Filter<Document>,
-					update: { $setOnInsert: document as Document },
-					upsert: true,
-				},
-			}),
+			(document) => {
+				const stamped = withDocumentId(document);
+				return {
+					updateOne: {
+						filter: filterOf(stamped) as Filter<Document>,
+						update: { $setOnInsert: stamped as Document },
+						upsert: true,
+					},
+				};
+			},
 		);
 		try {
 			const result = await collection.bulkWrite(operations, { ordered: false });
@@ -1025,7 +1035,7 @@ function modelDocument(
 		paramEstimate: row.paramEstimate ?? null,
 		active: false,
 		position: typeof row.position === "number" ? row.position : 1_000_000,
-		source: "file",
+		source: DocumentSource.File,
 	};
 }
 
@@ -1099,6 +1109,7 @@ function modelSnapshot(
 		paramEstimate: source.paramEstimate ?? null,
 		context_length:
 			typeof context === "number" ? context : (source.context_length ?? null),
+		inference: isRecord(transcript.inference) ? transcript.inference : {},
 	};
 }
 

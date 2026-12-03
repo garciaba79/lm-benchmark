@@ -1,4 +1,4 @@
-import type { ScenarioRecord } from "./types.js";
+import { type ScenarioRecord, ScenarioStatus } from "./types.js";
 
 const fields = [
 	"scenario",
@@ -31,9 +31,15 @@ export function scenariosJson(records: readonly ScenarioRecord[]): string {
 }
 
 export function scenariosMarkdown(records: readonly ScenarioRecord[]): string {
-	const complete = records.filter((record) => record.status === "complete");
-	const partial = records.filter((record) => record.status === "partial");
-	const none = records.filter((record) => record.status === "none");
+	const complete = records.filter(
+		(record) => record.status === ScenarioStatus.Complete,
+	);
+	const partial = records.filter(
+		(record) => record.status === ScenarioStatus.Partial,
+	);
+	const none = records.filter(
+		(record) => record.status === ScenarioStatus.None,
+	);
 	const lines = [
 		"# Scenarios",
 		"",

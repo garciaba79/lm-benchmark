@@ -7,6 +7,7 @@ import {
 	cancelJob,
 	type JobControl,
 	type JobHandle,
+	JobType,
 	startJob,
 } from "../process/job.js";
 import { acquireWorkflowLock } from "../process/lock.js";
@@ -104,7 +105,7 @@ export function run(options: RunOptions = {}): JobHandle {
 			}
 		},
 		{
-			type: "benchmark",
+			type: JobType.Benchmark,
 			jobs: jobStore(),
 			scenario: options.scenario,
 			dryRun: options.dryRun === true,

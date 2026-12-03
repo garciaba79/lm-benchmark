@@ -7,13 +7,15 @@
  * writes nothing. A missing summary is missing.
  */
 
+import { MetaName } from "../../shared/types/meta.js";
 import type { HelperInfo } from "../services/infoView.js";
 import { getDb } from "./connection.js";
 import { findNewest, updateNewest } from "./current.js";
+import { replaceNamed } from "./documentId.js";
 import { collections } from "./setup-indexes.js";
 import { scenarioLabels } from "./snapshot.js";
 
-const catalogHelper = "scenarios_helper";
+const catalogHelper = MetaName.ScenariosHelper;
 
 export const mongoHelperStorage = {
 	async loadScenarios(): Promise<HelperInfo | null> {
@@ -29,13 +31,9 @@ export const mongoHelperStorage = {
 			return null;
 		}
 		const db = await getDb();
-		await db
-			.collection(collections.meta)
-			.replaceOne(
-				{ name: catalogHelper },
-				{ name: catalogHelper, helper_summary: summary },
-				{ upsert: true },
-			);
+		await replaceNamed(db.collection(collections.meta), catalogHelper, {
+			helper_summary: summary,
+		});
 		return "scenarios helper";
 	},
 	async loadScenario(scenarioId: string): Promise<HelperInfo | null> {

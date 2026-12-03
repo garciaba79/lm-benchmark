@@ -29,6 +29,7 @@ import type {
 import { fileEvaluationStorage } from "../services/storage/evaluationFiles.js";
 import { getDb } from "./connection.js";
 import { findNewest, pickNewestBy, updateNewest } from "./current.js";
+import { insertNewDocument } from "./documentId.js";
 import {
 	isRecord,
 	parseJson,
@@ -143,7 +144,7 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 		}
 		if (parsed.conversation) {
 			const updated = Date.now();
-			await db.collection(collections.evaluations).insertOne({
+			await insertNewDocument(db.collection(collections.evaluations), {
 				...parsed.conversation.record,
 				scenario: id,
 				model: parsed.conversation.model,
@@ -153,7 +154,7 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 				results,
 			});
 		}
-		await db.collection(collections.scores).insertOne({
+		await insertNewDocument(db.collection(collections.scores), {
 			...parsed.scores,
 			scenario: id,
 			created: new Date().toISOString(),
@@ -261,7 +262,9 @@ async function readStoredText(
 		if (!document) {
 			return null;
 		}
-		return resultsMarkdown(withoutInternal(document) as ResultsDocument);
+		return resultsMarkdown(
+			withoutInternal(document) as unknown as ResultsDocument,
+		);
 	}
 	if (name === "test.md") {
 		return mongoRunStorage.readTestMarkdown(scenarioId);

@@ -1,3 +1,4 @@
+import { JobState } from "../../../shared/types/job.js";
 import type { JobHandle } from "./job.js";
 
 const pollIntervalMs = 1000;
@@ -8,18 +9,18 @@ export async function follow(handle: JobHandle): Promise<number> {
 		await Promise.resolve();
 		printed = printLogs(handle) || printed;
 		const status = handle.status();
-		if (status.state === "running") {
+		if (status.state === JobState.Running) {
 			await delay(pollIntervalMs);
 			continue;
 		}
 		printed = printLogs(handle) || printed;
-		if (status.state === "error" && status.error && !printed) {
+		if (status.state === JobState.Error && status.error && !printed) {
 			console.log(status.error);
 		}
-		if (status.state === "finished") {
+		if (status.state === JobState.Finished) {
 			return 0;
 		}
-		if (status.state === "cancelled") {
+		if (status.state === JobState.Cancelled) {
 			return 130;
 		}
 		return 1;

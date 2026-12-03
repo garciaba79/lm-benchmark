@@ -14,6 +14,7 @@
  * copies in place. A missing document is missing.
  */
 
+import { MetaName } from "../../shared/types/meta.js";
 import { isRecord as isLooseRecord } from "../services/benchmark/records.js";
 import {
 	appendEvaluationSection,
@@ -30,6 +31,7 @@ import {
 	replaceNewest,
 	updateNewest,
 } from "./current.js";
+import { insertNewDocument, replaceNamed } from "./documentId.js";
 import { isRecord, parseJson, withoutInternal } from "./documents.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
 import { readScenarioCatalog } from "./scenarioStorage.js";
@@ -293,7 +295,7 @@ export const mongoRunStorage: RunStorage = {
 					inference: scenarioRecord?.inference ?? null,
 				};
 		assertScenarioCapture(scenarioVersion, questions);
-		await db.collection(collections.results).insertOne({
+		await insertNewDocument(db.collection(collections.results), {
 			...withoutInternal(transcriptRecord),
 			scenario: scenarioId,
 			key: transcriptRecord.key,
@@ -334,13 +336,11 @@ export const mongoRunStorage: RunStorage = {
 			throw new Error("Hardware record must be an object.");
 		}
 		const db = await getDb();
-		await db
-			.collection(collections.meta)
-			.replaceOne(
-				{ name: "hardware" },
-				{ ...withoutInternal(parsed), name: "hardware" },
-				{ upsert: true },
-			);
+		await replaceNamed(
+			db.collection(collections.meta),
+			MetaName.Hardware,
+			withoutInternal(parsed),
+		);
 	},
 	async readRootStats() {
 		const db = await getDb();

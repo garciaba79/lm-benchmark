@@ -12,6 +12,8 @@ A result snapshot is defined by three things at a specific moment:
 
 That combination is the identity of the run. Every benchmark execution creates one snapshot. If the model, the settings, or the scenario version changes, it is a different snapshot.
 
+Each stored document keeps that UUID in `_id`. Use `_id` to load that exact document. It does not replace the snapshot identity above. A new dated copy receives a new `_id`.
+
 ## What is stored
 
 - Models collection: current active list only (what LM Studio has right now). A model that disappears is marked inactive. History is not kept here.

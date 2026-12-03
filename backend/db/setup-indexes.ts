@@ -18,7 +18,9 @@
  * and the latest hardware snapshot are meta documents named
  * scenarios_helper and hardware. Historic model lists are stored with the
  * scenario, not in a separate collection. Benchmark and evaluate write one
- * job document per run. Job indexes use id, state, type, and created.
+ * job document per run. Job indexes use state, type, and created.
+ * Every document stores its UUID in `_id`. MongoDB's built-in `_id` index
+ * is the unique lookup. A new insert sets `_id`. A replace keeps it.
  */
 
 import { existsSync } from "node:fs";
@@ -105,7 +107,6 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 	{
 		name: collections.jobs,
 		indexes: [
-			{ key: { id: 1 }, unique: true, name: "id_unique" },
 			{ key: { state: 1, created: -1 }, name: "state_created" },
 			{ key: { type: 1, state: 1, created: -1 }, name: "type_state_created" },
 			{ key: { created: -1 }, name: "created_desc" },

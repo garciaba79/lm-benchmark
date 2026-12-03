@@ -1,10 +1,10 @@
-import type { ScenarioCompletion } from "./types.js";
+import { type ScenarioCompletion, ScenarioStatus } from "./types.js";
 
 export function completionFromMtimes(
 	mtimesMs: readonly (number | null)[],
 ): ScenarioCompletion {
 	if (mtimesMs.length === 0) {
-		return { status: "none", lastRun: null };
+		return { status: ScenarioStatus.None, lastRun: null };
 	}
 	let present = 0;
 	let newest: number | null = null;
@@ -18,9 +18,12 @@ export function completionFromMtimes(
 		}
 	}
 	if (present === 0 || newest === null) {
-		return { status: "none", lastRun: null };
+		return { status: ScenarioStatus.None, lastRun: null };
 	}
-	const status = present === mtimesMs.length ? "complete" : "partial";
+	const status =
+		present === mtimesMs.length
+			? ScenarioStatus.Complete
+			: ScenarioStatus.Partial;
 	return { status, lastRun: formatLastRun(newest) };
 }
 

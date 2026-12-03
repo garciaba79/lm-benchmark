@@ -122,7 +122,7 @@ When `useCustomInfer` is true, the chat request forwards `temperature`, `top_p`,
 
 ## Where runs are stored
 
-MongoDB is the source of truth. A missing document is missing. Collections, indexes, and document shapes are in [mongodb.md](mongodb.md).
+MongoDB is the source of truth. A missing document is missing. Each document stores a UUID in `_id`, in addition to its business key. Collections, indexes, and document shapes are in [mongodb.md](mongodb.md). The TypeScript types for those documents are in `shared/types`.
 
 | Command | What it stores |
 | --- | --- |

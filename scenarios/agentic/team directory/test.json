@@ -1,0 +1,5 @@
+{
+  "name": "Team Directory",
+  "description": "Multi-turn workflow that builds a standalone Team Directory view. Opens with a short summary and rules, asks the model for a brief plan, then implements pure utilities, components, state, filtering, paging, styles, and the HTML entry point in small steps. Ends with a completion summary. Uses React.createElement and CDN scripts so the result can be opened in a browser with no build step.",
+  "system_prompt": true
+}

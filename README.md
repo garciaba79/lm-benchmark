@@ -54,6 +54,8 @@ pnpm evaluate
 
 See the documentation to [get started](documentation/get-started.md)
 
+The settings page is in the React app. Start `pnpm api` from the repository root, and in another terminal run `pnpm dev` from `frontend/`. Appearance and language are saved in the browser. The judge and environment status are read from the service. Keys are not shown.
+
 ## Documentation
 
 | Document | Description |

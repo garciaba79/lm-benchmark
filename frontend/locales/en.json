@@ -46,22 +46,59 @@
 		},
 		"settings": {
 			"title": "Settings",
-			"description": "Preferences are saved in this browser."
+			"description": "Appearance and language are saved in this browser. The judge and environment are set by the service."
 		}
 	},
 	"settings": {
+		"saved": "Saved",
 		"appearance": {
 			"title": "Appearance",
-			"theme": "Color theme",
+			"description": "Theme applied across the application shell.",
+			"theme": "Color mode",
 			"light": "Light",
 			"dark": "Dark",
 			"system": "System"
 		},
 		"language": {
 			"title": "Language",
-			"label": "Language",
-			"english": "English",
-			"note": "English is the only language in this version."
+			"description": "Display language for navigation and labels.",
+			"label": "Interface language",
+			"english": "English (en)"
+		},
+		"evaluations": {
+			"title": "Evaluations",
+			"description": "The cloud judge and the local summary model are set in the service.",
+			"backend": "Judge",
+			"model": "Model",
+			"batchSize": "Batch size",
+			"timeout": "Timeout",
+			"timeoutValue": "{{seconds}} seconds",
+			"maxTokens": "Max tokens",
+			"maxTokensNote": "Sent only with Anthropic.",
+			"endpoint": "Endpoint",
+			"endpointDefault": "Service default",
+			"endpointOverride": "EVAL_BASE_URL",
+			"endpointFixed": "Fixed for Anthropic. EVAL_BASE_URL is not used.",
+			"endpointFixedOverride": "Fixed for Anthropic. EVAL_BASE_URL is set and is not used.",
+			"endpointInvalid": "EVAL_BASE_URL is not a valid URL.",
+			"helper": "Summary model",
+			"loading": "Loading service settings…",
+			"unavailable": "The settings service is not running. Start it with pnpm api from the repository root."
+		},
+		"environment": {
+			"title": "Environment",
+			"description": "Read-only status. Keys stay in the environment and are not shown here.",
+			"configured": "Configured",
+			"missing": "Not configured",
+			"notSet": "Not set",
+			"invalid": "Invalid",
+			"active": "Active",
+			"token": "API token",
+			"lmStudio": "LM Studio",
+			"mongodb": "MongoDB",
+			"default": "Default",
+			"fromEnvironment": "LM_STUDIO_BASE_URL",
+			"activeKeyMissing": "The active judge has no API key. A real evaluation stops until that key is set."
 		}
 	}
 }

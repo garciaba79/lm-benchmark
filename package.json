@@ -15,6 +15,7 @@
     "evaluate": "tsx --env-file=.env backend/shell/evaluate.ts",
     "evaluate:test": "tsx --env-file=.env.test backend/shell/evaluate.ts",
     "import-data": "tsx --env-file=.env backend/shell/import.ts",
+    "api": "tsx --env-file=.env backend/shell/server.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
@@ -30,6 +31,8 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23",
     "mongodb": "^7.9.1"
   }
 }

@@ -21,6 +21,7 @@ Run the package scripts from the repository root. Each script is `tsx --env-file
 | `pnpm benchmark` | Loads one active model at a time, asks that scenario's questions in order, and stores that model's transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode none\|update\|refresh` |
 | `pnpm evaluate` | Sends stored transcripts to the cloud backend named in `backend/services/config.ts` and stores a ranking. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. | `--dry-run` |
+| `pnpm api` | Serves `GET /api/settings` on `127.0.0.1:8787`. The Settings page uses it to show the configured judge and environment status. Keys are not included. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
 
@@ -44,10 +45,10 @@ Ctrl-C on `pnpm benchmark` or `pnpm evaluate` finishes the current unit, unloads
 
 ```
 backend/
-  shell/          one file per command: models, scenarios, benchmark, evaluate, import
+  shell/          one file per command: models, scenarios, benchmark, evaluate, import, server
   services/       one folder per workflow, each exposing run(options)
   db/             MongoDB connection, collections, and storage
-  routes/         reserved for the HTTP API
+  routes/         thin Hono handlers. pnpm api serves GET /api/settings
 
 frontend/         Vite React app. Start with pnpm dev from frontend/
 shared/types/     collection types imported by the backend and the frontend

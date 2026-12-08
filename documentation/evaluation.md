@@ -61,7 +61,9 @@ Settings live in `backend/services/config.ts`.
 | `evalDryRun` | `false` | Dry-run when true, even without `--dry-run` |
 | `evalBatchPrompt` | see the file | Short text sent with the current JSON and the new transcripts |
 
-`EVAL_BASE_URL` overrides the OpenAI-compatible URL. Empty means the default below.
+`EVAL_BASE_URL` overrides the OpenAI-compatible URL. Empty means the default below. Anthropic does not use that override. It always posts to `https://api.anthropic.com/v1/messages`.
+
+The Settings page shows this judge, the batch size, the timeout, and whether each key is set. It reads `GET /api/settings` from `pnpm api`. It does not show key values and does not change these settings.
 
 Private keys go in `.env` (copy from `.env.example`). Each backend reads its own variable. There is no fallback from one key to another.
 

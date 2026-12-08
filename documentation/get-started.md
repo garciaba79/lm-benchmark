@@ -32,6 +32,7 @@ Modern pnpm forwards arguments directly. Do not put a `--` before the flags. A b
 | `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time, asks that scenario's questions, and stores the transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode <mode>` |
 | `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the cloud judge and stores the scores. Details are in [evaluation.md](evaluation.md). | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | `backend/shell/import.ts` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Leaves documents that are already stored. | `--dry-run` |
+| `pnpm api` | `backend/shell/server.ts` | Serves `GET /api/settings` on `127.0.0.1:8787` for the Settings page. Reports judge settings and whether each environment value is set. Does not return keys, call LM Studio, or call a cloud API. | none |
 
 `pnpm import` is pnpm's lockfile command. It does not run the import.
 
@@ -48,6 +49,22 @@ pnpm import-data --dry-run
 ```
 
 `pnpm models:test`, `pnpm scenarios:test`, `pnpm benchmark:test`, and `pnpm evaluate:test` run the same shells with `.env.test` instead of `.env`.
+
+## Settings page
+
+The React settings page is `/settings`. Appearance and language are saved in the browser. The judge, key status, LM Studio address, and MongoDB target come from `GET /api/settings`. The page does not show key values and does not change the service settings.
+
+`pnpm api` stays running. Start the UI in a second terminal:
+
+```bash
+pnpm api
+```
+
+```bash
+pnpm --dir frontend dev
+```
+
+The Vite dev server proxies `/api` to `http://127.0.0.1:8787`. That port is `apiPort` in `backend/services/config.ts`.
 
 ## First run
 
@@ -179,6 +196,7 @@ Shared settings live in `backend/services/config.ts`. The shells do not take a f
 | `installedVramGb` | `16` | Reference only |
 | `ramSpillThresholdPercent` | `25` | RAM rise that sets `used_ram: true` |
 | `defaultMode` | `update` | Mode given to a new scenario |
+| `apiPort` | `8787` | Port for `pnpm api`. Bound to `127.0.0.1`. |
 
 Evaluation settings are in [evaluation.md](evaluation.md).
 

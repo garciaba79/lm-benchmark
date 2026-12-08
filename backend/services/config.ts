@@ -81,6 +81,7 @@ export const config = {
 	evalDryRun: false,
 	evalTimeoutSeconds: 600,
 	evalMaxTokens: 8192,
+	apiPort: 8787,
 	evalBackends: {
 		grok_api: {
 			label: "Grok API",
@@ -193,6 +194,7 @@ function validateConfig(): void {
 	requirePositiveInt("evalBatchSize", config.evalBatchSize);
 	requirePositive("evalTimeoutSeconds", config.evalTimeoutSeconds);
 	requirePositiveInt("evalMaxTokens", config.evalMaxTokens);
+	requirePositiveInt("apiPort", config.apiPort);
 }
 
 function freeze(value: object): void {

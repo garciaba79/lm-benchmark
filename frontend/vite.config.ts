@@ -11,4 +11,10 @@ export default defineConfig({
 			"shared/types": sharedTypes,
 		},
 	},
+	server: {
+		proxy: {
+			// Same port as backend/services/config.ts apiPort.
+			"/api": "http://127.0.0.1:8787",
+		},
+	},
 });

@@ -2,6 +2,12 @@
 
 ## 2026-12-08
 
+### Settings page
+
+The Settings page shows the shell theme, the interface language, the judge configured in the service, and environment status. Theme and language are saved in the browser. The judge backend, model, batch size, timeout, and max tokens are read-only. Cloud keys and the LM Studio token are reported as configured or not configured. The page does not show the key. LM Studio's address and the MongoDB host and database are shown without credentials.
+
+`pnpm api` serves `GET /api/settings` on `127.0.0.1:8787`. The Vite dev server proxies `/api` to that port. Start the UI with `pnpm dev` from `frontend/`.
+
 ### Application shell
 
 The frontend has the workbench shell. A collapsible rail, breadcrumb, and closed console drawer wrap stub pages for the data and action routes. `/` redirects to `/models`. Settings can switch Light, Dark, and System, and the choice is stored in the browser. Shell strings come from `frontend/locales/en.json`.

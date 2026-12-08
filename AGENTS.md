@@ -14,7 +14,7 @@ The shells are the source of truth. When a doc and a shell disagree, follow the 
 
 `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` ask the local models in LM Studio a series of questions, save the answers and the speed numbers in MongoDB, and can send those answers to one cloud model to rank and score them. `pnpm import-data` inserts dated copies from `scenarios/`, `results/`, and `archive/` without replacing documents already stored.
 
-`frontend/` is the Vite React app. `backend/` holds the services, the database layer, and the shells. `shared/types` holds the MongoDB document interfaces, enums, and types used by the backend and the frontend. `tests/backend/` and `tests/frontend/` are empty.
+`frontend/` is the Vite React app. `backend/` holds the services, the database layer, and the shells. `shared/types` holds the MongoDB document interfaces, enums, and types used by the backend and the frontend, including the settings status. `tests/backend/` and `tests/frontend/` are empty.
 
 ## Docs
 
@@ -48,8 +48,9 @@ Copy `.env.example` to `.env` in the repository root. Public settings stay in `b
 | `pnpm benchmark` | Loads one model at a time, asks the questions, and inserts transcripts and stats. Flags: `--dry-run`, `--scenario`, `--force-mode`. A dry run records a job and writes no transcripts. |
 | `pnpm evaluate` | Sends transcripts to the cloud backend and inserts scores after a batch succeeds. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. Backends are `grok_api`, `openai`, `gemini`, and `anthropic`. |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. `--dry-run` writes nothing. `pnpm import` is pnpm's lockfile command and does not run this script. |
+| `pnpm api` | Serves `GET /api/settings` on `127.0.0.1:8787` for the Settings page. Returns judge settings and environment status. Does not return keys, call LM Studio, or call a cloud API. |
 
-The shells are `backend/shell/models.ts`, `scenarios.ts`, `benchmark.ts`, `evaluate.ts`, and `import.ts`.
+The shells are `backend/shell/models.ts`, `scenarios.ts`, `benchmark.ts`, `evaluate.ts`, `import.ts`, and `server.ts`.
 
 `--scenario` is one token, a scenario id such as `function/fetch weather`. Quote names with spaces:
 

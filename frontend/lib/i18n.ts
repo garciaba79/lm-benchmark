@@ -8,9 +8,40 @@ const resources = {
 	},
 };
 
+const languageStorageKey = "lm-benchmark.language";
+
+const readLanguage = (): string => {
+	if (typeof localStorage === "undefined") {
+		return "en";
+	}
+	try {
+		const stored = localStorage.getItem(languageStorageKey);
+		if (stored === "en") {
+			return stored;
+		}
+	} catch {
+		return "en";
+	}
+	return "en";
+};
+
+export const storeLanguage = (value: string): void => {
+	if (value !== "en") {
+		return;
+	}
+	if (typeof localStorage === "undefined") {
+		return;
+	}
+	try {
+		localStorage.setItem(languageStorageKey, value);
+	} catch {
+		return;
+	}
+};
+
 const i18nReady = i18n.use(initReactI18next).init({
 	resources,
-	lng: "en",
+	lng: readLanguage(),
 	fallbackLng: "en",
 	supportedLngs: ["en"],
 	interpolation: {

@@ -72,6 +72,10 @@ export const messages = {
 	import: {
 		unknownOption: (option: string) => `Unknown option: ${option}`,
 	},
+	settings: {
+		unknownOption: (option: string) => `Unknown option: ${option}`,
+		listening: (port: number) => `API listening on http://127.0.0.1:${port}`,
+	},
 	run: {
 		noModelsLoaded: "No models currently loaded.",
 		unloading: (count: number) => `Unloading ${count} loaded model(s)...`,

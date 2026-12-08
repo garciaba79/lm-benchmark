@@ -16,11 +16,31 @@ Each stored document keeps that UUID in `_id`. Use `_id` to load that exact docu
 
 ## What is stored
 
-- Models collection: current active list only (what LM Studio has right now). A model that disappears is marked inactive. History is not kept here.
+- Models collection: current active list only (what LM Studio has right now). A model that disappears is marked inactive. History is not kept here. Models are never deleted.
 - Scenario versions: every saved state of a scenario (questions, system prompt, inference defaults, etc.). Newest date is current.
 - Result snapshots: one document per benchmark run. Must contain the model snapshot (key, display name, settings used), the inference settings used, and a reference to (or copy of) the scenario version used. Dated by run time.
 - Evaluations: always belong to a result snapshot. A snapshot can have 0, 1, or many evaluations. An evaluation must never exist without a linked snapshot. Dated by evaluation time.
 - Jobs: ephemeral status records for live runs.
+- App info: small document for application-level facts such as last models refresh time and the global process lock.
+
+## Delete and marked for deletion
+
+Documents are either active or marked for deletion.
+
+- A delete action marks the document for deletion and records the time.
+- Documents marked for deletion are retained for one year (the default duration set in Settings) or until the user runs the purge action in Settings.
+- Normal queries exclude documents marked for deletion unless the caller explicitly requests them.
+- A restore clears the marked-for-deletion state and restores any tightly associated records that were marked only because of the original delete.
+- Models are never marked for deletion. They use only the active/inactive flag.
+
+Cascades:
+
+- Deleting a result marks that result and any evaluations that point at it.
+- Deleting a scenario version marks that version and any results or evaluations that belong only to it.
+- Deleting an entire scenario marks every version of the scenario and all of its results and evaluations.
+- Deleting an evaluation marks only that evaluation.
+
+The purge action permanently removes documents that are marked for deletion and past the retention period (or all marked documents, depending on the button).
 
 ## Execution flexibility
 
@@ -34,6 +54,8 @@ The user can run any mix:
 
 All of these are valid. The harness simply records what was executed.
 
+A long-running process (models refresh, benchmark, evaluate) acquires a global lock. While the lock is held, no other long-running process can start. Short operations are not blocked. The lock is released when the process finishes, fails, or is cancelled.
+
 ## What a service write stores
 
 `pnpm benchmark` inserts a result. The document has the model key, `created`, `model` (display name, context length, and the inference settings that were used), top-level `inference`, `questions`, `scenario_settings`, and `scenario_version` when that scenario copy has a date. It does not replace an older result.
@@ -42,7 +64,9 @@ All of these are valid. The harness simply records what was executed.
 
 `pnpm scenarios` reads the question files. Category is the parent folder. A change to the questions, test, system prompt, or inference inserts a new scenario document. The newest date is the current copy. The models collection is not versioned.
 
-`update` skips a model when the newest result is the same snapshot. A stored scenario version and the inference settings must match. An imported result has no scenario version, so it stays in place unless its questions, system prompt, or stored inference settings differ. `refresh` inserts another dated result for the same model, settings, and scenario version. Current reads use the newest date. `listScenarioVersions`, `listResults`, and `listEvaluations` in `backend/db/history.ts` return the older copies.
+`update` skips a model when the newest result is the same snapshot. A stored scenario version and the inference settings must match. An imported result has no scenario version, so it stays in place unless its questions, system prompt, or stored inference settings differ. `refresh` inserts another dated result for the same model, settings, and scenario version. Current reads use the newest date. `listScenarioVersions`, `listResults`, and `listEvaluations` return the older copies.
+
+Inference settings are dynamic. When LM Studio is running, the service reads the live values, treats them as the current defaults, stores the defaults, and keeps any user overrides separate. When LM Studio is not running, the service returns stored defaults and overrides if they exist.
 
 ## Versioning and display
 
@@ -50,6 +74,7 @@ All of these are valid. The harness simply records what was executed.
 - The UI will default to showing the latest scenario, the latest result per snapshot, and the matching latest evaluation.
 - Filters and search will later allow viewing any historical version, any model (active or inactive), any settings, or any date.
 - The UI never mismatches an evaluation with a result from a different snapshot.
+- Pins store the document `_id`. When the list of pins is loaded, any pin whose document is missing or marked for deletion is removed.
 
 ## Historical import note
 

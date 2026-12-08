@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-08
+
+### Application shell
+
+The frontend has the workbench shell. A collapsible rail, breadcrumb, and closed console drawer wrap stub pages for the data and action routes. `/` redirects to `/models`. Settings can switch Light, Dark, and System, and the choice is stored in the browser. Shell strings come from `frontend/locales/en.json`.
+
 ## 2026-12-03
 
 ### UUID stored in `_id`

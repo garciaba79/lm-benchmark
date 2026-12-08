@@ -29,7 +29,7 @@ The shells are the source of truth. When a doc and a shell disagree, follow the 
 | Briefing for a model outside the repo | `documentation/lm-benchmark.md` |
 | Running a test by hand in LM Studio | `documentation/workflow.md` |
 
-`todo.md` is personal and gitignored. `CHANGE.md` is the changelog. `documentation/example/` is a sample set of questions, separate from `scenarios/`.
+`todo.md` is personal and gitignored. `CHANGELOG.md` is the changelog. `documentation/example/` is a sample set of questions, separate from `scenarios/`.
 
 ## Setup
 
@@ -78,7 +78,7 @@ Edit these:
 - `backend/db/`
 - `shared/types/` for the collection types the backend and the frontend share
 - `backend/services/config.ts` for shared defaults
-- `documentation/`, `README.md`, `CHANGE.md`, `.env.example`
+- `documentation/`, `README.md`, `CHANGELOG.md`, `.env.example`
 - Scenario sources under `scenarios/`: `test.json`, `question*.md`, `system.md`, `inference.json`
 
 `frontend/` is the React app. `tests/backend/` and `tests/frontend/` are empty.
@@ -99,6 +99,13 @@ The services write MongoDB. Change the service, not a generated view. Question f
 - `used_ram: true` means system RAM rose by at least `ramSpillThresholdPercent` of `installedRamGb` while that model ran.
 - `pnpm import-data` does not replace documents already stored. The file implementations in `backend/services/storage/` stay for the question scan and the import. They are not a fallback when a transcript, stats, score, or evaluation document is missing.
 
+## MongoDB MCP
+
+- The MongoDB MCP tools are available.
+- Use them when you need to list collections, inspect schemas, count documents, or verify data.
+- Prefer read-only operations unless the user explicitly asks for writes.
+- Connection details live in `documentation/mongodb-setup.md` and `documentation/mongodb.md`.
+
 ## Editing
 
 Change a question, `test.json`, `system.md`, or `inference.json` only when the user wants that test changed. The same wording is what makes the model comparison fair.
@@ -107,7 +114,7 @@ Change a question, `test.json`, `system.md`, or `inference.json` only when the u
 
 ## When behavior changes
 
-Update the doc in the table above that describes the change. Update `documentation/lm-benchmark.md` when the briefing would be wrong. Add a dated entry at the top of `CHANGE.md`.
+Update the doc in the table above that describes the change. Update `documentation/lm-benchmark.md` when the briefing would be wrong. Add a dated entry at the top of `CHANGELOG.md`.
 
 Keep these aligned with the shells: `README.md`, `documentation/get-started.md`, `documentation/evaluation.md`, `documentation/lm-benchmark.md`, `documentation/mongodb.md`, and `.env.example`.
 

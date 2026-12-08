@@ -68,7 +68,7 @@ See the documentation to [get started](documentation/get-started.md)
 | [MongoDB](documentation/mongodb.md) | Collections, indexes, and document shapes |
 | [MongoDB setup](documentation/mongodb-setup.md) | How to start the database |
 | [Short summary](documentation/summary-app.md) | A one-page description of the app |
-| [Changelog](CHANGE.md) | What changed |
+| [Changelog](CHANGELOG.md) | What changed |
 | [AGENTS.md](AGENTS.md) | Notes for a coding agent working in this repo |
 
 ## License

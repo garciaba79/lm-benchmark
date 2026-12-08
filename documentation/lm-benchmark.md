@@ -8,7 +8,7 @@ LM Benchmark tests local models in LM Studio by asking them a series of question
 
 The app is TypeScript. A shell in `backend/shell/` starts a workflow. The service under `backend/services/` does the work and writes MongoDB. MongoDB is the source of truth. A missing document is missing. Question files stay on disk under `scenarios/`. `pnpm scenarios` reads those files when it refreshes the catalog.
 
-LM Studio's local server is expected at `http://localhost:1234`. Set `LM_STUDIO_BASE_URL` to use another address.
+LM Studio's address is saved in Settings. A new settings document uses `http://localhost:1234`. The same address and optional token are used by benchmarks, summaries, and LM Studio evaluation.
 
 ## Shells
 
@@ -19,9 +19,9 @@ Run the package scripts from the repository root. Each script is `tsx --env-file
 | `pnpm models` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), sorted by parameter size, then name, then file size. Listed models are active. Models that leave LM Studio stay stored and are marked inactive. Nothing is deleted. | `--dry-run` |
 | `pnpm scenarios` | Scans `scenarios/` for folders that contain `test.json`. Updates the scenario catalog. Keeps the mode already stored. A new scenario gets `update`. | `--dry-run` |
 | `pnpm benchmark` | Loads one active model at a time, asks that scenario's questions in order, and stores that model's transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode none\|update\|refresh` |
-| `pnpm evaluate` | Sends stored transcripts to the cloud backend named in `backend/services/config.ts` and stores a ranking. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
+| `pnpm evaluate` | Sends stored transcripts to the evaluation provider saved in Settings and stores a ranking. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. | `--dry-run` |
-| `pnpm api` | Serves `GET /api/settings` on `127.0.0.1:8787`. The Settings page uses it to show the configured judge and environment status. Keys are not included. | none |
+| `pnpm api` | Serves `GET` and `PUT /api/settings`, and `GET /api/settings/models`, on `127.0.0.1:8787`. The snapshot does not include keys. The model list calls the selected provider. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
 
@@ -111,7 +111,7 @@ The benchmark posts to `/api/v1/models/load` with `echo_load_config: true` and r
 
 1. The context LM Studio echoed from the load.
 2. `context_length` in the winning `inference.json`.
-3. `defaultContextLength` in `backend/services/config.ts`, which is 16384.
+3. The default context length saved in Settings, seeded at 16384.
 
 The percent on a stats line is the tokens from that reply divided by this context length. It is how full the window is after the reply. It is not a quality score.
 
@@ -123,16 +123,17 @@ The benchmark unloads every loaded LM Studio instance before the first test mode
 
 ## Evaluation
 
-`pnpm evaluate` scores models that already have a stored transcript. Backends are `grok_api`, `openai`, `gemini`, and `anthropic`. `evalBackend` defaults to `grok_api`. `evalModel` defaults to `grok-4.3`.
+`pnpm evaluate` scores models that already have a stored transcript. The provider and model are saved in Settings. A new document selects `grok_api` and leaves the model empty until a list is fetched. Providers are `grok_api`, `openai`, `gemini`, `anthropic`, and `lm_studio`.
 
-| Backend | Key | Endpoint |
-| --- | --- | --- |
-| `grok_api` | `GROK_API_KEY` | `https://api.x.ai/v1` |
-| `openai` | `OPENAI_API_KEY` | `https://api.openai.com/v1` |
-| `gemini` | `GEMINI_API_KEY` | `https://generativelanguage.googleapis.com/v1beta/openai` |
-| `anthropic` | `ANTHROPIC_API_KEY` | `https://api.anthropic.com/v1/messages` |
+| Provider | Endpoint |
+| --- | --- |
+| `grok_api` | `https://api.x.ai/v1` |
+| `openai` | `https://api.openai.com/v1` |
+| `gemini` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| `anthropic` | `https://api.anthropic.com/v1/messages` |
+| `lm_studio` | The LM Studio address saved in Settings |
 
-There is no fallback from one provider's key to another. `EVAL_BASE_URL` overrides the OpenAI-compatible URL. `evalTimeoutSeconds` is 600. `evalBatchSize` is 5. Anthropic requires `max_tokens`. `evalMaxTokens` is 8192. The OpenAI-compatible backends do not send a max-token cap. `grok_api` and `openai` send the score JSON schema. `gemini` and `anthropic` do not.
+There is no fallback from one provider's key to another. Keys are entered in Settings and stored encrypted. The timeout is seeded at 600 seconds and the batch size at 5. Anthropic requires `max_tokens`, seeded at 8192. The OpenAI-compatible providers do not send a max-token cap. `grok_api` and `openai` send the score JSON schema. `gemini`, `anthropic`, and `lm_studio` do not. LM Studio evaluation unloads every loaded instance, loads the chosen model, chats, and unloads again when the run finishes, fails, or is cancelled.
 
 The judge returns one JSON object: `summary`, `takeaways`, `practical`, `notes`, and `models`. Each model record has `key`, `avg_tps`, `correctness`, `quality`, `task_understanding`, `instruction_following`, `usefulness`, `faithfulness`, `pros`, `cons`, and `notes`. `key` and `avg_tps` are then taken from the stored transcript. Instructions for the judge live in `documentation/instructions.md`.
 
@@ -146,7 +147,7 @@ A key counts as scored when its record is in the current score document. The nex
 4. Add a scenario folder with `test.json` and `question1.md`.
 5. `pnpm scenarios`.
 6. `pnpm benchmark`.
-7. `pnpm evaluate` when you want a cloud ranking.
+7. `pnpm evaluate` when you want a ranking. Set the provider and key in Settings first.
 8. `pnpm import-data` when you want the older file tree copied into the database. It does not replace documents already stored.
 
 ## Other documents

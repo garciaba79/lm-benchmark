@@ -1,40 +1,45 @@
 /**
- * Read-only settings snapshot served to the Settings page.
+ * Public settings snapshot and model list served to the Settings page.
  * Secret values are never included. Callers get presence and public targets.
  */
 
+import type { ColorMode, EvaluationProviderId } from "./appSettings.js";
+
 export type SettingsPresence = "configured" | "missing" | "invalid";
 
-export type SettingsOverride = "none" | "set" | "invalid";
-
-export type SettingsEndpointSource = "default" | "override" | "fixed";
-
 export interface SettingsProviderStatus {
-	id: string;
+	id: EvaluationProviderId;
 	label: string;
-	keyName: string;
 	presence: "configured" | "missing";
 	active: boolean;
 	endpoint: string;
+	model: string;
 }
 
-export interface SettingsJudgeStatus {
-	backendId: string;
-	backendLabel: string;
+export interface SettingsEvaluationStatus {
+	providerId: EvaluationProviderId;
+	providerLabel: string;
 	model: string;
 	batchSize: number;
 	timeoutSeconds: number;
 	maxTokens: number;
 	endpoint: string;
-	endpointSource: SettingsEndpointSource;
-	override: SettingsOverride;
 }
 
 export interface SettingsLmStudioStatus {
 	url: string;
-	source: "default" | "environment";
 	presence: SettingsPresence;
 	tokenPresence: "configured" | "missing";
+	evaluationModel: string;
+	summaryModel: string;
+}
+
+export interface SettingsBenchmarkStatus {
+	chatTimeoutSeconds: number;
+	defaultContextLength: number;
+	installedRamGb: number;
+	installedVramGb: number;
+	ramSpillThresholdPercent: number;
 }
 
 export interface SettingsMongoStatus {
@@ -44,9 +49,26 @@ export interface SettingsMongoStatus {
 }
 
 export interface SettingsStatus {
-	judge: SettingsJudgeStatus;
+	appearance: {
+		colorMode: ColorMode;
+	};
+	language: "en";
+	evaluation: SettingsEvaluationStatus;
 	providers: SettingsProviderStatus[];
 	lmStudio: SettingsLmStudioStatus;
+	benchmark: SettingsBenchmarkStatus;
 	mongodb: SettingsMongoStatus;
-	helperModel: string;
+}
+
+export interface SettingsModelChoice {
+	id: string;
+	suggested: boolean;
+}
+
+export interface SettingsModelList {
+	provider: EvaluationProviderId;
+	role: "evaluation" | "summary";
+	models: SettingsModelChoice[];
+	selected: string;
+	suggested: string;
 }

@@ -1,6 +1,6 @@
 import { config } from "../config.js";
-import { apiToken } from "../envValues.js";
-import { lmStudioBaseUrl } from "../lmStudioUrl.js";
+import { resolveSummaryModel } from "../settings/modelList.js";
+import { requireSettings } from "../settings/runtime.js";
 import { isRecord } from "./records.js";
 import type { ScenarioRecord } from "./types.js";
 
@@ -9,20 +9,21 @@ const helperMaxTokens = 600;
 
 // scenarios.py calls the v0 chat route. The model list uses v1.
 export function helperSummaryUrl(): string {
-	return `${lmStudioBaseUrl()}/api/v0/chat/completions`;
+	return `${requireSettings().lmStudio.baseUrl}/api/v0/chat/completions`;
 }
 
 export async function requestHelperSummary(
 	records: readonly ScenarioRecord[],
 ): Promise<string | null> {
-	if (!config.helperModel) {
+	const model = await resolveSummaryModel();
+	if (!model) {
 		return null;
 	}
 	try {
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
 		};
-		const token = apiToken();
+		const token = requireSettings().lmStudio.apiToken;
 		if (token) {
 			headers.Authorization = `Bearer ${token}`;
 		}
@@ -30,7 +31,7 @@ export async function requestHelperSummary(
 			method: "POST",
 			headers,
 			body: JSON.stringify({
-				model: config.helperModel,
+				model,
 				messages: [
 					{ role: "system", content: config.scenariosSummaryPrompt },
 					{ role: "user", content: helperContext(records) },

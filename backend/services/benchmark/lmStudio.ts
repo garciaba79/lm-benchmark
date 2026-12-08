@@ -1,6 +1,4 @@
-import { config } from "../config.js";
-import { apiToken } from "../envValues.js";
-import { lmStudioBaseUrl } from "../lmStudioUrl.js";
+import { requireSettings } from "../settings/runtime.js";
 import { errorText } from "../utils.js";
 import { isRecord, type LooseRecord } from "./records.js";
 import type { ChatMessage } from "./types.js";
@@ -22,14 +20,8 @@ export type LoadResult = {
 	loadedContext: unknown;
 };
 
-let baseUrl = "";
-
-export function useStudioUrl(url: string): void {
-	baseUrl = url;
-}
-
 export function studioUrl(): string {
-	return baseUrl || lmStudioBaseUrl();
+	return requireSettings().lmStudio.baseUrl;
 }
 
 export async function fetchLoadedInstanceIds(): Promise<string[]> {
@@ -113,7 +105,7 @@ export async function chatCompletion(
 	return requestJson(
 		`${studioUrl()}/api/v0/chat/completions`,
 		{ method: "POST", body: JSON.stringify(body) },
-		config.chatTimeoutSeconds * 1000,
+		requireSettings().document.benchmark.chatTimeoutSeconds * 1000,
 	);
 }
 
@@ -196,7 +188,7 @@ function studioHeaders(): Record<string, string> {
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json",
 	};
-	const token = apiToken();
+	const token = requireSettings().lmStudio.apiToken;
 	if (token) {
 		headers.Authorization = `Bearer ${token}`;
 	}

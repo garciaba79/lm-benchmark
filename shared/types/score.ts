@@ -19,6 +19,7 @@ export interface ScoreBody {
 	version: number;
 	scenario: string;
 	judge_model: string;
+	provider?: string;
 	summary: string;
 	takeaways: string[];
 	practical: string[];

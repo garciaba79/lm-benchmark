@@ -2,6 +2,7 @@ import { helperStore, scenarioStore } from "../../db/store.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
 import { type JobHandle, startJob } from "../process/job.js";
+import { activateSettings } from "../settings/runtime.js";
 import { errorText } from "../utils.js";
 import { assembleScenario } from "./assemble.js";
 import { completionFromMtimes } from "./completion.js";
@@ -22,6 +23,7 @@ export async function execute(
 	options: ScenariosOptions,
 	log: (line: string) => void,
 ): Promise<void> {
+	await activateSettings();
 	if (options.dryRun) {
 		log(
 			messages.scenarios.dryRun(config.paths.scenariosDir, helperSummaryUrl()),

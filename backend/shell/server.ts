@@ -1,4 +1,4 @@
-// Stays up to serve GET /api/settings. It does not start a job.
+// Stays up to serve the settings API. It does not start a job.
 import { serve } from "@hono/node-server";
 import { createApp } from "../routes/app.js";
 import { config } from "../services/config.js";

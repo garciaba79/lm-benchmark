@@ -20,6 +20,7 @@ export interface EvaluationDocument {
 	_id: DocumentId;
 	scenario: string;
 	model: string;
+	provider?: string;
 	file: string;
 	updated: number;
 	created: string;

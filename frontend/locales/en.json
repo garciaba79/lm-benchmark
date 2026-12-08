@@ -46,11 +46,24 @@
 		},
 		"settings": {
 			"title": "Settings",
-			"description": "Appearance and language are saved in this browser. The judge and environment are set by the service."
+			"description": "Appearance, language, LM Studio, and evaluation are saved for this machine."
 		}
 	},
 	"settings": {
 		"saved": "Saved",
+		"invalidNumber": "Enter a positive number. Whole numbers are required for batch size, max tokens, and context length. The spill threshold must be at most 100.",
+		"save": "Save",
+		"saving": "Saving…",
+		"clear": "Clear saved value",
+		"configured": "Configured",
+		"missing": "Not set",
+		"invalid": "Invalid",
+		"loading": "Loading settings…",
+		"unavailable": "The settings service is not running. Start it with pnpm api from the repository root.",
+		"leaveBlank": "Leave blank to keep the saved value.",
+		"suggested": "Suggested: {{model}}",
+		"modelsLoading": "Loading models…",
+		"modelsEmpty": "No models were returned. Type a model id.",
 		"appearance": {
 			"title": "Appearance",
 			"description": "Theme applied across the application shell.",
@@ -65,40 +78,48 @@
 			"label": "Interface language",
 			"english": "English (en)"
 		},
-		"evaluations": {
-			"title": "Evaluations",
-			"description": "The cloud judge and the local summary model are set in the service.",
-			"backend": "Judge",
+		"lmStudio": {
+			"title": "LM Studio",
+			"description": "Address and token used by benchmarks, summaries, and evaluation.",
+			"url": "Address",
+			"token": "API token",
+			"tokenOptional": "Optional. LM Studio works without a token."
+		},
+		"evaluation": {
+			"title": "Evaluation",
+			"description": "Provider and model that score stored transcripts.",
+			"provider": "Provider",
 			"model": "Model",
+			"apiKey": "API key",
 			"batchSize": "Batch size",
 			"timeout": "Timeout",
-			"timeoutValue": "{{seconds}} seconds",
+			"timeoutUnit": "Seconds for one request.",
 			"maxTokens": "Max tokens",
 			"maxTokensNote": "Sent only with Anthropic.",
 			"endpoint": "Endpoint",
-			"endpointDefault": "Service default",
-			"endpointOverride": "EVAL_BASE_URL",
-			"endpointFixed": "Fixed for Anthropic. EVAL_BASE_URL is not used.",
-			"endpointFixedOverride": "Fixed for Anthropic. EVAL_BASE_URL is set and is not used.",
-			"endpointInvalid": "EVAL_BASE_URL is not a valid URL.",
-			"helper": "Summary model",
-			"loading": "Loading service settings…",
-			"unavailable": "The settings service is not running. Start it with pnpm api from the repository root."
+			"keyMissing": "This provider has no API key. A real evaluation stops until a key is saved."
 		},
-		"environment": {
-			"title": "Environment",
-			"description": "Read-only status. Keys stay in the environment and are not shown here.",
-			"configured": "Configured",
-			"missing": "Not configured",
-			"notSet": "Not set",
-			"invalid": "Invalid",
-			"active": "Active",
-			"token": "API token",
-			"lmStudio": "LM Studio",
-			"mongodb": "MongoDB",
-			"default": "Default",
-			"fromEnvironment": "LM_STUDIO_BASE_URL",
-			"activeKeyMissing": "The active judge has no API key. A real evaluation stops until that key is set."
+		"summary": {
+			"title": "Summary",
+			"description": "Local model that writes helper text. It uses the LM Studio connection.",
+			"model": "Model"
+		},
+		"benchmark": {
+			"title": "Benchmark",
+			"description": "Numbers used while local models answer questions.",
+			"chatTimeout": "Chat timeout",
+			"chatTimeoutNote": "Seconds to wait for one reply.",
+			"context": "Default context length",
+			"ram": "Installed RAM (GB)",
+			"vram": "Installed VRAM (GB)",
+			"spill": "RAM spill threshold",
+			"spillNote": "Percent of installed RAM. Greater than 0 and at most 100."
+		},
+		"mongodb": {
+			"title": "MongoDB",
+			"description": "The connection stays in the environment. This page does not change it.",
+			"host": "Host",
+			"database": "Database"
 		}
 	}
 }

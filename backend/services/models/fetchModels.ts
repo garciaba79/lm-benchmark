@@ -1,15 +1,16 @@
-import { apiToken } from "../envValues.js";
 import { errorText } from "../utils.js";
 import { modelsFromPayload } from "./catalog.js";
 import type { RawModel } from "./types.js";
 
 const requestTimeoutMs = 30_000;
 
-export async function fetchLmModels(url: string): Promise<RawModel[]> {
+export async function fetchLmModels(
+	url: string,
+	token = "",
+): Promise<RawModel[]> {
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json",
 	};
-	const token = apiToken();
 	if (token) {
 		headers.Authorization = `Bearer ${token}`;
 	}

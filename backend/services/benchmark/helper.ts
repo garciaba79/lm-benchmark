@@ -31,12 +31,15 @@ export function speedBrief(models: unknown): string | null {
 	return lines.join("\n");
 }
 
-export async function requestRunSummary(brief: string): Promise<string | null> {
-	if (!config.helperModel) {
+export async function requestRunSummary(
+	model: string,
+	brief: string,
+): Promise<string | null> {
+	if (!model) {
 		return null;
 	}
 	return helperCompletion(
-		config.helperModel,
+		model,
 		config.runSummaryPrompt,
 		brief,
 		helperMaxTokens,

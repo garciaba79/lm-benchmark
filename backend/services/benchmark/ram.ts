@@ -1,5 +1,5 @@
 import os from "node:os";
-import { config } from "../config.js";
+import { requireSettings } from "../settings/runtime.js";
 import { isoTimestamp } from "./format.js";
 import type { LooseRecord } from "./records.js";
 
@@ -23,16 +23,18 @@ export function spilledToRam(
 		return false;
 	}
 	const increase = currentRamGb - baseRamGb;
+	const benchmark = requireSettings().document.benchmark;
 	const threshold =
-		config.installedRamGb * (config.ramSpillThresholdPercent / 100);
+		benchmark.installedRamGb * (benchmark.ramSpillThresholdPercent / 100);
 	return increase >= threshold;
 }
 
 export function hardwareRecord(baseRamGb: number | null): LooseRecord {
+	const benchmark = requireSettings().document.benchmark;
 	return {
-		installed_ram_gb: config.installedRamGb,
-		installed_vram_gb: config.installedVramGb,
-		ram_spill_threshold_percent: config.ramSpillThresholdPercent,
+		installed_ram_gb: benchmark.installedRamGb,
+		installed_vram_gb: benchmark.installedVramGb,
+		ram_spill_threshold_percent: benchmark.ramSpillThresholdPercent,
 		base_ram_gb: baseRamGb,
 		collected_at: isoTimestamp(),
 	};

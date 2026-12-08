@@ -5,6 +5,7 @@ import { loadSettingsStatus } from "../code/settingsStatus.ts";
 export const useSettingsStatus = (): {
 	status: SettingsStatus | null;
 	error: boolean;
+	setStatus: (status: SettingsStatus) => void;
 } => {
 	const [status, setStatus] = useState<SettingsStatus | null>(null);
 	const [error, setError] = useState(false);
@@ -27,5 +28,5 @@ export const useSettingsStatus = (): {
 		};
 	}, []);
 
-	return { status, error };
+	return { status, error, setStatus };
 };

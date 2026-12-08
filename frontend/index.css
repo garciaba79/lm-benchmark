@@ -1,0 +1,86 @@
+:root {
+	--font-sans:
+		"Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+		"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	--font-reading:
+		"Source Serif 4", ui-serif, Georgia, Cambria, "Times New Roman", Times,
+		serif;
+	--font-mono:
+		"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		"Liberation Mono", "Courier New", monospace;
+	--weight-regular: 400;
+	--weight-medium: 500;
+	--weight-semibold: 600;
+	--radius-xs: 2px;
+	--radius-sm: 4px;
+	--sidebar-width: 252px;
+	--sidebar-width-collapsed: 52px;
+	--app-bg: #f9fafb;
+	--app-surface-subtle: #f4f6f8;
+	--app-surface-hover: #eef2f6;
+	--app-nav-active-bg: #eff6ff;
+	--app-ink-primary: #1e293b;
+	--app-ink-secondary: #526071;
+	--app-ink-muted: #64748b;
+	--app-border: #e2e8f0;
+	--app-border-strong: #cbd5e1;
+	--app-accent: #2563eb;
+	--console-bg: #161b26;
+	--console-header-bg: #1d2432;
+	--console-header-ink: #94a3b8;
+	--console-ink-primary: #dce3ec;
+	--console-ink-muted: #6e7b91;
+	--console-border: #262f40;
+	--status-ready: #10b981;
+	--mantine-font-family: var(--font-sans);
+	--mantine-font-family-monospace: var(--font-mono);
+	--mantine-heading-font-weight: var(--weight-medium);
+	--mantine-radius-default: var(--radius-sm);
+	color-scheme: light;
+}
+
+[data-mantine-color-scheme="dark"] {
+	--app-bg: #11151c;
+	--app-surface-subtle: #161b24;
+	--app-surface-hover: #1e2532;
+	--app-nav-active-bg: #172554;
+	--app-ink-primary: #e2e8f0;
+	--app-ink-secondary: #94a3b8;
+	--app-ink-muted: #64748b;
+	--app-border: #232a36;
+	--app-border-strong: #334155;
+	--app-accent: #3b82f6;
+	color-scheme: dark;
+}
+
+html,
+body,
+#root {
+	height: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--app-bg);
+	color: var(--app-ink-primary);
+	font-family: var(--font-sans);
+	font-weight: var(--weight-regular);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+strong,
+b {
+	font-weight: var(--weight-medium);
+}
+
+:focus-visible {
+	outline: 2px solid var(--app-accent);
+	outline-offset: 2px;
+}

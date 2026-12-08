@@ -1,0 +1,67 @@
+{
+	"app": {
+		"title": "LM Benchmark",
+		"description": "Local LLM Benchmark Tool"
+	},
+	"nav": {
+		"label": "Main navigation",
+		"collapse": "Collapse sidebar",
+		"expand": "Expand sidebar",
+		"groups": {
+			"data": "Data",
+			"actions": "Actions"
+		},
+		"models": "Models",
+		"scenarios": "Scenarios",
+		"results": "Results",
+		"evaluations": "Evaluations",
+		"updateModels": "Update models",
+		"benchmark": "Benchmark",
+		"evaluate": "Evaluate",
+		"settings": "Settings"
+	},
+	"breadcrumb": {
+		"label": "Breadcrumb"
+	},
+	"console": {
+		"label": "Console",
+		"ready": "Ready",
+		"expand": "Expand console",
+		"collapse": "Collapse console",
+		"placeholder": "Console drawer stubbed. Log output will appear here."
+	},
+	"pages": {
+		"placeholder": "This page is not built yet.",
+		"scenario": {
+			"title": "Scenario"
+		},
+		"scenarioEdit": {
+			"title": "Edit scenario"
+		},
+		"result": {
+			"title": "Result"
+		},
+		"evaluation": {
+			"title": "Evaluation"
+		},
+		"settings": {
+			"title": "Settings",
+			"description": "Preferences are saved in this browser."
+		}
+	},
+	"settings": {
+		"appearance": {
+			"title": "Appearance",
+			"theme": "Color theme",
+			"light": "Light",
+			"dark": "Dark",
+			"system": "System"
+		},
+		"language": {
+			"title": "Language",
+			"label": "Language",
+			"english": "English",
+			"note": "English is the only language in this version."
+		}
+	}
+}

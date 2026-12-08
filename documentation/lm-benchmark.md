@@ -157,6 +157,6 @@ A key counts as scored when its record is in the current score document. The nex
 - `documentation/workflow.md` — the same process done by hand
 - `documentation/instructions.md` — the scoring instructions sent to the judge
 - `documentation/mongodb.md` — collections and document shapes
-- `CHANGE.md` — dated history of behavior changes
+- `CHANGELOG.md` — dated history of behavior changes
 
 Do not treat `results/` or `scenarios/` markdown as the specification. Those files are test content and older output. The shells and `documentation/mongodb.md` describe what is stored.

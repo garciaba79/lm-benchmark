@@ -4,114 +4,86 @@
  */
 
 import type { SettingsStatus } from "../../../shared/types/settings.js";
-import { apiKey } from "../apiKeys.js";
-import { config, type EvalBackendName, evalBackendNames } from "../config.js";
-import { apiToken, EVAL_BASE_URL_ENV, evalBaseUrl } from "../envValues.js";
-import { LM_STUDIO_BASE_URL_ENV, lmStudioBaseUrl } from "../lmStudioUrl.js";
+import { ensureSettingsDocument } from "../../db/settings/store.js";
+import {
+	providerEndpoint,
+	providerList,
+} from "../evaluate/providers/catalog.js";
 import { isHttpUrl, stripTrailingSlashes } from "../utils.js";
 
-// The Anthropic judge posts to this URL. It does not use evalBackends.anthropic.baseUrl.
-const anthropicMessagesUrl = "https://api.anthropic.com/v1/messages";
 const defaultMongoDatabase = "lm_benchmark";
 
-export function getSettingsStatus(): SettingsStatus {
-	const backendId = config.evalBackend;
-	const spec = config.evalBackends[backendId];
-	const override = readOverride();
-	const endpoint = resolveEndpoint(backendId, override);
-	const providers = evalBackendNames.map((name) => providerStatus(name));
-
-	const status: SettingsStatus = {
-		judge: {
-			backendId,
-			backendLabel: spec.label,
-			model: config.evalModel,
-			batchSize: config.evalBatchSize,
-			timeoutSeconds: config.evalTimeoutSeconds,
-			maxTokens: config.evalMaxTokens,
-			endpoint: endpoint.endpoint,
-			endpointSource: endpoint.source,
-			override: override.state,
+export async function getSettingsStatus(): Promise<SettingsStatus> {
+	const document = await ensureSettingsDocument();
+	const lmStudio = readLmStudio(document.lmStudio.baseUrl);
+	const active = document.evaluation.provider;
+	const providers = providerList.map((spec) => {
+		const model =
+			spec.id === "lm_studio"
+				? document.lmStudio.evaluationModel
+				: document.providers[spec.id].model;
+		const presence =
+			spec.id === "lm_studio"
+				? lmStudio.presence === "configured"
+					? ("configured" as const)
+					: ("missing" as const)
+				: document.providers[spec.id].apiKey
+					? ("configured" as const)
+					: ("missing" as const);
+		return {
+			id: spec.id,
+			label: spec.label,
+			presence,
+			active: spec.id === active,
+			endpoint: providerEndpoint(
+				spec.id,
+				lmStudio.url || document.lmStudio.baseUrl,
+			),
+			model,
+		};
+	});
+	const activeSpec = providerList.find((spec) => spec.id === active);
+	const activeModel =
+		active === "lm_studio"
+			? document.lmStudio.evaluationModel
+			: document.providers[active].model;
+	return {
+		appearance: { colorMode: document.appearance.colorMode },
+		language: "en",
+		evaluation: {
+			providerId: active,
+			providerLabel: activeSpec?.label ?? active,
+			model: activeModel,
+			batchSize: document.evaluation.batchSize,
+			timeoutSeconds: document.evaluation.timeoutSeconds,
+			maxTokens: document.evaluation.maxTokens,
+			endpoint: providerEndpoint(
+				active,
+				lmStudio.url || document.lmStudio.baseUrl,
+			),
 		},
 		providers,
-		lmStudio: readLmStudio(),
+		lmStudio: {
+			url: lmStudio.url,
+			presence: lmStudio.presence,
+			tokenPresence: document.lmStudio.apiToken ? "configured" : "missing",
+			evaluationModel: document.lmStudio.evaluationModel,
+			summaryModel: document.lmStudio.summaryModel,
+		},
+		benchmark: { ...document.benchmark },
 		mongodb: readMongo(),
-		helperModel: config.helperModel,
-	};
-	return status;
-}
-
-function providerStatus(
-	name: EvalBackendName,
-): SettingsStatus["providers"][number] {
-	const spec = config.evalBackends[name];
-	const key = apiKey(spec.keyEnv);
-	const endpoint =
-		spec.kind === "anthropic" ? anthropicMessagesUrl : (spec.baseUrl ?? "");
-	return {
-		id: name,
-		label: spec.label,
-		keyName: spec.keyEnv,
-		presence: key ? "configured" : "missing",
-		active: name === config.evalBackend,
-		endpoint,
 	};
 }
 
-function resolveEndpoint(
-	backend: EvalBackendName,
-	override: OverrideRead,
-): { endpoint: string; source: SettingsStatus["judge"]["endpointSource"] } {
-	const spec = config.evalBackends[backend];
-	if (spec.kind === "anthropic") {
-		return { endpoint: anthropicMessagesUrl, source: "fixed" };
-	}
-	if (override.state === "set") {
-		return { endpoint: override.url, source: "override" };
-	}
-	if (override.state === "invalid") {
-		return { endpoint: "", source: "override" };
-	}
-	return { endpoint: spec.baseUrl ?? "", source: "default" };
-}
-
-type OverrideRead = {
-	state: SettingsStatus["judge"]["override"];
+function readLmStudio(stored: string): {
 	url: string;
-};
-
-function readOverride(): OverrideRead {
-	const raw = process.env[EVAL_BASE_URL_ENV]?.trim() ?? "";
-	if (!raw) {
-		return { state: "none", url: "" };
+	presence: SettingsStatus["lmStudio"]["presence"];
+} {
+	const trimmed = stored.trim();
+	if (!trimmed || !isHttpUrl(trimmed)) {
+		return { url: trimmed, presence: "invalid" };
 	}
-	try {
-		const url = publicHttpUrl(evalBaseUrl());
-		return { state: "set", url };
-	} catch {
-		return { state: "invalid", url: "" };
-	}
-}
-
-function readLmStudio(): SettingsStatus["lmStudio"] {
-	const tokenPresence = apiToken() ? "configured" : "missing";
-	const raw = process.env[LM_STUDIO_BASE_URL_ENV]?.trim() ?? "";
-	try {
-		const url = lmStudioBaseUrl();
-		return {
-			url,
-			source: raw ? "environment" : "default",
-			presence: "configured",
-			tokenPresence,
-		};
-	} catch {
-		return {
-			url: "",
-			source: "environment",
-			presence: "invalid",
-			tokenPresence,
-		};
-	}
+	return { url: publicHttpUrl(trimmed), presence: "configured" };
 }
 
 function readMongo(): SettingsStatus["mongodb"] {
@@ -120,7 +92,6 @@ function readMongo(): SettingsStatus["mongodb"] {
 	if (!uri) {
 		return { presence: "missing", host: "", database: "" };
 	}
-	// Same name order as backend/db/connection.ts: MONGODB_DB_NAME, URI path, then lm_benchmark.
 	const parsed = parseMongoTarget(uri);
 	const database = named || parsed.database || defaultMongoDatabase;
 	return {
@@ -144,9 +115,6 @@ function parseMongoTarget(uri: string): { host: string; database: string } {
 }
 
 function publicHttpUrl(value: string): string {
-	if (!isHttpUrl(value)) {
-		throw new Error("invalid url");
-	}
 	const url = new URL(value);
 	url.username = "";
 	url.password = "";

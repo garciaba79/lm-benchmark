@@ -2,6 +2,12 @@
 
 ## 2026-12-08
 
+### Advanced settings
+
+Cloud API keys, the LM Studio address and token, the evaluation provider and model, appearance, language, and the benchmark numbers are stored in the `settings` collection. The Settings page edits that document. A password field stays blank and the API never returns a secret. Keys are AES-256-GCM ciphertext. The data key file is outside the repository and outside MongoDB.
+
+`pnpm api` also accepts `PUT /api/settings` and `GET /api/settings/models`. The model list is fetched from the provider and is not stored. An empty saved model is filled from that list. Grok suggests `grok-4.3` when the list contains it. LM Studio can score transcripts: the run unloads loaded instances, loads the chosen model, and unloads again when it finishes. Shells read the settings document. `GROK_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `API_TOKEN`, `LM_STUDIO_BASE_URL`, and `EVAL_BASE_URL` are no longer read. MongoDB still uses `MONGODB_URI` and `MONGODB_DB_NAME`. New score and evaluation documents store `provider`.
+
 ### Settings page
 
 The Settings page shows the shell theme, the interface language, the judge configured in the service, and environment status. Theme and language are saved in the browser. The judge backend, model, batch size, timeout, and max tokens are read-only. Cloud keys and the LM Studio token are reported as configured or not configured. The page does not show the key. LM Studio's address and the MongoDB host and database are shown without credentials.

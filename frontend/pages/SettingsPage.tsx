@@ -1,20 +1,38 @@
-import { NativeSelect, useMantineColorScheme } from "@mantine/core";
+import {
+	NativeSelect,
+	PasswordInput,
+	TextInput,
+	useMantineColorScheme,
+} from "@mantine/core";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import {
+	type ChangeEvent,
+	type FormEvent,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type {
-	SettingsJudgeStatus,
+	EvaluationProviderId,
+	SettingsModelList,
 	SettingsPresence,
-	SettingsProviderStatus,
 	SettingsStatus,
 } from "shared/types";
+import { loadSettingsModels, saveSettings } from "../code/settingsStatus.ts";
 import { useSettingsStatus } from "../hooks/useSettingsStatus.ts";
-import { storeLanguage } from "../lib/i18n.ts";
+import { i18n } from "../lib/i18n.ts";
 import classes from "./SettingsPage.module.css";
 
 const themeValues = ["light", "dark", "auto"] as const;
 
 type ThemeValue = (typeof themeValues)[number];
+
+const inputNames = {
+	root: classes.languageControl,
+	input: classes.languageInput,
+};
 
 const isThemeValue = (value: string | undefined): value is ThemeValue => {
 	if (!value) {
@@ -38,11 +56,40 @@ const dotClassName = (presence: SettingsPresence): string => {
 	return classes.dotIdle;
 };
 
+const readPositive = (value: string): number | null => {
+	const parsed = Number(value);
+	if (!Number.isFinite(parsed) || parsed <= 0) {
+		return null;
+	}
+	return parsed;
+};
+
+const readPositiveInt = (value: string): number | null => {
+	const parsed = readPositive(value);
+	if (parsed === null || !Number.isInteger(parsed)) {
+		return null;
+	}
+	return parsed;
+};
+
+const readPercent = (value: string): number | null => {
+	const parsed = readPositive(value);
+	if (parsed === null || parsed > 100) {
+		return null;
+	}
+	return parsed;
+};
+
+const errorText = (error: unknown): string => {
+	return error instanceof Error ? error.message : "Save failed.";
+};
+
 export const SettingsPage = () => {
-	const { t, i18n } = useTranslation();
+	const { t } = useTranslation();
 	const { colorScheme, setColorScheme } = useMantineColorScheme();
-	const { status, error } = useSettingsStatus();
+	const { status, error, setStatus } = useSettingsStatus();
 	const [savedVisible, setSavedVisible] = useState(false);
+	const [appearanceError, setAppearanceError] = useState("");
 	const savedTimer = useRef<number | null>(null);
 
 	useEffect(() => {
@@ -63,13 +110,25 @@ export const SettingsPage = () => {
 		}, 1400);
 	};
 
+	const onSaved = (next: SettingsStatus): void => {
+		setStatus(next);
+		showSaved();
+	};
+
 	const handleThemeChange = (event: ChangeEvent<HTMLInputElement>): void => {
 		const value = event.currentTarget.value;
 		if (!isThemeValue(value)) {
 			return;
 		}
 		setColorScheme(value);
-		showSaved();
+		setAppearanceError("");
+		void saveSettings({ appearance: { colorMode: value } })
+			.then((next) => {
+				onSaved(next);
+			})
+			.catch((saveError: unknown) => {
+				setAppearanceError(errorText(saveError));
+			});
 	};
 
 	const handleLanguageChange = (
@@ -79,9 +138,15 @@ export const SettingsPage = () => {
 		if (value !== "en") {
 			return;
 		}
-		storeLanguage(value);
+		setAppearanceError("");
 		void i18n.changeLanguage(value);
-		showSaved();
+		void saveSettings({ language: value })
+			.then((next) => {
+				onSaved(next);
+			})
+			.catch((saveError: unknown) => {
+				setAppearanceError(errorText(saveError));
+			});
 	};
 
 	const savedClass = savedVisible
@@ -147,6 +212,9 @@ export const SettingsPage = () => {
 							);
 						})}
 					</div>
+					{appearanceError ? (
+						<p className={classes.formError}>{appearanceError}</p>
+					) : null}
 				</div>
 			</section>
 
@@ -169,282 +237,747 @@ export const SettingsPage = () => {
 						onChange={handleLanguageChange}
 						radius={4}
 						data={[{ value: "en", label: t("settings.language.english") }]}
-						classNames={{
-							root: classes.languageControl,
-							input: classes.languageInput,
-						}}
+						classNames={inputNames}
 					/>
 				</div>
 			</section>
 
-			<EvaluationsSection status={status} error={error} />
-			<EnvironmentSection status={status} error={error} />
+			{status ? (
+				<>
+					<LmStudioForm status={status} onSaved={onSaved} />
+					<EvaluationForm status={status} onSaved={onSaved} />
+					<SummaryForm status={status} onSaved={onSaved} />
+					<BenchmarkForm status={status} onSaved={onSaved} />
+					<MongoSection status={status} />
+				</>
+			) : (
+				<p className={classes.note}>
+					{error ? t("settings.unavailable") : t("settings.loading")}
+				</p>
+			)}
 		</div>
 	);
 };
 
-const EvaluationsSection = ({
+const LmStudioForm = ({
 	status,
-	error,
+	onSaved,
 }: {
-	status: SettingsStatus | null;
-	error: boolean;
+	status: SettingsStatus;
+	onSaved: (next: SettingsStatus) => void;
 }) => {
 	const { t } = useTranslation();
+	const [url, setUrl] = useState(status.lmStudio.url);
+	const [token, setToken] = useState("");
+	const [clearToken, setClearToken] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	const tokenSet = status.lmStudio.tokenPresence === "configured";
+
+	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+		event.preventDefault();
+		const body: {
+			baseUrl: string;
+			apiToken?: string;
+			clearApiToken?: boolean;
+		} = { baseUrl: url.trim() };
+		if (clearToken) {
+			body.clearApiToken = true;
+		}
+		if (token.trim()) {
+			body.apiToken = token.trim();
+		}
+		setBusy(true);
+		setError("");
+		void saveSettings({ lmStudio: body })
+			.then((next) => {
+				setToken("");
+				setClearToken(false);
+				onSaved(next);
+			})
+			.catch((saveError: unknown) => {
+				setError(errorText(saveError));
+			})
+			.finally(() => {
+				setBusy(false);
+			});
+	};
 
 	return (
-		<section className={classes.section} aria-labelledby="section-evaluations">
+		<section className={classes.section} aria-labelledby="section-lm-studio">
 			<div>
-				<h2 id="section-evaluations" className={classes.sectionTitle}>
-					{t("settings.evaluations.title")}
+				<h2 id="section-lm-studio" className={classes.sectionTitle}>
+					{t("settings.lmStudio.title")}
 				</h2>
 				<p className={classes.sectionText}>
-					{t("settings.evaluations.description")}
+					{t("settings.lmStudio.description")}
 				</p>
 			</div>
-			{status ? (
-				<JudgeFacts judge={status.judge} helperModel={status.helperModel} />
-			) : (
-				<p className={classes.note}>
-					{error
-						? t("settings.evaluations.unavailable")
-						: t("settings.evaluations.loading")}
-				</p>
-			)}
+			<form className={classes.form} onSubmit={handleSubmit}>
+				<Field label={t("settings.lmStudio.url")} htmlFor="lm-studio-url">
+					<TextInput
+						id="lm-studio-url"
+						value={url}
+						onChange={(event) => {
+							setUrl(event.currentTarget.value);
+						}}
+						spellCheck={false}
+						radius={4}
+						classNames={inputNames}
+					/>
+					<Presence
+						presence={status.lmStudio.presence}
+						label={
+							status.lmStudio.presence === "configured"
+								? t("settings.configured")
+								: t("settings.invalid")
+						}
+					/>
+				</Field>
+				<Field
+					label={t("settings.lmStudio.token")}
+					htmlFor="lm-studio-token"
+					hint={t("settings.lmStudio.tokenOptional")}
+				>
+					<PasswordInput
+						id="lm-studio-token"
+						value={token}
+						onChange={(event) => {
+							setToken(event.currentTarget.value);
+							setClearToken(false);
+						}}
+						placeholder={
+							tokenSet ? t("settings.leaveBlank") : t("settings.missing")
+						}
+						autoComplete="off"
+						radius={4}
+						classNames={inputNames}
+					/>
+					<Presence
+						presence={status.lmStudio.tokenPresence}
+						label={tokenSet ? t("settings.configured") : t("settings.missing")}
+					/>
+					{tokenSet ? (
+						<label className={classes.check}>
+							<input
+								type="checkbox"
+								checked={clearToken}
+								onChange={(event) => {
+									setClearToken(event.currentTarget.checked);
+									if (event.currentTarget.checked) {
+										setToken("");
+									}
+								}}
+							/>
+							{t("settings.clear")}
+						</label>
+					) : null}
+				</Field>
+				<SaveRow busy={busy} error={error} />
+			</form>
 		</section>
 	);
 };
 
-const JudgeFacts = ({
-	judge,
-	helperModel,
-}: {
-	judge: SettingsJudgeStatus;
-	helperModel: string;
-}) => {
-	const { t } = useTranslation();
-	const endpointValue = judge.endpoint
-		? judge.endpoint
-		: t("settings.evaluations.endpointInvalid");
-	const endpointDetail = judge.endpoint ? endpointCaption(judge, t) : undefined;
-
-	return (
-		<div className={classes.rows}>
-			<Fact
-				label={t("settings.evaluations.backend")}
-				value={judge.backendLabel}
-				plain
-			/>
-			<Fact label={t("settings.evaluations.model")} value={judge.model} />
-			<Fact
-				label={t("settings.evaluations.batchSize")}
-				value={String(judge.batchSize)}
-			/>
-			<Fact
-				label={t("settings.evaluations.timeout")}
-				value={t("settings.evaluations.timeoutValue", {
-					seconds: judge.timeoutSeconds,
-				})}
-				plain
-			/>
-			<Fact
-				label={t("settings.evaluations.maxTokens")}
-				value={String(judge.maxTokens)}
-				detail={t("settings.evaluations.maxTokensNote")}
-			/>
-			<Fact
-				label={t("settings.evaluations.endpoint")}
-				value={endpointValue}
-				detail={endpointDetail}
-				plain={!judge.endpoint}
-			/>
-			<Fact label={t("settings.evaluations.helper")} value={helperModel} />
-		</div>
-	);
-};
-
-const endpointCaption = (
-	judge: SettingsJudgeStatus,
-	t: (key: string) => string,
-): string => {
-	if (judge.override === "invalid") {
-		return t("settings.evaluations.endpointInvalid");
-	}
-	if (judge.endpointSource === "fixed" && judge.override === "set") {
-		return t("settings.evaluations.endpointFixedOverride");
-	}
-	if (judge.endpointSource === "fixed") {
-		return t("settings.evaluations.endpointFixed");
-	}
-	if (judge.endpointSource === "override") {
-		return t("settings.evaluations.endpointOverride");
-	}
-	return t("settings.evaluations.endpointDefault");
-};
-
-const EnvironmentSection = ({
+const EvaluationForm = ({
 	status,
-	error,
+	onSaved,
 }: {
-	status: SettingsStatus | null;
-	error: boolean;
+	status: SettingsStatus;
+	onSaved: (next: SettingsStatus) => void;
 }) => {
 	const { t } = useTranslation();
+	const [provider, setProvider] = useState(status.evaluation.providerId);
+	const [model, setModel] = useState(status.evaluation.model);
+	const [batchSize, setBatchSize] = useState(
+		String(status.evaluation.batchSize),
+	);
+	const [timeoutSeconds, setTimeoutSeconds] = useState(
+		String(status.evaluation.timeoutSeconds),
+	);
+	const [maxTokens, setMaxTokens] = useState(
+		String(status.evaluation.maxTokens),
+	);
+	const [apiKey, setApiKey] = useState("");
+	const [clearKey, setClearKey] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	const selected = status.providers.find((item) => item.id === provider);
+	const cloud = provider !== "lm_studio";
+	const keySet = selected?.presence === "configured";
+
+	const handleProvider = (event: ChangeEvent<HTMLSelectElement>): void => {
+		const next = event.currentTarget.value;
+		if (!isProvider(next)) {
+			return;
+		}
+		const row = status.providers.find((item) => item.id === next);
+		setProvider(next);
+		setModel(row?.model ?? "");
+		setApiKey("");
+		setClearKey(false);
+		setError("");
+	};
+
+	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+		event.preventDefault();
+		const batch = readPositiveInt(batchSize);
+		const timeout = readPositive(timeoutSeconds);
+		const tokens = readPositiveInt(maxTokens);
+		if (batch === null || timeout === null || tokens === null) {
+			setError(t("settings.invalidNumber"));
+			return;
+		}
+		const evaluation = {
+			provider,
+			batchSize: batch,
+			timeoutSeconds: timeout,
+			maxTokens: tokens,
+		};
+		const body: Record<string, unknown> = { evaluation };
+		if (provider === "lm_studio") {
+			body.lmStudio = { evaluationModel: model.trim() };
+		} else {
+			const change: Record<string, unknown> = { model: model.trim() };
+			if (clearKey) {
+				change.clearApiKey = true;
+			}
+			if (apiKey.trim()) {
+				change.apiKey = apiKey.trim();
+			}
+			body.providers = { [provider]: change };
+		}
+		setBusy(true);
+		setError("");
+		void saveSettings(body)
+			.then((next) => {
+				setApiKey("");
+				setClearKey(false);
+				onSaved(next);
+			})
+			.catch((saveError: unknown) => {
+				setError(errorText(saveError));
+			})
+			.finally(() => {
+				setBusy(false);
+			});
+	};
 
 	return (
-		<section className={classes.section} aria-labelledby="section-environment">
+		<section className={classes.section} aria-labelledby="section-evaluation">
 			<div>
-				<h2 id="section-environment" className={classes.sectionTitle}>
-					{t("settings.environment.title")}
+				<h2 id="section-evaluation" className={classes.sectionTitle}>
+					{t("settings.evaluation.title")}
 				</h2>
 				<p className={classes.sectionText}>
-					{t("settings.environment.description")}
+					{t("settings.evaluation.description")}
 				</p>
 			</div>
-			{status ? (
-				<EnvironmentFacts status={status} />
-			) : (
-				<p className={classes.note}>
-					{error
-						? t("settings.evaluations.unavailable")
-						: t("settings.evaluations.loading")}
-				</p>
-			)}
-		</section>
-	);
-};
-
-const EnvironmentFacts = ({ status }: { status: SettingsStatus }) => {
-	const { t } = useTranslation();
-	const activeMissing = status.providers.some(
-		(provider) => provider.active && provider.presence === "missing",
-	);
-	const lmStudioDetail =
-		status.lmStudio.source === "environment"
-			? t("settings.environment.fromEnvironment")
-			: t("settings.environment.default");
-	const mongoDetail = mongoCaption(status);
-
-	return (
-		<div>
-			<div className={classes.rows}>
-				{status.providers.map((provider) => (
-					<ProviderRow key={provider.id} provider={provider} />
-				))}
-				<div className={classes.row}>
-					<div className={classes.rowMain}>
-						<span className={classes.rowLabel}>
-							{t("settings.environment.lmStudio")}
-						</span>
-						<span className={classes.rowMeta}>{lmStudioDetail}</span>
-					</div>
-					{status.lmStudio.presence === "configured" ? (
-						<span className={classes.mono}>{status.lmStudio.url}</span>
-					) : (
-						<Presence
-							presence={status.lmStudio.presence}
-							label={t("settings.environment.invalid")}
+			<form className={classes.form} onSubmit={handleSubmit}>
+				<Field
+					label={t("settings.evaluation.provider")}
+					htmlFor="eval-provider"
+				>
+					<NativeSelect
+						id="eval-provider"
+						value={provider}
+						onChange={handleProvider}
+						radius={4}
+						data={status.providers.map((item) => ({
+							value: item.id,
+							label: item.label,
+						}))}
+						classNames={inputNames}
+					/>
+				</Field>
+				<ModelField
+					key={`${provider}-evaluation`}
+					id="eval-model"
+					label={t("settings.evaluation.model")}
+					provider={provider}
+					modelRole="evaluation"
+					value={model}
+					onChange={setModel}
+				/>
+				{cloud ? (
+					<Field label={t("settings.evaluation.apiKey")} htmlFor="eval-api-key">
+						<PasswordInput
+							id="eval-api-key"
+							value={apiKey}
+							onChange={(event) => {
+								setApiKey(event.currentTarget.value);
+								setClearKey(false);
+							}}
+							placeholder={
+								keySet ? t("settings.leaveBlank") : t("settings.missing")
+							}
+							autoComplete="off"
+							radius={4}
+							classNames={inputNames}
 						/>
-					)}
+						<Presence
+							presence={keySet ? "configured" : "missing"}
+							label={keySet ? t("settings.configured") : t("settings.missing")}
+						/>
+						{keySet ? (
+							<label className={classes.check}>
+								<input
+									type="checkbox"
+									checked={clearKey}
+									onChange={(event) => {
+										setClearKey(event.currentTarget.checked);
+										if (event.currentTarget.checked) {
+											setApiKey("");
+										}
+									}}
+								/>
+								{t("settings.clear")}
+							</label>
+						) : (
+							<p className={classes.hint}>
+								{t("settings.evaluation.keyMissing")}
+							</p>
+						)}
+					</Field>
+				) : null}
+				<Field label={t("settings.evaluation.batchSize")} htmlFor="eval-batch">
+					<TextInput
+						id="eval-batch"
+						value={batchSize}
+						onChange={(event) => {
+							setBatchSize(event.currentTarget.value);
+						}}
+						inputMode="numeric"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<Field
+					label={t("settings.evaluation.timeout")}
+					htmlFor="eval-timeout"
+					hint={t("settings.evaluation.timeoutUnit")}
+				>
+					<TextInput
+						id="eval-timeout"
+						value={timeoutSeconds}
+						onChange={(event) => {
+							setTimeoutSeconds(event.currentTarget.value);
+						}}
+						inputMode="decimal"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<Field
+					label={t("settings.evaluation.maxTokens")}
+					htmlFor="eval-max-tokens"
+					hint={t("settings.evaluation.maxTokensNote")}
+				>
+					<TextInput
+						id="eval-max-tokens"
+						value={maxTokens}
+						onChange={(event) => {
+							setMaxTokens(event.currentTarget.value);
+						}}
+						inputMode="numeric"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<Field label={t("settings.evaluation.endpoint")}>
+					<span className={classes.mono}>{selected?.endpoint ?? ""}</span>
+				</Field>
+				<SaveRow busy={busy} error={error} />
+			</form>
+		</section>
+	);
+};
+
+const SummaryForm = ({
+	status,
+	onSaved,
+}: {
+	status: SettingsStatus;
+	onSaved: (next: SettingsStatus) => void;
+}) => {
+	const { t } = useTranslation();
+	const [model, setModel] = useState(status.lmStudio.summaryModel);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+
+	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+		event.preventDefault();
+		setBusy(true);
+		setError("");
+		void saveSettings({ lmStudio: { summaryModel: model.trim() } })
+			.then((next) => {
+				onSaved(next);
+			})
+			.catch((saveError: unknown) => {
+				setError(errorText(saveError));
+			})
+			.finally(() => {
+				setBusy(false);
+			});
+	};
+
+	return (
+		<section className={classes.section} aria-labelledby="section-summary">
+			<div>
+				<h2 id="section-summary" className={classes.sectionTitle}>
+					{t("settings.summary.title")}
+				</h2>
+				<p className={classes.sectionText}>
+					{t("settings.summary.description")}
+				</p>
+			</div>
+			<form className={classes.form} onSubmit={handleSubmit}>
+				<ModelField
+					key="lm_studio-summary"
+					id="summary-model"
+					label={t("settings.summary.model")}
+					provider="lm_studio"
+					modelRole="summary"
+					value={model}
+					onChange={setModel}
+				/>
+				<SaveRow busy={busy} error={error} />
+			</form>
+		</section>
+	);
+};
+
+const BenchmarkForm = ({
+	status,
+	onSaved,
+}: {
+	status: SettingsStatus;
+	onSaved: (next: SettingsStatus) => void;
+}) => {
+	const { t } = useTranslation();
+	const benchmark = status.benchmark;
+	const [chatTimeout, setChatTimeout] = useState(
+		String(benchmark.chatTimeoutSeconds),
+	);
+	const [contextLength, setContextLength] = useState(
+		String(benchmark.defaultContextLength),
+	);
+	const [ram, setRam] = useState(String(benchmark.installedRamGb));
+	const [vram, setVram] = useState(String(benchmark.installedVramGb));
+	const [spill, setSpill] = useState(
+		String(benchmark.ramSpillThresholdPercent),
+	);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+
+	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+		event.preventDefault();
+		const chatTimeoutSeconds = readPositive(chatTimeout);
+		const defaultContextLength = readPositiveInt(contextLength);
+		const installedRamGb = readPositive(ram);
+		const installedVramGb = readPositive(vram);
+		const ramSpillThresholdPercent = readPercent(spill);
+		if (
+			chatTimeoutSeconds === null ||
+			defaultContextLength === null ||
+			installedRamGb === null ||
+			installedVramGb === null ||
+			ramSpillThresholdPercent === null
+		) {
+			setError(t("settings.invalidNumber"));
+			return;
+		}
+		setBusy(true);
+		setError("");
+		void saveSettings({
+			benchmark: {
+				chatTimeoutSeconds,
+				defaultContextLength,
+				installedRamGb,
+				installedVramGb,
+				ramSpillThresholdPercent,
+			},
+		})
+			.then((next) => {
+				onSaved(next);
+			})
+			.catch((saveError: unknown) => {
+				setError(errorText(saveError));
+			})
+			.finally(() => {
+				setBusy(false);
+			});
+	};
+
+	return (
+		<section className={classes.section} aria-labelledby="section-benchmark">
+			<div>
+				<h2 id="section-benchmark" className={classes.sectionTitle}>
+					{t("settings.benchmark.title")}
+				</h2>
+				<p className={classes.sectionText}>
+					{t("settings.benchmark.description")}
+				</p>
+			</div>
+			<form className={classes.form} onSubmit={handleSubmit}>
+				<Field
+					label={t("settings.benchmark.chatTimeout")}
+					htmlFor="bench-timeout"
+					hint={t("settings.benchmark.chatTimeoutNote")}
+				>
+					<TextInput
+						id="bench-timeout"
+						value={chatTimeout}
+						onChange={(event) => {
+							setChatTimeout(event.currentTarget.value);
+						}}
+						inputMode="decimal"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<Field label={t("settings.benchmark.context")} htmlFor="bench-context">
+					<TextInput
+						id="bench-context"
+						value={contextLength}
+						onChange={(event) => {
+							setContextLength(event.currentTarget.value);
+						}}
+						inputMode="numeric"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<Field label={t("settings.benchmark.ram")} htmlFor="bench-ram">
+					<TextInput
+						id="bench-ram"
+						value={ram}
+						onChange={(event) => {
+							setRam(event.currentTarget.value);
+						}}
+						inputMode="decimal"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<Field label={t("settings.benchmark.vram")} htmlFor="bench-vram">
+					<TextInput
+						id="bench-vram"
+						value={vram}
+						onChange={(event) => {
+							setVram(event.currentTarget.value);
+						}}
+						inputMode="decimal"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<Field
+					label={t("settings.benchmark.spill")}
+					htmlFor="bench-spill"
+					hint={t("settings.benchmark.spillNote")}
+				>
+					<TextInput
+						id="bench-spill"
+						value={spill}
+						onChange={(event) => {
+							setSpill(event.currentTarget.value);
+						}}
+						inputMode="decimal"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<SaveRow busy={busy} error={error} />
+			</form>
+		</section>
+	);
+};
+
+const MongoSection = ({ status }: { status: SettingsStatus }) => {
+	const { t } = useTranslation();
+	const configured = status.mongodb.presence === "configured";
+
+	return (
+		<section className={classes.section} aria-labelledby="section-mongodb">
+			<div>
+				<h2 id="section-mongodb" className={classes.sectionTitle}>
+					{t("settings.mongodb.title")}
+				</h2>
+				<p className={classes.sectionText}>
+					{t("settings.mongodb.description")}
+				</p>
+			</div>
+			<div className={classes.rows}>
+				<div className={classes.row}>
+					<span className={classes.rowLabel}>{t("settings.mongodb.host")}</span>
+					<span className={classes.mono}>{status.mongodb.host}</span>
 				</div>
 				<div className={classes.row}>
 					<span className={classes.rowLabel}>
-						{t("settings.environment.token")}
+						{t("settings.mongodb.database")}
 					</span>
-					<Presence
-						presence={status.lmStudio.tokenPresence}
-						label={
-							status.lmStudio.tokenPresence === "configured"
-								? t("settings.environment.configured")
-								: t("settings.environment.notSet")
-						}
-					/>
+					<span className={classes.mono}>{status.mongodb.database}</span>
 				</div>
 				<div className={classes.row}>
-					<div className={classes.rowMain}>
-						<span className={classes.rowLabel}>
-							{t("settings.environment.mongodb")}
-						</span>
-						{mongoDetail ? (
-							<span className={classes.rowMeta}>{mongoDetail}</span>
-						) : null}
-					</div>
+					<span className={classes.rowLabel}>
+						{t("settings.mongodb.title")}
+					</span>
 					<Presence
 						presence={status.mongodb.presence}
 						label={
-							status.mongodb.presence === "configured"
-								? t("settings.environment.configured")
-								: t("settings.environment.missing")
+							configured ? t("settings.configured") : t("settings.missing")
 						}
 					/>
 				</div>
 			</div>
-			{activeMissing ? (
-				<p className={classes.note}>
-					{t("settings.environment.activeKeyMissing")}
-				</p>
-			) : null}
-		</div>
+		</section>
 	);
 };
 
-const mongoCaption = (status: SettingsStatus): string => {
-	if (status.mongodb.presence !== "configured") {
-		return "";
-	}
-	if (status.mongodb.host && status.mongodb.database) {
-		return `${status.mongodb.host} · ${status.mongodb.database}`;
-	}
-	return status.mongodb.host || status.mongodb.database;
-};
-
-const ProviderRow = ({ provider }: { provider: SettingsProviderStatus }) => {
+const ModelField = ({
+	id,
+	label,
+	provider,
+	modelRole,
+	value,
+	onChange,
+}: {
+	id: string;
+	label: string;
+	provider: EvaluationProviderId;
+	modelRole: "evaluation" | "summary";
+	value: string;
+	onChange: (value: string) => void;
+}) => {
 	const { t } = useTranslation();
-	const label =
-		provider.presence === "configured"
-			? t("settings.environment.configured")
-			: t("settings.environment.missing");
-	const meta = provider.endpoint
-		? `${provider.keyName} · ${provider.endpoint}`
-		: provider.keyName;
+	const [list, setList] = useState<SettingsModelList | null>(null);
+	const [failed, setFailed] = useState(false);
+	const [loading, setLoading] = useState(false);
+	const requestId = useRef(0);
+
+	useEffect(() => {
+		return () => {
+			requestId.current += 1;
+		};
+	}, []);
+
+	const load = (): void => {
+		if (list || failed || loading) {
+			return;
+		}
+		const ticket = requestId.current;
+		setLoading(true);
+		void loadSettingsModels(provider, modelRole)
+			.then((next) => {
+				if (ticket !== requestId.current) {
+					return;
+				}
+				setList(next);
+				if (!value && next.selected) {
+					onChange(next.selected);
+				}
+			})
+			.catch(() => {
+				if (ticket !== requestId.current) {
+					return;
+				}
+				setFailed(true);
+			})
+			.finally(() => {
+				if (ticket === requestId.current) {
+					setLoading(false);
+				}
+			});
+	};
+
+	const options = list?.models ?? [];
+	const ids = options.map((item) => item.id);
+	const choices = value && !ids.includes(value) ? [value, ...ids] : ids;
+	const showSelect = choices.length > 0 && !failed;
+	const hint = list?.suggested
+		? t("settings.suggested", { model: list.suggested })
+		: loading
+			? t("settings.modelsLoading")
+			: failed || (list && options.length === 0)
+				? t("settings.modelsEmpty")
+				: undefined;
 
 	return (
-		<div className={classes.row}>
-			<div className={classes.rowMain}>
-				<span className={classes.rowLabel}>{provider.label}</span>
-				<span className={classes.rowMeta}>{meta}</span>
-			</div>
-			<div className={classes.rowValue}>
-				{provider.active ? (
-					<span className={classes.active}>
-						{t("settings.environment.active")}
-					</span>
-				) : null}
-				<Presence presence={provider.presence} label={label} />
-			</div>
-		</div>
+		<Field label={label} htmlFor={id} hint={hint}>
+			{showSelect ? (
+				<NativeSelect
+					id={id}
+					value={value}
+					onFocus={load}
+					onChange={(event) => {
+						onChange(event.currentTarget.value);
+					}}
+					radius={4}
+					data={choices.map((item) => ({ value: item, label: item }))}
+					classNames={inputNames}
+				/>
+			) : (
+				<TextInput
+					id={id}
+					value={value}
+					onFocus={load}
+					onChange={(event) => {
+						onChange(event.currentTarget.value);
+					}}
+					spellCheck={false}
+					radius={4}
+					classNames={inputNames}
+				/>
+			)}
+		</Field>
 	);
 };
 
-const Fact = ({
+const isProvider = (value: string): value is EvaluationProviderId => {
+	return (
+		value === "grok_api" ||
+		value === "openai" ||
+		value === "gemini" ||
+		value === "anthropic" ||
+		value === "lm_studio"
+	);
+};
+
+const Field = ({
 	label,
-	value,
-	detail,
-	plain = false,
+	htmlFor,
+	hint,
+	children,
 }: {
 	label: string;
-	value: string;
-	detail?: string;
-	plain?: boolean;
+	htmlFor?: string;
+	hint?: string;
+	children: ReactNode;
 }) => {
-	const valueClass = plain ? classes.statusText : classes.mono;
 	return (
-		<div className={classes.row}>
-			<span className={classes.rowLabel}>{label}</span>
-			<div className={classes.factValue}>
-				<span className={valueClass}>{value}</span>
-				{detail ? <span className={classes.rowMeta}>{detail}</span> : null}
-			</div>
+		<div className={classes.field}>
+			{htmlFor ? (
+				<label className={classes.fieldLabel} htmlFor={htmlFor}>
+					{label}
+				</label>
+			) : (
+				<span className={classes.fieldLabel}>{label}</span>
+			)}
+			{children}
+			{hint ? <span className={classes.hint}>{hint}</span> : null}
+		</div>
+	);
+};
+
+const SaveRow = ({ busy, error }: { busy: boolean; error: string }) => {
+	const { t } = useTranslation();
+	return (
+		<div className={classes.actions}>
+			<button className={classes.saveButton} type="submit" disabled={busy}>
+				{busy ? t("settings.saving") : t("settings.save")}
+			</button>
+			{error ? <span className={classes.formError}>{error}</span> : null}
 		</div>
 	);
 };

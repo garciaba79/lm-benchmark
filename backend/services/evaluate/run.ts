@@ -12,6 +12,7 @@ import {
 } from "../process/job.js";
 import { acquireWorkflowLock } from "../process/lock.js";
 import { safeFilename } from "../scenarios/names.js";
+import { activateSettings } from "../settings/runtime.js";
 import type { EvaluationJsonInfo } from "../storage/evaluationFiles.js";
 import { errorText } from "../utils.js";
 import { createUsageLedger, type Judge, prepareJudge } from "./judge.js";
@@ -91,7 +92,8 @@ async function execute(
 	log: Log,
 	control: JobControl,
 ): Promise<void> {
-	const batchSize = options.batchSize ?? config.evalBatchSize;
+	const settings = await activateSettings();
+	const batchSize = options.batchSize ?? settings.document.evaluation.batchSize;
 	if (!Number.isInteger(batchSize) || batchSize < 1) {
 		log(messages.evaluate.batchSizeInvalid);
 		throw new Error(messages.evaluate.batchSizeInvalid);
@@ -103,39 +105,50 @@ async function execute(
 	if (dryRun) {
 		log(messages.evaluate.dryRun);
 	}
-	const judge = prepareJudge(dryRun, log);
+	const judge = await prepareJudge(dryRun, log);
 	const scenarios = await selectScenarios(options.scenario, log);
 	if (scenarios.length === 0) {
 		log(messages.evaluate.noScenarios);
 		return;
 	}
 	log(messages.evaluate.scenariosToProcess(scenarios.length));
-	for (const scenario of scenarios) {
-		if (control.aborted()) {
-			break;
+	let prepared = false;
+	try {
+		if (!dryRun) {
+			prepared = true;
+			await judge.prepare();
 		}
-		log(messages.evaluate.scenarioHeader(scenario.id));
-		try {
-			const stop = await evaluateScenario(
-				scenario,
-				judge,
-				batchSize,
-				force,
-				dryRun,
-				control,
-				log,
-			);
-			if (stop) {
+		for (const scenario of scenarios) {
+			if (control.aborted()) {
 				break;
 			}
-		} catch (error) {
-			log(messages.evaluate.scenarioError(errorText(error)));
+			log(messages.evaluate.scenarioHeader(scenario.id));
+			try {
+				const stop = await evaluateScenario(
+					scenario,
+					judge,
+					batchSize,
+					force,
+					dryRun,
+					control,
+					log,
+				);
+				if (stop) {
+					break;
+				}
+			} catch (error) {
+				log(messages.evaluate.scenarioError(errorText(error)));
+			}
 		}
-	}
-	if (control.aborted()) {
-		log(messages.evaluate.cancelled);
-	} else {
-		log(messages.evaluate.done);
+		if (control.aborted()) {
+			log(messages.evaluate.cancelled);
+		} else {
+			log(messages.evaluate.done);
+		}
+	} finally {
+		if (prepared) {
+			await judge.release();
+		}
 	}
 	const stats = judge.usage();
 	if (stats && stats.requests > 0) {
@@ -201,6 +214,7 @@ async function evaluateScenario(
 				allowedKeys,
 				tpsMap,
 			);
+	document = { ...document, provider: judge.provider };
 	const stored = new Set(document.models.map((model) => model.key));
 	const missing = orderedKeys.filter((key) => !stored.has(key));
 	if (missing.length === 0 && !force) {
@@ -211,6 +225,7 @@ async function evaluateScenario(
 				document,
 				history,
 				judge.model,
+				judge.provider,
 				safeName,
 				orderedKeys,
 				ledger.consume(),
@@ -265,6 +280,7 @@ async function evaluateScenario(
 			document,
 			history,
 			judge.model,
+			judge.provider,
 			safeName,
 			orderedKeys,
 			ledger.consume(),
@@ -341,6 +357,7 @@ async function publish(
 	document: ResultsDocument,
 	conversation: readonly ChatMessage[],
 	modelName: string,
+	provider: string,
 	safeName: string,
 	orderedKeys: readonly string[],
 	usage: UsageCounts | null,
@@ -353,6 +370,7 @@ async function publish(
 	const markdownName = `evaluation-${safeName}.md`;
 	const record = conversationRecord(
 		modelName,
+		provider,
 		evaluated,
 		missing.length === 0,
 		usage,
@@ -495,6 +513,7 @@ function storedUsage(data: unknown): UsageCounts | null {
 
 function conversationRecord(
 	modelName: string,
+	provider: string,
 	evaluatedKeys: readonly string[],
 	finalComplete: boolean,
 	usage: UsageCounts | null,
@@ -502,6 +521,7 @@ function conversationRecord(
 ): Record<string, unknown> {
 	const record: Record<string, unknown> = {
 		model: modelName,
+		provider,
 		evaluated_keys: [...evaluatedKeys],
 		final_complete: finalComplete,
 	};

@@ -19,6 +19,7 @@
  * scenarios_helper and hardware. Historic model lists are stored with the
  * scenario, not in a separate collection. Benchmark and evaluate write one
  * job document per run. Job indexes use state, type, and created.
+ * settings stores one document named app. The unique key is name.
  * Every document stores its UUID in `_id`. MongoDB's built-in `_id` index
  * is the unique lookup. A new insert sets `_id`. A replace keeps it.
  */
@@ -38,6 +39,7 @@ export const collections = {
 	evaluations: "evaluations",
 	jobs: "jobs",
 	meta: "meta",
+	settings: "settings",
 } as const;
 
 const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
@@ -114,6 +116,10 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 	},
 	{
 		name: collections.meta,
+		indexes: [{ key: { name: 1 }, unique: true, name: "name_unique" }],
+	},
+	{
+		name: collections.settings,
 		indexes: [{ key: { name: 1 }, unique: true, name: "name_unique" }],
 	},
 ];

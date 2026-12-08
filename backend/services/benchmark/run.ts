@@ -1,7 +1,6 @@
 import { samePlannedSnapshot } from "../../db/snapshot.js";
 import { helperStore, jobStore, runStore } from "../../db/store.js";
 import { config } from "../config.js";
-import { lmStudioBaseUrl } from "../lmStudioUrl.js";
 import { messages } from "../messages.js";
 import {
 	cancelJob,
@@ -13,6 +12,8 @@ import {
 import { acquireWorkflowLock } from "../process/lock.js";
 import { safeFilename } from "../scenarios/names.js";
 import { execute as executeScenarios } from "../scenarios/run.js";
+import { resolveSummaryModel } from "../settings/modelList.js";
+import { activateSettings } from "../settings/runtime.js";
 import { errorText } from "../utils.js";
 import { answerQuestions } from "./answers.js";
 import {
@@ -28,7 +29,6 @@ import {
 	fetchLoadedInstanceIds,
 	loadModel,
 	unloadInstance,
-	useStudioUrl,
 } from "./lmStudio.js";
 import {
 	inferenceForRun,
@@ -121,7 +121,8 @@ async function execute(
 	const started = Date.now();
 	const dryRun = options.dryRun === true;
 	const forceMode = options.forceMode ?? config.forceMode;
-	useStudioUrl(readStudioUrl(log));
+	const settings = await activateSettings();
+	const defaultContextLength = settings.document.benchmark.defaultContextLength;
 
 	const models = keyedRecords(
 		await readRequired(log, () => storage.loadActiveModels()),
@@ -203,7 +204,7 @@ async function execute(
 				const contextLength = resolveContextLength(
 					loadedContext,
 					item.inference.context_length,
-					config.defaultContextLength,
+					defaultContextLength,
 				);
 				log(messages.run.context(formatContext(contextLength)));
 				// answerQuestions is the replaceable per-question loop.
@@ -269,8 +270,11 @@ async function execute(
 			log(messages.run.updatedRootStats());
 		}
 		if (!control.aborted()) {
-			if (!dryRun && touched.size > 0 && config.helperModel) {
-				await writeHelpers([...touched].sort(), log);
+			if (!dryRun && touched.size > 0) {
+				const summaryModel = await resolveSummaryModel();
+				if (summaryModel) {
+					await writeHelpers([...touched].sort(), summaryModel, log);
+				}
 			}
 			if (!dryRun) {
 				await refreshScenarios(log);
@@ -284,15 +288,6 @@ async function execute(
 	}
 	if (control.aborted()) {
 		log(messages.run.cancelled);
-	}
-}
-
-function readStudioUrl(log: Log): string {
-	try {
-		return lmStudioBaseUrl();
-	} catch (error) {
-		log(errorText(error));
-		throw error;
 	}
 }
 
@@ -575,14 +570,18 @@ async function saveRoot(
 	}
 }
 
-async function writeHelpers(names: readonly string[], log: Log): Promise<void> {
+async function writeHelpers(
+	names: readonly string[],
+	summaryModel: string,
+	log: Log,
+): Promise<void> {
 	log(messages.run.generatingHelpers);
 	await unloadModels(log);
 	for (const name of names) {
 		const stats = await storage.readStats(name);
 		const models = isRecord(stats) ? stats.models : [];
 		const brief = speedBrief(models);
-		const summary = brief ? await requestRunSummary(brief) : null;
+		const summary = brief ? await requestRunSummary(summaryModel, brief) : null;
 		if (!summary) {
 			log(messages.run.helperSkipped(name));
 			continue;

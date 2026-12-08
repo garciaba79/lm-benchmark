@@ -37,7 +37,7 @@ The shells are the source of truth. When a doc and a shell disagree, follow the 
 pnpm install
 ```
 
-Copy `.env.example` to `.env` in the repository root. Public settings stay in `backend/services/config.ts`. Each backend reads only its own variable (`GROK_API_KEY` for `grok_api`). LM Studio is expected at `http://localhost:1234` unless `LM_STUDIO_BASE_URL` is set. MongoDB setup is `documentation/mongodb-setup.md`.
+Copy `.env.example` to `.env` in the repository root. It holds `MONGODB_URI` and `MONGODB_DB_NAME`. LM Studio's address, the optional LM Studio token, cloud API keys, the evaluation provider, and benchmark numbers are stored in the settings document. Set them on the Settings page. Paths, prompts, and shell flags stay in `backend/services/config.ts`. MongoDB setup is `documentation/mongodb-setup.md`.
 
 ## Commands
 
@@ -46,9 +46,9 @@ Copy `.env.example` to `.env` in the repository root. Public settings stay in `b
 | `pnpm models` | Stores the LLMs currently in LM Studio (`type` `llm` only). Listed models are active. Models that leave stay stored with `active: false`. `--dry-run` writes nothing and does not call LM Studio. |
 | `pnpm scenarios` | Reads the question files and updates the scenario catalog. Keeps each scenario's `mode`. New scenarios get `update`. `--dry-run` writes nothing. |
 | `pnpm benchmark` | Loads one model at a time, asks the questions, and inserts transcripts and stats. Flags: `--dry-run`, `--scenario`, `--force-mode`. A dry run records a job and writes no transcripts. |
-| `pnpm evaluate` | Sends transcripts to the cloud backend and inserts scores after a batch succeeds. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. Backends are `grok_api`, `openai`, `gemini`, and `anthropic`. |
+| `pnpm evaluate` | Sends transcripts to the evaluation provider saved in Settings and inserts scores after a batch succeeds. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. Providers are `grok_api`, `openai`, `gemini`, `anthropic`, and `lm_studio`. |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. `--dry-run` writes nothing. `pnpm import` is pnpm's lockfile command and does not run this script. |
-| `pnpm api` | Serves `GET /api/settings` on `127.0.0.1:8787` for the Settings page. Returns judge settings and environment status. Does not return keys, call LM Studio, or call a cloud API. |
+| `pnpm api` | Serves `GET` and `PUT /api/settings`, and `GET /api/settings/models`, on `127.0.0.1:8787`. Returns the public settings snapshot. Does not return keys. `GET /api/settings/models` calls the selected provider. |
 
 The shells are `backend/shell/models.ts`, `scenarios.ts`, `benchmark.ts`, `evaluate.ts`, `import.ts`, and `server.ts`.
 
@@ -96,7 +96,7 @@ The services write MongoDB. Change the service, not a generated view. Question f
 - Resolve `system.md` and `inference.json` from the scenario folder, then each parent, then `scenarios/`. The nearest file replaces the ones above it. An inline `system` string in `test.json` wins. `test.json` can set `"system_prompt": false`.
 - A benchmark run inserts a new result. It stores the model snapshot, the inference settings that were used, and the scenario version. The transcript document is written last in the unit. A failed unit leaves the previous documents in place.
 - `pnpm evaluate` writes a batch only after it succeeds. The score document is written last. An evaluation must point at the result snapshots that were scored. `--force` replaces those documents only after the first new batch succeeds.
-- Context length is the loaded LM Studio `load_config.context_length`, then the winning `inference.json`, then `defaultContextLength` (16384).
+- Context length is the loaded LM Studio `load_config.context_length`, then the winning `inference.json`, then the default context length saved in Settings (seeded at 16384).
 - `used_ram: true` means system RAM rose by at least `ramSpillThresholdPercent` of `installedRamGb` while that model ran.
 - `pnpm import-data` does not replace documents already stored. The file implementations in `backend/services/storage/` stay for the question scan and the import. They are not a fallback when a transcript, stats, score, or evaluation document is missing.
 
@@ -125,18 +125,18 @@ Match the file you are editing.
 
 - One shell file per command under `backend/shell/`. It parses `process.argv`, calls `run(options)`, and exits with the code from `follow`.
 - One workflow folder under `backend/services/`, exposing `run(options)`.
-- Shared defaults in `backend/services/config.ts`. Secrets and URLs stay in the environment.
+- Shared paths, prompts, and shell flags live in `backend/services/config.ts`. Secrets and the LM Studio address are stored in the settings document.
 - Imports use a `.js` extension.
 - Print one clear error line and exit 1 for a bad option.
 - Comments explain a constraint.
-- Windows is a development target. Anthropic requests send `evalMaxTokens`. The OpenAI-compatible backends do not.
+- Windows is a development target. Anthropic requests send the max tokens saved in Settings. The OpenAI-compatible backends do not.
 
 ## Leave these alone
 
 - Do not commit `.env`, `meta/`, `archive/`, `todo.md`, or `__pycache__/`.
 - Do not put API keys or machine secrets in `backend/services/config.ts` or in docs.
 - Do not delete or rewrite `results/` or `archive/` as a cleanup. `pnpm import-data` copies them. It does not delete them.
-- Do not change `dryRun`, `forceMode`, `evalBackend`, or `evalModel` and leave them that way.
+- Do not change `dryRun`, `forceMode`, or `evalDryRun` and leave them that way.
 - Do not load or unload LM Studio models, and do not call the xAI, OpenAI, Gemini, or Anthropic APIs, unless the user asked for that run.
 - Do not treat `todo.md` as a backlog. It is local. Ask before starting an item from it.
 - Do not reformat unrelated code.

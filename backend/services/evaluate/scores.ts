@@ -256,6 +256,9 @@ export function loadResultsDocument(
 	if (!isRecord(data)) {
 		return document;
 	}
+	if (typeof data.provider === "string" && data.provider.trim()) {
+		document.provider = data.provider.trim();
+	}
 	if (typeof data.summary === "string") {
 		document.summary = data.summary.trim();
 	}

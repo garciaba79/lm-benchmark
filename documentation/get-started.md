@@ -15,7 +15,7 @@ From the repository root:
 pnpm install
 ```
 
-Copy `.env.example` to `.env`. The package scripts load that file. Public settings stay in `backend/services/config.ts`. Each judge backend reads only its own key. `grok_api` reads `GROK_API_KEY`.
+Copy `.env.example` to `.env`. The package scripts load that file. It holds the MongoDB connection. Cloud API keys, the LM Studio address, the evaluation provider, and benchmark numbers are saved on the Settings page. Paths, prompts, and shell flags stay in `backend/services/config.ts`.
 
 `pnpm-workspace.yaml` allows the `esbuild` install script, which `tsx` needs. pnpm 12 skips dependency install scripts unless they are allowed.
 
@@ -30,9 +30,9 @@ Modern pnpm forwards arguments directly. Do not put a `--` before the flags. A b
 | `pnpm models` | `backend/shell/models.ts` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), sorted by parameter size, then name, then file size. Models LM Studio lists are active. Models that are no longer listed stay stored and are marked inactive. Nothing is deleted. | `--dry-run` |
 | `pnpm scenarios` | `backend/shell/scenarios.ts` | Reads the question folders and updates the scenario catalog. Keeps each scenario's mode. A new scenario starts as `update`. | `--dry-run` |
 | `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time, asks that scenario's questions, and stores the transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode <mode>` |
-| `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the cloud judge and stores the scores. Details are in [evaluation.md](evaluation.md). | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
+| `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation provider saved in Settings and stores the scores. Details are in [evaluation.md](evaluation.md). | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | `backend/shell/import.ts` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Leaves documents that are already stored. | `--dry-run` |
-| `pnpm api` | `backend/shell/server.ts` | Serves `GET /api/settings` on `127.0.0.1:8787` for the Settings page. Reports judge settings and whether each environment value is set. Does not return keys, call LM Studio, or call a cloud API. | none |
+| `pnpm api` | `backend/shell/server.ts` | Serves `GET` and `PUT /api/settings`, and `GET /api/settings/models`, on `127.0.0.1:8787`. The snapshot does not include keys. The model list calls the selected provider. | none |
 
 `pnpm import` is pnpm's lockfile command. It does not run the import.
 
@@ -161,44 +161,44 @@ On load, the benchmark asks LM Studio to echo the load config. The context store
 
 1. `load_config.context_length` from that response
 2. `context_length` in the winning `inference.json`
-3. `defaultContextLength` in `backend/services/config.ts` (16384)
+3. The default context length saved in Settings (seeded at 16384)
 
 The percent on a stats line is the tokens used by that reply divided by this context length. It is how full the window is after the reply.
 
 ## Hardware
 
-A run that is not a dry run stores a machine snapshot in the `meta` document named `hardware`. While each model is running, the service tracks system RAM. If the increase exceeds `ramSpillThresholdPercent` of `installedRamGb` (25 percent of 32 GB), that model's root stats are marked `used_ram: true`. The check is skipped when the RAM reading is unavailable.
+A run that is not a dry run stores a machine snapshot in the `meta` document named `hardware`. While each model is running, the service tracks system RAM. If the increase exceeds the saved spill percent of the saved installed RAM, that model's root stats are marked `used_ram: true`. A new settings document seeds the spill percent at 25, installed RAM from the machine total rounded to gigabytes (or 32 when that reading is empty), and installed VRAM at 16. The check is skipped when the RAM reading is unavailable.
 
 Before the first test model, the benchmark unloads every model currently loaded in LM Studio. It unloads again when the context length changes and after the model finishes.
 
 ## Configuration
 
-Shared settings live in `backend/services/config.ts`. The shells do not take a flag for these values.
+Paths, prompts, and the flags below live in `backend/services/config.ts`. The shells do not take a flag for these values. LM Studio, evaluation, appearance, language, and the benchmark numbers live in the settings document. Change those on the Settings page.
 
-### Connection
+### Settings document
 
-| Setting | Default | Purpose |
+| Setting | Seed | Purpose |
 | --- | --- | --- |
-| `LM_STUDIO_BASE_URL` | `http://localhost:1234` | LM Studio server. Environment variable. |
-| `API_TOKEN` | empty | Optional bearer token for LM Studio. Environment variable. |
-| `helperModel` | `lfm2.5-1.2b-instruct` | Small local model used for short summaries. A failed helper writes no placeholder. |
+| LM Studio address | `http://localhost:1234` | Server used by benchmarks, summaries, and LM Studio evaluation |
+| LM Studio token | empty | Optional bearer token for that server |
+| Summary model | empty | Small local model for helper text. An empty value is filled from the smallest listed LLM when a summary is requested |
+| Chat timeout | `900` | Seconds to wait for one local reply |
+| Default context length | `16384` | Context length when LM Studio and `inference.json` do not set one |
+| Installed RAM | machine total, or `32` | Used to calculate the spill threshold |
+| Installed VRAM | `16` | Reference only |
+| RAM spill threshold | `25` | Percent of installed RAM that sets `used_ram: true` |
 
-### Run settings
+### Run settings in code
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `dryRun` | `false` | Print the plan without loading models. `--dry-run` does the same for one command. |
 | `forceMode` | `null` | Override every scenario's mode. `--force-mode` does the same for one benchmark. |
 | `useCustomInfer` | `true` | Send settings from the winning `inference.json` |
-| `chatTimeoutSeconds` | `900` | Seconds to wait for one reply |
-| `defaultContextLength` | `16384` | Context length when LM Studio and `inference.json` do not set one |
-| `installedRamGb` | `32` | Used to calculate the spill threshold |
-| `installedVramGb` | `16` | Reference only |
-| `ramSpillThresholdPercent` | `25` | RAM rise that sets `used_ram: true` |
 | `defaultMode` | `update` | Mode given to a new scenario |
 | `apiPort` | `8787` | Port for `pnpm api`. Bound to `127.0.0.1`. |
 
-Evaluation settings are in [evaluation.md](evaluation.md).
+Evaluation settings are in [evaluation.md](evaluation.md). A failed helper writes no placeholder.
 
 ## Adding a scenario
 

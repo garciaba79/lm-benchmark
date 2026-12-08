@@ -1,7 +1,7 @@
 /**
  * Shared types for the backend and the frontend.
- * Collection files describe MongoDB documents. `settings.ts` is the read-only
- * status payload for the Settings page.
+ * Collection files describe MongoDB documents. `appSettings.ts` is the stored
+ * settings document. `settings.ts` is the public payload for the Settings page.
  *
  * Each document stores its UUID in `_id`. Field names match the stored documents.
  * The frontend imports this folder as `shared/types`. Backend files import
@@ -51,11 +51,26 @@ export type {
 	ScoreRow,
 } from "./score.js";
 export type {
-	SettingsEndpointSource,
-	SettingsJudgeStatus,
+	AppSettingsDocument,
+	CloudProviderId,
+	ColorMode,
+	EvaluationProviderId,
+	ProviderSettings,
+	SecretCipher,
+} from "./appSettings.js";
+export {
+	cloudProviderIds,
+	colorModes,
+	evaluationProviderIds,
+	settingsDocumentName,
+} from "./appSettings.js";
+export type {
+	SettingsBenchmarkStatus,
+	SettingsEvaluationStatus,
 	SettingsLmStudioStatus,
+	SettingsModelChoice,
+	SettingsModelList,
 	SettingsMongoStatus,
-	SettingsOverride,
 	SettingsPresence,
 	SettingsProviderStatus,
 	SettingsStatus,

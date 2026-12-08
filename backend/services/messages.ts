@@ -10,18 +10,6 @@ export const messages = {
 		expectedNonEmpty: (name: string) => `${name} is empty.`,
 		invalidMode: (name: string, value: string) =>
 			`${name} must be none, update, or refresh. Received ${value}.`,
-		invalidBackend: (value: string) =>
-			`Unknown EVAL_BACKEND: '${value}'. Options: grok_api, openai, gemini, anthropic.`,
-		emptyEvalModel:
-			"EVAL_MODEL is empty. Set the cloud model name in the service config.",
-	},
-	env: {
-		invalidLmStudioUrl: (value: string) =>
-			`LM_STUDIO_BASE_URL is not a valid URL: ${value}.`,
-		invalidEvalBaseUrl: (value: string) =>
-			`EVAL_BASE_URL is not a valid URL: ${value}.`,
-		missingApiKey: (label: string, name: string) =>
-			`${label} requires ${name} in .env.`,
 	},
 	files: {
 		missing: (filePath: string) => `Missing required file: ${filePath}`,
@@ -75,6 +63,26 @@ export const messages = {
 	settings: {
 		unknownOption: (option: string) => `Unknown option: ${option}`,
 		listening: (port: number) => `API listening on http://127.0.0.1:${port}`,
+		invalidBody: "Settings update was not recognized.",
+		invalidColorMode: "Color mode must be light, dark, or auto.",
+		invalidLanguage: "Language must be en.",
+		invalidProvider:
+			"Provider must be grok_api, openai, gemini, anthropic, or lm_studio.",
+		invalidLmStudioUrl: "LM Studio address is not a valid URL.",
+		invalidKey: "The API key is empty.",
+		invalidModel: "The model id is not valid.",
+		expectedPositive: (name: string) => `${name} must be a positive number.`,
+		expectedPositiveInt: (name: string) =>
+			`${name} must be a positive whole number.`,
+		expectedPercent: (name: string) =>
+			`${name} must be greater than 0 and at most 100.`,
+		keyNotSet: (label: string) => `Set the ${label} API key in Settings.`,
+		keyUnreadable: (label: string) =>
+			`The saved ${label} API key could not be read. Enter it again in Settings.`,
+		modelNotSet: (label: string) => `Set the ${label} model in Settings.`,
+		modelListFailed: (label: string, error: string) =>
+			`${label} model list failed: ${error}`,
+		storageUnavailable: "Settings storage is unavailable.",
 	},
 	run: {
 		noModelsLoaded: "No models currently loaded.",
@@ -128,11 +136,11 @@ export const messages = {
 		interrupted: "\n\nInterrupted by user (Ctrl-C).",
 	},
 	evaluate: {
-		backend: (name: string, label: string) => `Backend: ${name} (${label})`,
+		provider: (name: string, label: string) => `Provider: ${name} (${label})`,
 		model: (model: string) => `Model: ${model}`,
+		modelNotSet: "Model: not set",
 		baseUrl: (url: string) => `Base URL: ${url}`,
-		apiKey: (name: string, set: boolean) =>
-			`API key: ${name} (${set ? "set" : "missing"})`,
+		apiKey: (set: boolean) => `API key: ${set ? "set" : "missing"}`,
 		keptPrevious: (problem: string) => `  Kept the previous scores. ${problem}`,
 		requestFailed: (problem: string) => `  Request failed: ${problem}`,
 		replyUnusable: (problem: string) => `  Reply was not usable: ${problem}`,

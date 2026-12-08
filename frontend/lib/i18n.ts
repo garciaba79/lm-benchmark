@@ -10,6 +10,7 @@ const resources = {
 
 const languageStorageKey = "lm-benchmark.language";
 
+// First paint only. The settings document is applied after GET /api/settings.
 const readLanguage = (): string => {
 	if (typeof localStorage === "undefined") {
 		return "en";
@@ -23,20 +24,6 @@ const readLanguage = (): string => {
 		return "en";
 	}
 	return "en";
-};
-
-export const storeLanguage = (value: string): void => {
-	if (value !== "en") {
-		return;
-	}
-	if (typeof localStorage === "undefined") {
-		return;
-	}
-	try {
-		localStorage.setItem(languageStorageKey, value);
-	} catch {
-		return;
-	}
 };
 
 const i18nReady = i18n.use(initReactI18next).init({

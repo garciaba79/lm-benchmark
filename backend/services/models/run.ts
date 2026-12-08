@@ -1,8 +1,8 @@
 import { modelsStorage } from "../../db/store.js";
 import { config } from "../config.js";
-import { lmStudioBaseUrl } from "../lmStudioUrl.js";
 import { messages } from "../messages.js";
 import { type JobHandle, startJob } from "../process/job.js";
+import { activateSettings } from "../settings/runtime.js";
 import { errorText } from "../utils.js";
 import { buildActiveModels } from "./catalog.js";
 import { fetchLmModels } from "./fetchModels.js";
@@ -14,7 +14,8 @@ export type ModelsOptions = {
 
 export function run(options: ModelsOptions = {}): JobHandle {
 	return startJob(async (log) => {
-		const url = `${lmStudioBaseUrl()}/api/v1/models`;
+		const settings = await activateSettings();
+		const url = `${settings.lmStudio.baseUrl}/api/v1/models`;
 		if (options.dryRun) {
 			log(messages.models.dryRun(url));
 			return;
@@ -22,7 +23,7 @@ export function run(options: ModelsOptions = {}): JobHandle {
 		log(messages.models.fetching(url));
 		let raw: RawModel[];
 		try {
-			raw = await fetchLmModels(url);
+			raw = await fetchLmModels(url, settings.lmStudio.apiToken);
 		} catch (error) {
 			log(messages.models.fetchFailed(errorText(error)));
 			throw error;

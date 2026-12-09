@@ -12,7 +12,9 @@ LM Studio's address is saved in Settings. A new settings document uses `http://l
 
 ## Shells
 
-Run the package scripts from the repository root. Each script is `tsx --env-file=.env` on one shell file. The shell parses arguments, calls `run(options)`, and prints the log. Modern pnpm forwards arguments directly. Do not put a `--` before the flags. Quote a scenario id that contains spaces.
+The app has two `package.json` files. The root package, `lm-benchmark`, covers the backend and the project: the shells, `pnpm api`, lint, format, and the backend typecheck. The `frontend` package covers the React app: `pnpm dev`, `pnpm build`, and `pnpm preview`. Run a root command from the repository root. Run a frontend command from `frontend/`, or as `pnpm --dir frontend <script>` from the root. `pnpm-workspace.yaml` includes `frontend`, so one `pnpm install` at the root installs both.
+
+Each shell script is `tsx --env-file=.env` on one shell file. The shell parses arguments, calls `run(options)`, and prints the log. Modern pnpm forwards arguments directly. Do not put a `--` before the flags. Quote a scenario id that contains spaces.
 
 | Command | What it does | Options |
 | --- | --- | --- |
@@ -21,7 +23,7 @@ Run the package scripts from the repository root. Each script is `tsx --env-file
 | `pnpm benchmark` | Loads one active model at a time, asks that scenario's questions in order, and stores that model's transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode none\|update\|refresh` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation provider saved in Settings and stores a ranking. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. | `--dry-run` |
-| `pnpm api` | Serves `GET` and `PUT /api/settings`, and `GET /api/settings/models`, on `127.0.0.1:8787`. The snapshot does not include keys. The model list calls the selected provider. | none |
+| `pnpm api` | Serves settings, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. The model list calls the selected provider. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
 
@@ -48,9 +50,9 @@ backend/
   shell/          one file per command: models, scenarios, benchmark, evaluate, import, server
   services/       one folder per workflow, each exposing run(options)
   db/             MongoDB connection, collections, and storage
-  routes/         thin Hono handlers. pnpm api serves GET /api/settings
+  routes/         thin Hono handlers for settings, the console stream, and jobs
 
-frontend/         Vite React app. Start with pnpm dev from frontend/
+frontend/         Vite React app. Its package.json has dev, build, and preview.
 shared/types/     collection types imported by the backend and the frontend
 
 scenarios/        question files. The catalog is copied into MongoDB.
@@ -139,6 +141,14 @@ The judge returns one JSON object: `summary`, `takeaways`, `practical`, `notes`,
 
 A key counts as scored when its record is in the current score document. The next run sends the missing keys. `--force` starts a new score table and writes it only after the first new batch succeeds. An evaluation is stored only when it points at the result snapshots that were scored.
 
+## Console
+
+The React app has a console along the bottom. It only displays what it is given. A workflow started from a view runs in the API process and publishes events on `GET /api/events/stream` (server-sent events). The shell still prints its own log. Each printed line is also a kept event in the `events` collection, so the open console picks it up on the stream's catch-up poll. Progress ticks are live only and are not stored. The panel, the messenger, and the feed are described in `documentation/console.md`.
+
+The console component is presentational. The app passes messages, status, and options. Settings stores the console theme, height, and the other display options. Clear marks kept rows as dismissed and removes the browser cache of those lines. The rows and the job documents stay.
+
+`POST /api/jobs` starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in the API process. A second start of one that is already running returns that job. `POST /api/jobs/cancel` cancels a job running in that process.
+
 ## Usual workflow
 
 1. Start MongoDB and create the indexes. See `documentation/mongodb-setup.md`.
@@ -159,6 +169,7 @@ A key counts as scored when its record is in the current score document. The nex
 - `documentation/workflow.md` — the same process done by hand
 - `documentation/instructions.md` — the scoring instructions sent to the judge
 - `documentation/mongodb.md` — collections and document shapes
+- `documentation/console.md` — the console panel and the event feed
 - `CHANGELOG.md` — dated history of behavior changes
 
 Do not treat `results/` or `scenarios/` markdown as the specification. Those files are test content and older output. The shells and `documentation/mongodb.md` describe what is stored.

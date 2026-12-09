@@ -26,9 +26,25 @@
 	"console": {
 		"label": "Console",
 		"ready": "Ready",
+		"busy": "Busy",
+		"warning": "Warning",
+		"error": "Error",
 		"expand": "Expand console",
 		"collapse": "Collapse console",
-		"placeholder": "Console drawer stubbed. Log output will appear here."
+		"clear": "Clear",
+		"clearAll": "Clear All",
+		"copy": "Copy",
+		"copied": "Copied",
+		"info": "Info",
+		"errors": "Errors",
+		"both": "Both",
+		"filter": "Console filter",
+		"earlier": "> {{count}} earlier messages",
+		"expandBlock": "Expand message",
+		"collapseBlock": "Collapse message",
+		"jumpToLatest": "Jump to latest",
+		"empty": "No messages.",
+		"clearNeedsSection": "Choose Info or Errors. Clear All clears every section."
 	},
 	"pages": {
 		"placeholder": "This page is not built yet.",
@@ -46,7 +62,7 @@
 		},
 		"settings": {
 			"title": "Settings",
-			"description": "Appearance, language, LM Studio, and evaluation are saved for this machine."
+			"description": "Appearance, language, the console, LM Studio, and evaluation are saved for this machine."
 		}
 	},
 	"settings": {
@@ -77,6 +93,31 @@
 			"description": "Display language for navigation and labels.",
 			"label": "Interface language",
 			"english": "English (en)"
+		},
+		"console": {
+			"title": "Console",
+			"description": "The panel keeps its own theme and height. These options are passed into the console.",
+			"theme": "Console theme",
+			"themes": {
+				"dark": "Dark",
+				"light": "Light",
+				"match": "Match app"
+			},
+			"height": "Height",
+			"heightHint": "Pixels for the log, from 160 to 640. The default is 280.",
+			"keepLast": "Lines left open",
+			"maxLength": "Length before a line folds",
+			"titleLength": "Title length",
+			"fontSize": "Font size",
+			"filter": "Filter when the panel opens",
+			"timestamps": "Show timestamps",
+			"autoScroll": "Follow the latest line",
+			"showErrors": "Show warnings and errors",
+			"showStacks": "Show stack traces",
+			"sourceFrontend": "Frontend messages",
+			"sourceBackend": "Backend messages",
+			"sourceProcess": "Process messages",
+			"invalid": "Check the console numbers. Height is 160 to 640. Font size is 10 to 18."
 		},
 		"lmStudio": {
 			"title": "LM Studio",

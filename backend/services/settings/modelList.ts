@@ -9,11 +9,16 @@ import type {
 } from "../../../shared/types/appSettings.js";
 import type { SettingsModelList } from "../../../shared/types/settings.js";
 import { saveSettingsDocument } from "../../db/settings/store.js";
-import { errorText } from "../utils.js";
-import { providerCatalog, providerSpec } from "../evaluate/providers/catalog.js";
+import {
+	providerCatalog,
+	providerSpec,
+} from "../evaluate/providers/catalog.js";
+import { messages } from "../messages.js";
 import { buildActiveModels } from "../models/catalog.js";
 import { fetchLmModels } from "../models/fetchModels.js";
-import { messages } from "../messages.js";
+import type { ActiveModel } from "../models/types.js";
+import { errorText } from "../utils.js";
+import { SettingsError } from "./document.js";
 import {
 	chooseListedModel,
 	chooseLmStudioModel,
@@ -23,8 +28,11 @@ import {
 	usableGrok,
 	usableOpenAI,
 } from "./modelChoice.js";
-import { readRuntimeSettings, rememberModel, rememberSummaryModel } from "./runtime.js";
-import { SettingsError } from "./document.js";
+import {
+	readRuntimeSettings,
+	rememberModel,
+	rememberSummaryModel,
+} from "./runtime.js";
 
 const listTimeoutMs = 30_000;
 
@@ -92,7 +100,7 @@ async function listLmStudio(
 	role: ModelRole,
 ): Promise<SettingsModelList> {
 	const spec = providerCatalog.lm_studio;
-	let models;
+	let models: ActiveModel[];
 	try {
 		const url = `${settings.lmStudio.baseUrl}/api/v1/models`;
 		const raw = await fetchLmModels(url, settings.lmStudio.apiToken);
@@ -266,9 +274,7 @@ function choiceRows(
 	return [...rows.values()];
 }
 
-function usableFor(
-	provider: CloudProviderId,
-): (id: string) => boolean {
+function usableFor(provider: CloudProviderId): (id: string) => boolean {
 	if (provider === "grok_api") {
 		return usableGrok;
 	}

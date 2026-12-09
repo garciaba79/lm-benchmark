@@ -4,13 +4,13 @@
 
 import type { AppSettingsDocument } from "../../../shared/types/appSettings.js";
 import { settingsDocumentName } from "../../../shared/types/appSettings.js";
-import { replaceNamed } from "../documentId.js";
-import { getDb } from "../connection.js";
-import { collections } from "../setup-indexes.js";
 import {
 	parseStoredSettings,
 	seedSettings,
 } from "../../services/settings/document.js";
+import { getDb } from "../connection.js";
+import { replaceNamed } from "../documentId.js";
+import { collections } from "../setup-indexes.js";
 
 export async function ensureSettingsDocument(): Promise<AppSettingsDocument> {
 	const db = await getDb();

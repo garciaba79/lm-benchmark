@@ -1,11 +1,30 @@
 import type {
 	ColorMode,
+	ConsoleFilterSetting,
+	ConsoleTheme,
 	EvaluationProviderId,
 	SettingsModelChoice,
 	SettingsModelList,
 	SettingsPresence,
 	SettingsStatus,
 } from "shared/types";
+
+const listeners = new Set<(status: SettingsStatus) => void>();
+
+export const subscribeSettingsStatus = (
+	listener: (status: SettingsStatus) => void,
+): (() => void) => {
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+};
+
+const publishSettingsStatus = (status: SettingsStatus): void => {
+	for (const listener of listeners) {
+		listener(status);
+	}
+};
 
 const providerIds: readonly EvaluationProviderId[] = [
 	"grok_api",
@@ -24,6 +43,7 @@ export const loadSettingsStatus = async (): Promise<SettingsStatus> => {
 	if (!isSettingsStatus(body)) {
 		throw new Error("settings status payload was not recognized");
 	}
+	publishSettingsStatus(body);
 	return body;
 };
 
@@ -40,6 +60,7 @@ export const saveSettings = async (body: unknown): Promise<SettingsStatus> => {
 	if (!isSettingsStatus(payload)) {
 		throw new Error("settings status payload was not recognized");
 	}
+	publishSettingsStatus(payload);
 	return payload;
 };
 
@@ -100,6 +121,9 @@ const isSettingsStatus = (value: unknown): value is SettingsStatus => {
 		return false;
 	}
 	if (!isBenchmark(value.benchmark) || !isMongo(value.mongodb)) {
+		return false;
+	}
+	if (!isConsole(value.console)) {
 		return false;
 	}
 	return Array.isArray(value.providers) && value.providers.every(isProvider);
@@ -176,6 +200,36 @@ const isMongo = (value: unknown): value is SettingsStatus["mongodb"] => {
 		return false;
 	}
 	return typeof value.host === "string" && typeof value.database === "string";
+};
+
+const isConsole = (value: unknown): value is SettingsStatus["console"] => {
+	if (!isRecord(value) || !isRecord(value.sources)) {
+		return false;
+	}
+	return (
+		isConsoleTheme(value.theme) &&
+		isConsoleFilter(value.filter) &&
+		isFiniteNumber(value.heightPx) &&
+		isFiniteNumber(value.keepLast) &&
+		isFiniteNumber(value.maxLength) &&
+		isFiniteNumber(value.titleLength) &&
+		isFiniteNumber(value.fontSize) &&
+		typeof value.showTimestamps === "boolean" &&
+		typeof value.autoScroll === "boolean" &&
+		typeof value.showErrors === "boolean" &&
+		typeof value.showStacks === "boolean" &&
+		typeof value.sources.frontend === "boolean" &&
+		typeof value.sources.backend === "boolean" &&
+		typeof value.sources.process === "boolean"
+	);
+};
+
+const isConsoleTheme = (value: unknown): value is ConsoleTheme => {
+	return value === "light" || value === "dark" || value === "match";
+};
+
+const isConsoleFilter = (value: unknown): value is ConsoleFilterSetting => {
+	return value === "info" || value === "errors" || value === "both";
 };
 
 const isModelChoice = (value: unknown): value is SettingsModelChoice => {

@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import type { SettingsStatus } from "shared/types";
-import { loadSettingsStatus } from "../code/settingsStatus.ts";
+import {
+	loadSettingsStatus,
+	subscribeSettingsStatus,
+} from "../code/settingsStatus.ts";
 
 export const useSettingsStatus = (): {
 	status: SettingsStatus | null;
@@ -9,6 +12,13 @@ export const useSettingsStatus = (): {
 } => {
 	const [status, setStatus] = useState<SettingsStatus | null>(null);
 	const [error, setError] = useState(false);
+
+	useEffect(() => {
+		return subscribeSettingsStatus((next) => {
+			setStatus(next);
+			setError(false);
+		});
+	}, []);
 
 	useEffect(() => {
 		let active = true;

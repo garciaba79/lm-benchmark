@@ -8,6 +8,8 @@ import { SettingsError } from "../services/settings/document.js";
 import { listSettingsModels } from "../services/settings/modelList.js";
 import { updateSettings } from "../services/settings/save.js";
 import { getSettingsStatus } from "../services/settings/status.js";
+import { registerEventRoutes } from "./events.js";
+import { registerJobRoutes } from "./jobs.js";
 
 type Role = "evaluation" | "summary";
 
@@ -34,6 +36,8 @@ export function createApp(): Hono {
 			return settingsFailure(c, error);
 		}
 	});
+	registerEventRoutes(app);
+	registerJobRoutes(app);
 	app.get("/api/settings/models", async (c) => {
 		try {
 			const provider = readProvider(c.req.query("provider") ?? "");

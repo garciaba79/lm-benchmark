@@ -14,7 +14,9 @@ The shells are the source of truth. When a doc and a shell disagree, follow the 
 
 `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` ask the local models in LM Studio a series of questions, save the answers and the speed numbers in MongoDB, and can send those answers to one cloud model to rank and score them. `pnpm import-data` inserts dated copies from `scenarios/`, `results/`, and `archive/` without replacing documents already stored.
 
-`frontend/` is the Vite React app. `backend/` holds the services, the database layer, and the shells. `shared/types` holds the MongoDB document interfaces, enums, and types used by the backend and the frontend, including the settings status. `tests/backend/` and `tests/frontend/` are empty.
+The app has two `package.json` files. The root package, `lm-benchmark`, covers the backend and the project. The package in `frontend/` covers the frontend. `pnpm-workspace.yaml` includes `frontend`, so `pnpm install` from the root installs both. Run a frontend script from `frontend/`, or as `pnpm --dir frontend <script>` from the root.
+
+`frontend/` is the Vite React app. Its scripts are `dev`, `build`, and `preview`. `backend/` holds the services, the database layer, and the shells. `shared/types` holds the MongoDB document interfaces, enums, and types used by the backend and the frontend, including the settings status. `tests/backend/` and `tests/frontend/` are empty.
 
 ## Docs
 
@@ -28,6 +30,7 @@ The shells are the source of truth. When a doc and a shell disagree, follow the 
 | The text the judge receives | `documentation/instructions.md` |
 | Briefing for a model outside the repo | `documentation/lm-benchmark.md` |
 | Running a test by hand in LM Studio | `documentation/workflow.md` |
+| Console panel and the event feed | `documentation/console.md` |
 
 `todo.md` is personal and gitignored. `CHANGELOG.md` is the changelog. `documentation/example/` is a sample set of questions, separate from `scenarios/`.
 
@@ -41,6 +44,8 @@ Copy `.env.example` to `.env` in the repository root. It holds `MONGODB_URI` and
 
 ## Commands
 
+Root `package.json` scripts. Run them from the repository root. Frontend scripts are `dev`, `build`, and `preview` in `frontend/package.json`.
+
 | Command | What it does |
 | --- | --- |
 | `pnpm models` | Stores the LLMs currently in LM Studio (`type` `llm` only). Listed models are active. Models that leave stay stored with `active: false`. `--dry-run` writes nothing and does not call LM Studio. |
@@ -48,7 +53,7 @@ Copy `.env.example` to `.env` in the repository root. It holds `MONGODB_URI` and
 | `pnpm benchmark` | Loads one model at a time, asks the questions, and inserts transcripts and stats. Flags: `--dry-run`, `--scenario`, `--force-mode`. A dry run records a job and writes no transcripts. |
 | `pnpm evaluate` | Sends transcripts to the evaluation provider saved in Settings and inserts scores after a batch succeeds. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. Providers are `grok_api`, `openai`, `gemini`, `anthropic`, and `lm_studio`. |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. `--dry-run` writes nothing. `pnpm import` is pnpm's lockfile command and does not run this script. |
-| `pnpm api` | Serves `GET` and `PUT /api/settings`, and `GET /api/settings/models`, on `127.0.0.1:8787`. Returns the public settings snapshot. Does not return keys. `GET /api/settings/models` calls the selected provider. |
+| `pnpm api` | Serves settings, `GET /api/events/stream`, and job start and cancel on `127.0.0.1:8787`. Returns the public settings snapshot. Does not return keys. `GET /api/settings/models` calls the selected provider. |
 
 The shells are `backend/shell/models.ts`, `scenarios.ts`, `benchmark.ts`, `evaluate.ts`, `import.ts`, and `server.ts`.
 
@@ -117,7 +122,7 @@ Change a question, `test.json`, `system.md`, or `inference.json` only when the u
 
 Update the doc in the table above that describes the change. Update `documentation/lm-benchmark.md` when the briefing would be wrong. Add a dated entry at the top of `CHANGELOG.md`.
 
-Keep these aligned with the shells: `README.md`, `documentation/get-started.md`, `documentation/evaluation.md`, `documentation/lm-benchmark.md`, `documentation/mongodb.md`, and `.env.example`.
+Keep these aligned with the shells: `README.md`, `documentation/get-started.md`, `documentation/evaluation.md`, `documentation/lm-benchmark.md`, `documentation/mongodb.md`, `documentation/console.md`, and `.env.example`.
 
 ## Code style
 

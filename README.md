@@ -43,7 +43,7 @@ See the test [results](results/code/fim%201/results.md)
 
 ## Get Started
 
-Question folders stay in `scenarios/`. The shells in `backend/shell/` run the workflow, and the services store the answers in MongoDB. From the repository root:
+The app has two `package.json` files. The root package, `lm-benchmark`, covers the backend and the project. The package in `frontend/` covers the React app. Question folders stay in `scenarios/`. The shells in `backend/shell/` run the workflow, and the services store the answers in MongoDB. From the repository root:
 
 ```bash
 pnpm models
@@ -54,7 +54,7 @@ pnpm evaluate
 
 See the documentation to [get started](documentation/get-started.md)
 
-The settings page is in the React app. Start `pnpm api` from the repository root, and in another terminal run `pnpm dev` from `frontend/`. Appearance, language, LM Studio, the evaluation provider, and benchmark numbers are saved in MongoDB. API keys are entered there and are not shown again.
+The settings page is in the React app. Start `pnpm api` from the root package, and in another terminal run `pnpm dev` from the frontend package. Appearance, language, the console, LM Studio, the evaluation provider, and benchmark numbers are saved in MongoDB. API keys are entered there and are not shown again. The console sits along the bottom of the shell.
 
 ## Documentation
 
@@ -68,6 +68,7 @@ The settings page is in the React app. Start `pnpm api` from the repository root
 | [Manual evaluation](documentation/workflow.md) | The same test done by hand in LM Studio |
 | [Manual evaluation instructions](documentation/instructions-prompt.md) | The prompt to paste if you score a batch yourself |
 | [MongoDB](documentation/mongodb.md) | Collections, indexes, and document shapes |
+| [Console](documentation/console.md) | The bottom panel, what it shows, and the event feed |
 | [MongoDB setup](documentation/mongodb-setup.md) | How to start the database |
 | [Short summary](documentation/summary-app.md) | A one-page description of the app |
 | [Changelog](CHANGELOG.md) | What changed |

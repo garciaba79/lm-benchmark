@@ -8,11 +8,27 @@ export enum JobState {
 }
 
 export enum JobType {
+	Models = "models",
+	Scenarios = "scenarios",
 	Benchmark = "benchmark",
 	Evaluate = "evaluate",
+	Import = "import",
 }
 
-/** One benchmark or evaluate run, including a dry run. */
+export const cancelReasons = ["user", "timeout", "error"] as const;
+
+export type CancelReason = (typeof cancelReasons)[number];
+
+/** Latest place in a run. Replaced in place. Progress ticks are not a history. */
+export interface JobProgress {
+	model: string | null;
+	scenario: string | null;
+	unit: number | null;
+	total: number | null;
+	label: string | null;
+}
+
+/** One workflow run, including a dry run. */
 export interface JobDocument {
 	_id: DocumentId;
 	type: JobType;
@@ -23,4 +39,6 @@ export interface JobDocument {
 	finished: string | null;
 	scenario: string | null;
 	dry_run: boolean;
+	progress: JobProgress | null;
+	cancelReason: CancelReason | null;
 }

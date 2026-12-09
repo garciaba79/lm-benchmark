@@ -72,6 +72,10 @@ export async function getSettingsStatus(): Promise<SettingsStatus> {
 		},
 		benchmark: { ...document.benchmark },
 		mongodb: readMongo(),
+		console: {
+			...document.console,
+			sources: { ...document.console.sources },
+		},
 	};
 }
 

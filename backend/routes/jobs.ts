@@ -1,0 +1,184 @@
+/**
+ * Start and cancel a workflow in this API process.
+ * The console listens to the same events the shell prints.
+ * A second start of a workflow that is already running here returns that job.
+ */
+
+import type { Context, Hono } from "hono";
+import { JobType } from "../../shared/types/job.js";
+import { run as runBenchmark } from "../services/benchmark/run.js";
+import { type ScenarioMode, scenarioModes } from "../services/config.js";
+import { run as runEvaluate } from "../services/evaluate/run.js";
+import { run as runImport } from "../services/import/run.js";
+import { messages } from "../services/messages.js";
+import { run as runModels } from "../services/models/run.js";
+import {
+	cancelJobById,
+	findActive,
+	type JobHandle,
+} from "../services/process/job.js";
+import { run as runScenarios } from "../services/scenarios/run.js";
+
+const jobTypes = [
+	JobType.Models,
+	JobType.Scenarios,
+	JobType.Benchmark,
+	JobType.Evaluate,
+	JobType.Import,
+] as const;
+
+export function registerJobRoutes(app: Hono): void {
+	app.get("/api/jobs/current", (c) => {
+		const active = findActive();
+		if (!active) {
+			return c.json({ job: null });
+		}
+		return c.json({ job: active });
+	});
+	app.post("/api/jobs/cancel", async (c) => {
+		const id = await readCancelId(c);
+		if (id === undefined) {
+			return c.json({ error: messages.events.invalidBody }, 400);
+		}
+		const target = id || findActive()?.id;
+		if (!target || !cancelJobById(target)) {
+			return c.json({ error: messages.events.notRunning }, 409);
+		}
+		return c.json({ id: target });
+	});
+	app.post("/api/jobs", async (c) => {
+		let body: unknown;
+		try {
+			body = await c.req.json();
+		} catch {
+			return c.json({ error: messages.events.invalidBody }, 400);
+		}
+		const request = parseStart(body);
+		if (!request) {
+			return c.json({ error: messages.events.invalidBody }, 400);
+		}
+		const existing = findActive(request.type);
+		if (existing) {
+			return c.json({
+				id: existing.id,
+				type: existing.type,
+				alreadyRunning: true,
+			});
+		}
+		try {
+			const handle = startRequested(request);
+			return c.json(
+				{ id: handle.id, type: request.type, alreadyRunning: false },
+				202,
+			);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			return c.json({ error: message }, 400);
+		}
+	});
+}
+
+type StartRequest = {
+	type: JobType;
+	dryRun: boolean;
+	scenario?: string;
+	forceMode?: ScenarioMode;
+	force?: boolean;
+	batchSize?: number;
+};
+
+function startRequested(request: StartRequest): JobHandle {
+	if (request.type === JobType.Models) {
+		return runModels({ dryRun: request.dryRun });
+	}
+	if (request.type === JobType.Scenarios) {
+		return runScenarios({ dryRun: request.dryRun });
+	}
+	if (request.type === JobType.Benchmark) {
+		return runBenchmark({
+			dryRun: request.dryRun,
+			scenario: request.scenario,
+			forceMode: request.forceMode,
+		});
+	}
+	if (request.type === JobType.Evaluate) {
+		return runEvaluate({
+			dryRun: request.dryRun,
+			scenario: request.scenario,
+			force: request.force,
+			batchSize: request.batchSize,
+		});
+	}
+	return runImport({ dryRun: request.dryRun });
+}
+
+function parseStart(value: unknown): StartRequest | null {
+	if (!isRecord(value) || typeof value.type !== "string") {
+		return null;
+	}
+	if (!jobTypes.includes(value.type as JobType)) {
+		return null;
+	}
+	const request: StartRequest = {
+		type: value.type as JobType,
+		dryRun: value.dryRun === true,
+	};
+	if ("scenario" in value) {
+		if (typeof value.scenario !== "string" || !value.scenario.trim()) {
+			return null;
+		}
+		request.scenario = value.scenario.trim();
+	}
+	if ("forceMode" in value) {
+		if (
+			typeof value.forceMode !== "string" ||
+			!scenarioModes.includes(value.forceMode as ScenarioMode)
+		) {
+			return null;
+		}
+		request.forceMode = value.forceMode as ScenarioMode;
+	}
+	if ("force" in value) {
+		if (typeof value.force !== "boolean") {
+			return null;
+		}
+		request.force = value.force;
+	}
+	if ("batchSize" in value) {
+		if (
+			typeof value.batchSize !== "number" ||
+			!Number.isInteger(value.batchSize) ||
+			value.batchSize < 1
+		) {
+			return null;
+		}
+		request.batchSize = value.batchSize;
+	}
+	return request;
+}
+
+async function readCancelId(c: Context): Promise<string | undefined> {
+	const text = await c.req.text();
+	if (!text.trim()) {
+		return "";
+	}
+	try {
+		const body: unknown = JSON.parse(text);
+		if (!isRecord(body)) {
+			return undefined;
+		}
+		if (body.id === undefined) {
+			return "";
+		}
+		if (typeof body.id !== "string" || !body.id.trim()) {
+			return undefined;
+		}
+		return body.id.trim();
+	} catch {
+		return undefined;
+	}
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return !!value && typeof value === "object" && !Array.isArray(value);
+}

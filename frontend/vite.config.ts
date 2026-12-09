@@ -14,7 +14,18 @@ export default defineConfig({
 	server: {
 		proxy: {
 			// Same port as backend/services/config.ts apiPort.
-			"/api": "http://127.0.0.1:8787",
+			// The event stream must not be buffered by the dev proxy.
+			"/api": {
+				target: "http://127.0.0.1:8787",
+				configure: (proxy) => {
+					proxy.on("proxyRes", (proxyRes, request) => {
+						if (request.url?.includes("/events/stream")) {
+							proxyRes.headers["cache-control"] = "no-cache";
+							proxyRes.headers["x-accel-buffering"] = "no";
+						}
+					});
+				},
+			},
 		},
 	},
 });

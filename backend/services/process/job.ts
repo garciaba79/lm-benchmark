@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
+import type { FeedEvent } from "../../../shared/types/event.js";
 import {
+	type CancelReason,
 	type JobDocument,
+	type JobProgress,
 	JobState,
 	JobType,
 } from "../../../shared/types/job.js";
 import { errorText } from "../utils.js";
+import { publish } from "./feed.js";
 
 export type { JobDocument };
 export { JobState, JobType };
@@ -37,15 +41,33 @@ export type JobHandle = {
 
 export type JobControl = {
 	aborted: () => boolean;
+	progress: (update: Partial<JobProgress>) => void;
 };
 
 type JobRecord = {
 	state: JobState;
 	error: string | null;
 	abort: boolean;
+	progress: JobProgress | null;
+	cancelReason: CancelReason | null;
+};
+
+type ActiveJob = {
+	id: string;
+	type: JobType | null;
+	record: JobRecord;
 };
 
 const jobs = new Map<string, JobRecord>();
+const activeJobs = new Map<string, ActiveJob>();
+
+const emptyProgress: JobProgress = {
+	model: null,
+	scenario: null,
+	unit: null,
+	total: null,
+	label: null,
+};
 
 export function startJob(
 	work: (
@@ -60,15 +82,36 @@ export function startJob(
 		state: JobState.Running,
 		error: null,
 		abort: false,
+		progress: null,
+		cancelReason: null,
 	};
 	jobs.set(id, record);
+	activeJobs.set(id, { id, type: options.type ?? null, record });
 	const queue: string[] = [];
 	const log = (line: string) => {
 		queue.push(line);
+		if (!line.trim()) {
+			return;
+		}
+		publish({
+			jobId: id,
+			level: "info",
+			source: "process",
+			kind: "text",
+			summary: summaryLine(line),
+			body: line.includes("\n") ? line : null,
+			stack: null,
+			keep: true,
+		});
 	};
 	const control: JobControl = {
 		aborted: () => record.abort,
+		progress: (update) => {
+			record.progress = { ...(record.progress ?? emptyProgress), ...update };
+			publishStatus(id, record);
+		},
 	};
+	publishStatus(id, record);
 	void runStoredJob(id, created, record, log, control, work, options);
 	return {
 		id,
@@ -79,6 +122,42 @@ export function startJob(
 			aborted: record.abort,
 		}),
 		logs: () => queue.splice(0, queue.length),
+	};
+}
+
+export function findActive(type?: JobType): {
+	id: string;
+	type: JobType | null;
+} | null {
+	for (const job of activeJobs.values()) {
+		if (job.record.state !== JobState.Running) {
+			continue;
+		}
+		if (type && job.type !== type) {
+			continue;
+		}
+		return { id: job.id, type: job.type };
+	}
+	return null;
+}
+
+export function jobSnapshot(id: string): {
+	state: JobState;
+	error: string | null;
+	progress: JobProgress | null;
+	cancelReason: CancelReason | null;
+	aborted: boolean;
+} | null {
+	const record = jobs.get(id);
+	if (!record) {
+		return null;
+	}
+	return {
+		state: record.state,
+		error: record.error,
+		progress: record.progress,
+		cancelReason: record.cancelReason,
+		aborted: record.abort,
 	};
 }
 
@@ -95,71 +174,72 @@ async function runStoredJob(
 	options: JobOptions,
 ): Promise<void> {
 	try {
-		await persistJob(options, log, {
-			id,
-			state: JobState.Running,
-			error: null,
-			created,
-			finished: null,
-		});
+		await persistJob(options, log, id, created, record, null);
 		await work(log, control);
 		if (record.state !== JobState.Running) {
 			return;
 		}
 		const state = record.abort ? JobState.Cancelled : JobState.Finished;
-		await persistJob(options, log, {
-			id,
-			state,
-			error: null,
-			created,
-			finished: new Date().toISOString(),
-		});
+		if (record.abort) {
+			record.cancelReason = "user";
+		}
+		await persistJob(options, log, id, created, record, state);
 		record.state = state;
+		publishStatus(id, record);
 	} catch (reason) {
 		if (record.state !== JobState.Running) {
 			return;
 		}
 		record.error = errorText(reason);
-		await persistJob(options, log, {
-			id,
-			state: JobState.Error,
-			error: record.error,
-			created,
-			finished: new Date().toISOString(),
-		});
+		record.cancelReason = "error";
+		await persistJob(options, log, id, created, record, JobState.Error);
 		record.state = JobState.Error;
+		publish({
+			jobId: id,
+			level: "error",
+			source: "process",
+			kind: "text",
+			summary: record.error,
+			body: null,
+			stack: null,
+			keep: true,
+		});
+		publishStatus(id, record);
+	} finally {
+		activeJobs.delete(id);
 	}
 }
 
 async function persistJob(
 	options: JobOptions,
 	log: (line: string) => void,
-	job: {
-		id: string;
-		state: JobState;
-		error: string | null;
-		created: string;
-		finished: string | null;
-	},
+	id: string,
+	created: string,
+	record: JobRecord,
+	state: JobState | null,
 ): Promise<void> {
 	if (!options.jobs || !options.type) {
 		return;
 	}
 	const updated = new Date().toISOString();
+	const nextState = state ?? record.state;
 	try {
 		await options.jobs.save({
-			_id: job.id,
+			_id: id,
 			type: options.type,
-			state: job.state,
-			error: job.error,
-			created: job.created,
+			state: nextState,
+			error: record.error,
+			created,
 			updated,
-			finished: job.finished,
+			finished:
+				nextState === JobState.Running ? null : new Date().toISOString(),
 			scenario: options.scenario ?? null,
 			dry_run: options.dryRun === true,
+			progress: record.progress,
+			cancelReason: record.cancelReason,
 		});
 	} catch (error) {
-		if (job.state === JobState.Running) {
+		if (nextState === JobState.Running) {
 			throw error;
 		}
 		log(`Failed to record job status: ${errorText(error)}`);
@@ -167,9 +247,63 @@ async function persistJob(
 }
 
 export function cancelJob(handle: JobHandle): void {
-	const record = jobs.get(handle.id);
+	cancelJobById(handle.id);
+}
+
+export function cancelJobById(id: string): boolean {
+	const record = jobs.get(id);
 	if (record?.state !== JobState.Running) {
-		return;
+		return false;
 	}
 	record.abort = true;
+	record.cancelReason = "user";
+	publishStatus(id, record);
+	return true;
+}
+
+function publishStatus(id: string, record: JobRecord): void {
+	const state =
+		record.abort && record.state === JobState.Running
+			? "cancelling"
+			: record.state;
+	const body = JSON.stringify({
+		state,
+		model: record.progress?.model ?? null,
+		scenario: record.progress?.scenario ?? null,
+		unit: record.progress?.unit ?? null,
+		total: record.progress?.total ?? null,
+		label: record.progress?.label ?? null,
+		error: record.error,
+		cancelReason: record.cancelReason,
+	});
+	const event: Omit<FeedEvent, "id" | "time"> = {
+		jobId: id,
+		level: statusLevel(state),
+		source: "process",
+		kind: "status",
+		summary: record.progress?.label || state,
+		body,
+		stack: null,
+		keep: false,
+	};
+	publish(event);
+}
+
+function statusLevel(state: string): FeedEvent["level"] {
+	if (state === "error") {
+		return "error";
+	}
+	if (state === "cancelled" || state === "cancelling") {
+		return "warn";
+	}
+	return "info";
+}
+
+function summaryLine(line: string): string {
+	const text = line.trim();
+	if (!text) {
+		return "";
+	}
+	const first = text.split("\n")[0] ?? text;
+	return first.length > 240 ? `${first.slice(0, 239)}…` : first;
 }

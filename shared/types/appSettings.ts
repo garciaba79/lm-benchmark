@@ -26,6 +26,55 @@ export const colorModes = ["light", "dark", "auto"] as const;
 
 export type ColorMode = (typeof colorModes)[number];
 
+export const consoleThemes = ["light", "dark", "match"] as const;
+
+export type ConsoleTheme = (typeof consoleThemes)[number];
+
+export const consoleFilters = ["info", "errors", "both"] as const;
+
+export type ConsoleFilterSetting = (typeof consoleFilters)[number];
+
+export interface ConsoleSourceSettings {
+	frontend: boolean;
+	backend: boolean;
+	process: boolean;
+}
+
+/** Options for the console panel. The console reads this object. It does not load it. */
+export interface ConsoleSettings {
+	theme: ConsoleTheme;
+	heightPx: number;
+	keepLast: number;
+	maxLength: number;
+	titleLength: number;
+	showTimestamps: boolean;
+	fontSize: number;
+	autoScroll: boolean;
+	showErrors: boolean;
+	showStacks: boolean;
+	filter: ConsoleFilterSetting;
+	sources: ConsoleSourceSettings;
+}
+
+export const defaultConsoleSettings: ConsoleSettings = {
+	theme: "dark",
+	heightPx: 280,
+	keepLast: 10,
+	maxLength: 240,
+	titleLength: 80,
+	showTimestamps: true,
+	fontSize: 12.5,
+	autoScroll: true,
+	showErrors: true,
+	showStacks: true,
+	filter: "both",
+	sources: {
+		frontend: true,
+		backend: true,
+		process: true,
+	},
+};
+
 export const settingsDocumentName = "app";
 
 /** AES-256-GCM ciphertext. `null` means the secret is not set. */
@@ -69,4 +118,5 @@ export interface AppSettingsDocument {
 		installedVramGb: number;
 		ramSpillThresholdPercent: number;
 	};
+	console: ConsoleSettings;
 }

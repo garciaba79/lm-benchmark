@@ -1,5 +1,10 @@
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import {
+	type Notification,
+	relativeTime,
+	unseenCount,
+} from "../lib/notifications.ts";
 import classes from "./Console.module.css";
 import {
 	clockTime,
@@ -19,6 +24,10 @@ import type {
 	ConsoleStatus,
 } from "./types.ts";
 
+type ConsoleChannel = "log" | "notifications";
+
+const emptyNotifications: Notification[] = [];
+
 type Props = {
 	messages: ConsoleMessage[];
 	status: ConsoleStatus;
@@ -31,6 +40,11 @@ type Props = {
 	onClear: (section: ConsoleSection) => void;
 	onClearAll: () => void;
 	onLoadBody?: (id: string) => void;
+	notifications?: Notification[];
+	unseenCount?: number;
+	onMarkSeen?: (ids?: string[]) => void;
+	onRemoveNotification?: (id: string) => void;
+	onClearNotifications?: () => void;
 };
 
 export const Console = ({
@@ -45,6 +59,11 @@ export const Console = ({
 	onClear,
 	onClearAll,
 	onLoadBody,
+	notifications,
+	unseenCount: unseenCountProp,
+	onMarkSeen,
+	onRemoveNotification,
+	onClearNotifications,
 }: Props) => {
 	const logRef = useRef<HTMLDivElement>(null);
 	const [pinned, setPinned] = useState(true);
@@ -52,12 +71,28 @@ export const Console = ({
 	const [showEarlier, setShowEarlier] = useState(false);
 	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
 	const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+	const [channel, setChannel] = useState<ConsoleChannel>("log");
+	const showNotes = notifications !== undefined;
+	const activeChannel: ConsoleChannel = showNotes ? channel : "log";
+	const notes = notifications ?? emptyNotifications;
+	const unseen = showNotes ? (unseenCountProp ?? unseenCount(notes)) : 0;
 	const shown = visibleMessages(messages, options, filter);
 	const summary = titleLine(shown, options.titleLength, labels.empty);
 	const { earlier, recent } = splitTail(shown, options.keepLast);
 	const rows = showEarlier ? shown : recent;
 	const newestId = shown[shown.length - 1]?.id;
 	const clearSection = filter === "both" ? null : filter;
+
+	useEffect(() => {
+		if (activeChannel !== "notifications" || !onMarkSeen) {
+			return;
+		}
+		const ids = notes.filter((item) => !item.seen).map((item) => item.id);
+		if (ids.length === 0) {
+			return;
+		}
+		onMarkSeen(ids);
+	}, [activeChannel, notes, onMarkSeen]);
 
 	const rowCount = rows.length;
 	useEffect(() => {
@@ -138,7 +173,13 @@ export const Console = ({
 					className={classes.toggle}
 					aria-expanded={open}
 					aria-controls="console-log"
-					aria-label={open ? labels.collapse : labels.expand}
+					aria-label={
+						unseen > 0
+							? `${open ? labels.collapse : labels.expand}. ${labels.unseen(unseen)}`
+							: open
+								? labels.collapse
+								: labels.expand
+					}
 					onClick={() => {
 						onOpenChange(!open);
 					}}
@@ -150,6 +191,7 @@ export const Console = ({
 						className={open ? classes.chevronOpen : classes.chevron}
 					/>
 					<span>{labels.label}</span>
+					{unseen > 0 ? <span className={classes.badge}>{unseen}</span> : null}
 				</button>
 				<p className={classes.summary}>{summary}</p>
 				<div className={classes.status}>
@@ -163,111 +205,239 @@ export const Console = ({
 			{open ? (
 				<>
 					<div className={classes.toolbar}>
-						<button type="button" className={classes.tool} onClick={handleCopy}>
-							{copied ? labels.copied : labels.copy}
-						</button>
-						<button
-							type="button"
-							className={classes.tool}
-							disabled={clearSection === null}
-							title={
-								clearSection === null ? labels.clearNeedsSection : undefined
-							}
-							onClick={() => {
-								if (clearSection) {
-									onClear(clearSection);
-								}
-							}}
-						>
-							{labels.clear}
-						</button>
-						<button type="button" className={classes.tool} onClick={onClearAll}>
-							{labels.clearAll}
-						</button>
-						<div
-							className={classes.filters}
-							role="radiogroup"
-							aria-label={labels.filter}
-						>
-							{(["info", "errors", "both"] as const).map((value) => (
-								<label
-									key={value}
+						{showNotes ? (
+							<div
+								className={classes.channels}
+								role="tablist"
+								aria-label={labels.channel}
+							>
+								<button
+									type="button"
+									role="tab"
+									aria-selected={activeChannel === "log"}
 									className={
-										filter === value
-											? `${classes.filter} ${classes.filterActive}`
-											: classes.filter
+										activeChannel === "log"
+											? `${classes.channel} ${classes.channelActive}`
+											: classes.channel
 									}
+									onClick={() => {
+										setChannel("log");
+									}}
 								>
-									<input
-										className={classes.filterInput}
-										type="radio"
-										name="console-filter"
-										value={value}
-										checked={filter === value}
-										onChange={() => {
-											onFilterChange(value);
-										}}
-									/>
-									{labels[value]}
-								</label>
-							))}
-						</div>
-					</div>
-					<div
-						id="console-log"
-						ref={logRef}
-						className={classes.log}
-						style={{ height: options.heightPx, fontSize: options.fontSize }}
-						role="log"
-						onScroll={handleScroll}
-					>
-						{earlier.length > 0 && !showEarlier ? (
+									{labels.log}
+								</button>
+								<button
+									type="button"
+									role="tab"
+									aria-selected={activeChannel === "notifications"}
+									className={
+										activeChannel === "notifications"
+											? `${classes.channel} ${classes.channelActive}`
+											: classes.channel
+									}
+									onClick={() => {
+										setChannel("notifications");
+									}}
+								>
+									{labels.notifications}
+								</button>
+							</div>
+						) : null}
+						{activeChannel === "log" ? (
+							<>
+								<button
+									type="button"
+									className={classes.tool}
+									onClick={handleCopy}
+								>
+									{copied ? labels.copied : labels.copy}
+								</button>
+								<button
+									type="button"
+									className={classes.tool}
+									disabled={clearSection === null}
+									title={
+										clearSection === null ? labels.clearNeedsSection : undefined
+									}
+									onClick={() => {
+										if (clearSection) {
+											onClear(clearSection);
+										}
+									}}
+								>
+									{labels.clear}
+								</button>
+								<button
+									type="button"
+									className={classes.tool}
+									onClick={onClearAll}
+								>
+									{labels.clearAll}
+								</button>
+								<div
+									className={classes.filters}
+									role="radiogroup"
+									aria-label={labels.filter}
+								>
+									{(["info", "errors", "both"] as const).map((value) => (
+										<label
+											key={value}
+											className={
+												filter === value
+													? `${classes.filter} ${classes.filterActive}`
+													: classes.filter
+											}
+										>
+											<input
+												className={classes.filterInput}
+												type="radio"
+												name="console-filter"
+												value={value}
+												checked={filter === value}
+												onChange={() => {
+													onFilterChange(value);
+												}}
+											/>
+											{labels[value]}
+										</label>
+									))}
+								</div>
+							</>
+						) : (
 							<button
 								type="button"
-								className={classes.earlier}
-								onClick={() => {
-									setShowEarlier(true);
-								}}
+								className={classes.tool}
+								onClick={onClearNotifications}
 							>
-								<ChevronDown size={12} strokeWidth={1.65} aria-hidden />
-								{labels.earlier(earlier.length)}
+								{labels.clearNotifications}
 							</button>
-						) : null}
-						{rows.length === 0 ? (
-							<p className={classes.empty}>{labels.empty}</p>
-						) : (
-							rows.map((message) => {
-								const isOpen = isRowOpen(
-									message,
-									message.id === newestId,
-									options.maxLength,
-									opened,
-									closed,
-								);
-								return (
-									<ConsoleRow
-										key={message.id}
-										message={message}
-										isOpen={isOpen}
-										options={options}
-										labels={labels}
-										onToggle={() => {
-											toggleRow(message, isOpen);
-										}}
-									/>
-								);
-							})
 						)}
 					</div>
-					{pinned ? null : (
-						<button type="button" className={classes.jump} onClick={jump}>
-							{labels.jumpToLatest}
-						</button>
+					{activeChannel === "notifications" ? (
+						<div className={classes.notes} style={{ height: options.heightPx }}>
+							{notes.length === 0 ? (
+								<p className={classes.empty}>{labels.emptyNotifications}</p>
+							) : (
+								<ul className={classes.noteList}>
+									{notes.map((item) => (
+										<NotificationRow
+											key={item.id}
+											item={item}
+											labels={labels}
+											onRemove={onRemoveNotification}
+										/>
+									))}
+								</ul>
+							)}
+						</div>
+					) : (
+						<>
+							<div
+								id="console-log"
+								ref={logRef}
+								className={classes.log}
+								style={{ height: options.heightPx, fontSize: options.fontSize }}
+								role="log"
+								onScroll={handleScroll}
+							>
+								{earlier.length > 0 && !showEarlier ? (
+									<button
+										type="button"
+										className={classes.earlier}
+										onClick={() => {
+											setShowEarlier(true);
+										}}
+									>
+										<ChevronDown size={12} strokeWidth={1.65} aria-hidden />
+										{labels.earlier(earlier.length)}
+									</button>
+								) : null}
+								{rows.length === 0 ? (
+									<p className={classes.empty}>{labels.empty}</p>
+								) : (
+									rows.map((message) => {
+										const isOpen = isRowOpen(
+											message,
+											message.id === newestId,
+											options.maxLength,
+											opened,
+											closed,
+										);
+										return (
+											<ConsoleRow
+												key={message.id}
+												message={message}
+												isOpen={isOpen}
+												options={options}
+												labels={labels}
+												onToggle={() => {
+													toggleRow(message, isOpen);
+												}}
+											/>
+										);
+									})
+								)}
+							</div>
+							{activeChannel === "log" && !pinned ? (
+								<button type="button" className={classes.jump} onClick={jump}>
+									{labels.jumpToLatest}
+								</button>
+							) : null}
+						</>
 					)}
 				</>
 			) : null}
 		</footer>
 	);
+};
+
+const NotificationRow = ({
+	item,
+	labels,
+	onRemove,
+}: {
+	item: Notification;
+	labels: ConsoleLabels;
+	onRemove?: (id: string) => void;
+}) => {
+	const time = relativeTime(item.created);
+	return (
+		<li className={classes.note}>
+			<div className={classes.noteMain}>
+				<span className={noteDotClass(item.level)} aria-hidden />
+				<div className={classes.noteCopy}>
+					<div className={classes.noteTitleRow}>
+						<span className={classes.noteTitle}>{item.title}</span>
+						{item.source ? (
+							<span className={classes.noteSource}>{item.source}</span>
+						) : null}
+						{time ? <span className={classes.noteTime}>{time}</span> : null}
+					</div>
+					{item.body ? <p className={classes.noteBody}>{item.body}</p> : null}
+				</div>
+			</div>
+			<button
+				type="button"
+				className={classes.noteDelete}
+				aria-label={labels.deleteNotification(item.title)}
+				onClick={() => {
+					onRemove?.(item.id);
+				}}
+			>
+				<X size={14} strokeWidth={1.65} aria-hidden />
+			</button>
+		</li>
+	);
+};
+
+const noteDotClass = (level: Notification["level"]): string => {
+	if (level === "warn") {
+		return `${classes.noteDot} ${classes.noteDotWarn}`;
+	}
+	if (level === "error") {
+		return `${classes.noteDot} ${classes.noteDotError}`;
+	}
+	return classes.noteDot;
 };
 
 const ConsoleRow = ({

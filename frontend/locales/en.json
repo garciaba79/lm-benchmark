@@ -44,7 +44,15 @@
 		"collapseBlock": "Collapse message",
 		"jumpToLatest": "Jump to latest",
 		"empty": "No messages.",
-		"clearNeedsSection": "Choose Info or Errors. Clear All clears every section."
+		"clearNeedsSection": "Choose Info or Errors. Clear All clears every section.",
+		"log": "Log",
+		"notifications": "Notifications",
+		"channel": "Console channel",
+		"clearNotifications": "Clear all",
+		"emptyNotifications": "No notifications.",
+		"deleteNotification": "Delete notification: {{title}}",
+		"unseenOne": "{{count}} unseen notification",
+		"unseen": "{{count}} unseen notifications"
 	},
 	"pages": {
 		"placeholder": "This page is not built yet.",

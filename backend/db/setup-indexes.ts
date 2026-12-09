@@ -22,6 +22,8 @@
  * settings stores one document named app. The unique key is name.
  * events stores console lines worth keeping. Live ticks are not written.
  * A dismissed event stays in the collection and is hidden from the console.
+ * notifications stores one completion or failure row per real command.
+ * A dry run does not write one. The user deletes a row.
  * Every document stores its UUID in `_id`. MongoDB's built-in `_id` index
  * is the unique lookup. A new insert sets `_id`. A replace keeps it.
  */
@@ -41,6 +43,7 @@ export const collections = {
 	evaluations: "evaluations",
 	jobs: "jobs",
 	events: "events",
+	notifications: "notifications",
 	meta: "meta",
 	settings: "settings",
 } as const;
@@ -123,6 +126,13 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 			{ key: { time: 1, _id: 1 }, name: "time_id" },
 			{ key: { dismissed: 1, time: -1 }, name: "dismissed_time" },
 			{ key: { jobId: 1, time: 1 }, name: "job_time" },
+		],
+	},
+	{
+		name: collections.notifications,
+		indexes: [
+			{ key: { created: -1 }, name: "created_desc" },
+			{ key: { seen: 1 }, name: "seen" },
 		],
 	},
 	{

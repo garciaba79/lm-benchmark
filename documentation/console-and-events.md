@@ -80,6 +80,10 @@ Info dismisses `info` and `debug`. Errors dismisses `warn` and `error`. All dism
 | `GET /api/jobs/current` | The job running in this API process, or `{ "job": null }`. |
 | `POST /api/jobs` | Starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in this process. Returns 202. A type that is already running returns that job. |
 | `POST /api/jobs/cancel` | Cancels a job in this process. An optional body is `{ "id": "..." }`. |
+| `GET /api/notifications` | The newest notification rows. `limit` defaults to 50 and stops at 200. Newest first. |
+| `POST /api/notifications/seen` | `{ "ids": ["..."] }` marks those rows seen. An empty body marks every unseen row. |
+| `POST /api/notifications/clear` | Deletes every notification row. |
+| `DELETE /api/notifications/:id` | Deletes one notification row. |
 
 The stream uses Hono `streamSSE` (`writeSSE`, `sleep`, `onAbort`). Frames use the default event name `message`. On connect the handler subscribes first, replays recent kept rows, then polls. `Last-Event-ID` resumes from the stored row with that id when the row is still there. A named id that is no longer stored replays a shorter recent list. An empty replay sets the poll cursor to the current time.
 
@@ -129,16 +133,23 @@ The settings document holds one `console` object. `parseStoredSettings` fills a 
 
 `ConsoleHost` copies these into the component options after resolving `match`. `filter` stays a separate prop.
 
-## Notifications (planned)
+## Notifications
 
-The notifications channel in [console.md](console.md) is not built. Nothing in the services writes a notification row, and `Console` does not take the notification props yet. The plan is:
+The notifications channel in [console.md](console.md) is a second list. It is not mixed with the process log.
 
 A `notifications` collection holds `_id` (UUID), `created` (ISO date), `level` (`info`, `success`, `warn`, or `error`), `title`, optional `body`, optional `source`, and `seen` (boolean, default false). Indexes are `created` descending and `seen`.
 
-A service inserts one row when an important unit finishes or fails. The moments are a models refresh, a scenarios catalog update, and a benchmark or evaluation that finishes, is interrupted, or fails. The insert uses the existing service layer. It is one write after the unit, not a new process.
+A command writes one row when the whole run finishes, is interrupted, or fails. It does not write one row per benchmark unit or evaluation batch. The moments are:
 
-A read returns the newest 50 rows. The app maps each row with `toNotification` and passes the list and `unseenCount` to the console. Pure helpers (`toNotification`, `unseenCount`, `markSeen`, `removeNotification`, `clearAll`) and an optional `useNotifications` hook live outside the console and outside the database layer. The hook only keeps the in-memory list.
+- models refresh finished (`N models updated`), interrupted, or failed
+- scenarios catalog updated (`N scenarios added or changed`), interrupted, or failed
+- benchmark finished, interrupted, or failed, with the scenario when one was requested and a short result count or reason
+- evaluation finished, interrupted, or failed, with the scenario when one was requested and a short score count or reason
 
-On load, the app fetches the rows and hands them to the console. After a write it refetches or appends. `onMarkSeen` updates `seen`. `onRemoveNotification` deletes one row. `onClearNotifications` deletes them all. The badge is `unseenCount`. It drops when the user opens the notifications view or marks rows seen. It does not drop because new log lines arrive. Rows stay until the user deletes them.
+A dry run still prints its plan and any problems. It does not insert a notification. The job document can still be recorded. `pnpm import-data` does not write a notification. The scenario status refresh inside a benchmark does not write a second scenarios row. The insert is one write in the service after the real work path. A failed insert is logged and does not fail the command.
 
-No new settings are required for that first version.
+A read returns the newest 50 rows. `ConsoleHost` maps each row with `toNotification` and passes the list and `unseenCount` to the console. Pure helpers (`toNotification`, `unseenCount`, `markSeen`, `removeNotification`, `clearAll`, `filterByLevel`) live in `frontend/lib/notifications.ts`. `useNotifications` only keeps the in-memory list. Neither imports the database.
+
+On load, and about every three seconds, the host fetches the rows. `onMarkSeen` updates `seen`. `onRemoveNotification` deletes one row. `onClearNotifications` deletes them all. The badge is `unseenCount`. It drops when the user opens the notifications view. It does not drop because new log lines arrive. Rows stay until the user deletes them.
+
+No new settings are required for this version.

@@ -147,6 +147,8 @@ The React app has a console along the bottom. It only displays what it is given.
 
 The console component is presentational. The app passes messages, status, and options. Settings stores the console theme, height, and the other display options. Clear marks kept rows as dismissed and removes the browser cache of those lines. The rows and the job documents stay.
 
+A second list in the same panel holds short completion and failure notifications. The log and that list are never mixed. A real `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, or `pnpm evaluate` writes one row when the whole command finishes, is interrupted, or fails. A dry run does not. The rows stay until the user deletes them. An unseen count sits next to the Console label and clears when that list is opened.
+
 `POST /api/jobs` starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in the API process. A second start of one that is already running returns that job. `POST /api/jobs/cancel` cancels a job running in that process.
 
 ## Usual workflow

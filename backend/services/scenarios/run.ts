@@ -1,8 +1,15 @@
 import { helperStore, jobStore, scenarioStore } from "../../db/store.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
-import { type JobHandle, JobType, startJob } from "../process/job.js";
+import { recordNotification } from "../notifications/record.js";
+import {
+	type JobControl,
+	type JobHandle,
+	JobType,
+	startJob,
+} from "../process/job.js";
 import { activateSettings } from "../settings/runtime.js";
+import type { CatalogWrite } from "../storage/scenarioFiles.js";
 import { errorText } from "../utils.js";
 import { assembleScenario } from "./assemble.js";
 import { completionFromMtimes } from "./completion.js";
@@ -16,32 +23,55 @@ export type ScenariosOptions = {
 };
 
 export function run(options: ScenariosOptions = {}): JobHandle {
-	return startJob((log) => execute(options, log), {
-		type: JobType.Scenarios,
-		jobs: jobStore(),
-		dryRun: options.dryRun === true,
-	});
+	return startJob(
+		async (log, control) => {
+			try {
+				const outcome = await execute(options, log);
+				if (!outcome) {
+					return;
+				}
+				await recordScenarioOutcome(outcome, control, log);
+			} catch (error) {
+				if (options.dryRun !== true) {
+					await recordNotification(
+						{
+							level: "error",
+							title: messages.notifications.scenariosFailed,
+							source: "scenarios",
+							body: errorText(error),
+						},
+						log,
+					);
+				}
+				throw error;
+			}
+		},
+		{
+			type: JobType.Scenarios,
+			jobs: jobStore(),
+			dryRun: options.dryRun === true,
+		},
+	);
 }
 
 export async function execute(
 	options: ScenariosOptions,
 	log: (line: string) => void,
-): Promise<void> {
+): Promise<CatalogWrite | null> {
 	await activateSettings();
 	if (options.dryRun) {
 		log(
 			messages.scenarios.dryRun(config.paths.scenariosDir, helperSummaryUrl()),
 		);
-		return;
+		return null;
 	}
 	const scenarios = scenarioStore();
 	if (!(await scenarios.scenariosDirectoryExists())) {
 		log(messages.scenarios.folderMissing(config.paths.scenariosDir));
-		await writeScenarioFiles(scenariosJson([]), null, log);
-		return;
+		return writeScenarioFiles(scenariosJson([]), null, log);
 	}
 	const records = await loadScenarioRecords();
-	await writeScenarioFiles(
+	const written = await writeScenarioFiles(
 		scenariosJson(records),
 		scenariosMarkdown(records),
 		log,
@@ -49,6 +79,41 @@ export async function execute(
 	log(messages.scenarios.wroteJson(records.length));
 	await writeHelperSummary(records, log);
 	log(messages.scenarios.defaultMode(config.defaultMode));
+	return written;
+}
+
+async function recordScenarioOutcome(
+	outcome: CatalogWrite,
+	control: JobControl,
+	log: (line: string) => void,
+): Promise<void> {
+	const count = outcome.added + outcome.changed;
+	const removed =
+		outcome.removed > 0
+			? messages.notifications.scenariosLeft(outcome.removed)
+			: null;
+	if (control.aborted()) {
+		const detail = messages.notifications.scenariosUpdated(count);
+		await recordNotification(
+			{
+				level: "warn",
+				title: messages.notifications.scenariosInterrupted,
+				source: "scenarios",
+				body: removed ? `${detail}. ${removed}` : `${detail}.`,
+			},
+			log,
+		);
+		return;
+	}
+	await recordNotification(
+		{
+			level: "success",
+			title: messages.notifications.scenariosUpdated(count),
+			source: "scenarios",
+			body: removed,
+		},
+		log,
+	);
 }
 
 export async function loadScenarioRecords(): Promise<ScenarioRecord[]> {
@@ -89,9 +154,9 @@ async function writeScenarioFiles(
 	json: string,
 	markdown: string | null,
 	log: (line: string) => void,
-): Promise<void> {
+): Promise<CatalogWrite> {
 	try {
-		await scenarioStore().saveScenarioList(json, markdown);
+		return await scenarioStore().saveScenarioList(json, markdown);
 	} catch (error) {
 		log(messages.scenarios.saveFailed(errorText(error)));
 		throw error;

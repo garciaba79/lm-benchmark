@@ -21,16 +21,13 @@ The header is visible whether the panel is open or closed. The toolbar and the l
 | `onClear(section)` | Hide one section. `section` is `info` or `errors`. |
 | `onClearAll` | Hide both sections. |
 | `onLoadBody(id)` | Optional. Called when a row whose body was left off the frame is opened. |
+| `notifications` | Optional. The notification rows, newest first. |
+| `unseenCount` | Optional. How many of those rows have `seen: false`. |
+| `onMarkSeen(ids?)` | Optional. Mark the given ids, or every row, as seen. |
+| `onRemoveNotification(id)` | Optional. Remove one row. |
+| `onClearNotifications` | Optional. Remove every notification row. |
 
-These props are optional and are not implemented yet. They are the planned notifications channel. When the host omits `notifications`, the badge and the Log / Notifications switch stay hidden, and the panel behaves as it does today.
-
-| Planned prop | Role |
-| --- | --- |
-| `notifications` | The notification rows. |
-| `unseenCount` | How many of those rows have `seen: false`. |
-| `onMarkSeen(ids?)` | Mark the given ids, or every row, as seen. |
-| `onRemoveNotification(id)` | Remove one row. |
-| `onClearNotifications` | Remove every notification row. |
+When the host omits `notifications`, the badge and the Log / Notifications switch stay hidden, and the panel behaves as the log only.
 
 ## Messages
 
@@ -55,7 +52,7 @@ Each message has `id`, `timestamp`, `level`, `source`, `kind`, and `text`. Optio
 
 A row with `dismissed` set is not drawn. A row with `bodyOmitted` and no `body` yet calls `onLoadBody` when the user opens it.
 
-## Notifications (planned)
+## Notifications
 
 Notifications are a second list. They are not mixed into `messages`. The shape is:
 
@@ -69,9 +66,7 @@ Notifications are a second list. They are not mixed into `messages`. The shape i
 | `source` | Optional label for where it came from. |
 | `seen` | Whether the user has opened the list or marked it seen. |
 
-The planned row is compact: a level dot, the title, the source, a relative time, the optional body, and a delete control. Info and success use the same green as an ordinary line. Warn uses the warning color. Error uses the error color. The list stays until the host removes a row. Opening the notifications view calls `onMarkSeen` so the badge can clear. The badge does not change because new log lines arrive.
-
-This channel is not in the component yet.
+The row is compact: a level dot, the title, the source, a relative time, the optional body, and a delete control. Info and success use the same green as an ordinary line. Warn uses the warning color. Error uses the error color. Newest rows are at the top. The list stays until the host removes a row. Opening the notifications view calls `onMarkSeen` with the unseen ids so the badge can clear. The badge does not change because new log lines arrive. An empty list shows `labels.emptyNotifications`.
 
 ## Header
 
@@ -88,7 +83,7 @@ Left to right, open or closed:
 | `warn` | amber |
 | `error` | crimson |
 
-The word is whatever string the host passed in `status.word`. A planned unseen badge sits next to the label when `notifications` is supplied and `unseenCount` is greater than zero.
+The word is whatever string the host passed in `status.word`. An unseen badge sits next to the label when `notifications` is supplied and the unseen count is greater than zero.
 
 The short line is the newest non-empty `text` among the lines that pass the filter, cut to `titleLength`.
 
@@ -105,7 +100,7 @@ Copy, Clear, and Clear All sit on the left. The filter sits on the right: Info, 
 | Errors | Shows `warn` and `error`. |
 | Both | Shows every level. Clear does nothing in this state. |
 
-When the planned `notifications` prop is supplied, the toolbar also has a Log / Notifications switch. Log is the default and keeps the controls above. Notifications replaces the log with the notification rows and shows a Clear all control that calls `onClearNotifications`. Copy, Clear, Clear All, and the level filter stay on the Log side.
+When `notifications` is supplied, the toolbar also has a Log / Notifications switch. Log is the default and keeps the controls above. Notifications replaces the log with the notification rows and shows a Clear all control that calls `onClearNotifications`. Copy, Clear, Clear All, and the level filter stay on the Log side.
 
 ## Log
 
@@ -188,6 +183,12 @@ Every string on screen comes from `labels`. The component does not call a transl
 | `expandBlock` / `collapseBlock` | A foldable row. |
 | `jumpToLatest` | The jump control. |
 | `empty` | The empty log, and the header when no line has text. |
+| `log` / `notifications` | The channel switch. |
+| `channel` | The accessible name of that switch. |
+| `clearNotifications` | Clear all on the notifications side. |
+| `emptyNotifications` | The empty notification list. |
+| `deleteNotification(title)` | The accessible name of a row delete control. |
+| `unseen(count)` | The accessible name of the badge. |
 
 ## Helpers
 
@@ -208,4 +209,4 @@ Markdown rendering splits fenced blocks and paragraphs and keys them by their pl
 
 ## What the component does not do
 
-It does not write storage. It does not open a stream. It does not start work. It does not read settings. Clear, Clear All, open, filter, body load, and the planned notification actions are callbacks. The host decides what those callbacks persist.
+It does not write storage. It does not open a stream. It does not start work. It does not read settings. Clear, Clear All, open, filter, body load, and the notification actions are callbacks. The host decides what those callbacks persist.

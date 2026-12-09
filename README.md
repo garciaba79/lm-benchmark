@@ -68,7 +68,9 @@ The settings page is in the React app. Start `pnpm api` from the root package, a
 | [Manual evaluation](documentation/workflow.md) | The same test done by hand in LM Studio |
 | [Manual evaluation instructions](documentation/instructions-prompt.md) | The prompt to paste if you score a batch yourself |
 | [MongoDB](documentation/mongodb.md) | Collections, indexes, and document shapes |
-| [Console](documentation/console.md) | The bottom panel, what it shows, and the event feed |
+| [Console](documentation/console.md) | The pure console panel: messages, options, and folding |
+| [Event system](documentation/event-system.md) | The reusable event feed: publish, keep versus live, and the stream |
+| [Console and events](documentation/console-and-events.md) | How this app hosts the console and stores events |
 | [MongoDB setup](documentation/mongodb-setup.md) | How to start the database |
 | [Short summary](documentation/summary-app.md) | A one-page description of the app |
 | [Changelog](CHANGELOG.md) | What changed |

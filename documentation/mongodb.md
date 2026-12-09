@@ -34,6 +34,7 @@ The index script loads `.env` from the repository root when `MONGODB_URI` is not
 | `evaluations` | One judge conversation per scenario, judge, and date | `scenario_judge_unique` on `scenario`, `model`, and `updated` (unique) |
 | `jobs` | One workflow run | `state_created` on `state` and `created`, `type_state_created` on `type`, `state`, and `created`, `created_desc` on `created` |
 | `events` | Console lines worth keeping | `time_id` on `time` and `_id`, `dismissed_time` on `dismissed` and `time`, `job_time` on `jobId` and `time` |
+| `notifications` | One completion or failure for a real command | `created_desc` on `created`, `seen` on `seen` |
 | `meta` | Catalog helper and the latest hardware snapshot | `name_unique` on `name` (unique) |
 | `settings` | One application settings document named `app` | `name_unique` on `name` (unique) |
 
@@ -53,6 +54,7 @@ Wipe the database, run `npx tsx backend/db/setup-indexes.ts`, then `pnpm import-
 - **evaluations.** One evaluation conversation per scenario, model, and `updated` time. A finished batch inserts a new document. `results` is a list of `{ scenario, key, created }` pointing at the result snapshots that were scored. The write is refused when that list is missing or a listed model has no result. Imported conversations may have no `results` list. A later service write does not replace them. New documents store `provider` next to the model id. Older documents are left unchanged.
 - **jobs.** One document per `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`, or `pnpm import-data` run, including a dry run. `_id` is the run id. The fields include `type`, `state`, `scenario`, `dry_run`, `progress`, and `cancelReason`. `progress` is the latest model, scenario, unit, and label. It is replaced in place.
 - **events.** One kept console line. Live progress is not written here. The fields are `jobId`, `time`, `level`, `source`, `kind`, `summary`, `body`, `stack`, and `dismissed`. Clear marks `dismissed` and leaves the row. Console reads skip dismissed rows. How this app uses the collection is in [console-and-events.md](console-and-events.md).
+- **notifications.** One short completion or failure for a whole `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, or `pnpm evaluate` command. A dry run does not write a row. The fields are `created`, `level` (`info`, `success`, `warn`, or `error`), `title`, optional `body`, optional `source`, and `seen`. The user can delete one row or all of them. Rows are not dismissed in place.
 - **meta.** The catalog helper, the catalog marker, and the hardware snapshot. `name` is unique. Those documents are named `scenarios_helper`, `scenario_catalog`, and `hardware`.
 - **settings.** One document named `app`. It stores appearance, language, the console options, the evaluation provider and limits, one model and encrypted API key per cloud provider, the LM Studio address, token, evaluation model, and summary model, and the benchmark numbers. `pnpm import-data` does not read or write this collection. The public snapshot omits the secrets.
 

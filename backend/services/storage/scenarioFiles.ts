@@ -22,7 +22,16 @@ export type ScenarioStorage = {
 	readModelsJson(): Promise<unknown>;
 	readScenariosJson(): Promise<unknown>;
 	resultMtimeMs(scenarioId: string, modelKey: string): Promise<number | null>;
-	saveScenarioList(json: string, markdown: string | null): Promise<void>;
+	saveScenarioList(
+		json: string,
+		markdown: string | null,
+	): Promise<CatalogWrite>;
+};
+
+export type CatalogWrite = {
+	added: number;
+	changed: number;
+	removed: number;
 };
 
 const questionFile = /^question\d+\.md$/i;
@@ -82,6 +91,7 @@ export const fileScenarioStorage: ScenarioStorage = {
 		return statSync(filePath).mtimeMs;
 	},
 	async saveScenarioList(json, markdown) {
+		const previous = readStoredCatalog();
 		const pending: PendingWrite[] = [];
 		try {
 			pending.push(
@@ -101,6 +111,7 @@ export const fileScenarioStorage: ScenarioStorage = {
 			}
 			throw error;
 		}
+		return catalogDelta(previous, json);
 	},
 };
 
@@ -143,6 +154,79 @@ function idParts(scenarioId: string): string[] {
 		throw new Error(messages.helper.invalidScenario(scenarioId));
 	}
 	return parts;
+}
+
+function readStoredCatalog(): unknown {
+	if (!existsSync(config.paths.scenariosJson)) {
+		return null;
+	}
+	try {
+		return JSON.parse(readFileSync(config.paths.scenariosJson, "utf8"));
+	} catch {
+		return null;
+	}
+}
+
+function catalogDelta(previous: unknown, json: string): CatalogWrite {
+	let parsed: unknown = null;
+	try {
+		parsed = JSON.parse(json);
+	} catch {
+		return { added: 0, changed: 0, removed: 0 };
+	}
+	const next = catalogFingerprints(parsed);
+	const prior = catalogFingerprints(previous);
+	let added = 0;
+	let changed = 0;
+	for (const [id, fingerprint] of next) {
+		const before = prior.get(id);
+		if (before === undefined) {
+			added += 1;
+			continue;
+		}
+		if (before !== fingerprint) {
+			changed += 1;
+		}
+	}
+	let removed = 0;
+	for (const id of prior.keys()) {
+		if (!next.has(id)) {
+			removed += 1;
+		}
+	}
+	return { added, changed, removed };
+}
+
+function catalogFingerprints(value: unknown): Map<string, string> {
+	const rows = new Map<string, string>();
+	if (!Array.isArray(value)) {
+		return rows;
+	}
+	for (const item of value) {
+		if (!isPlainRecord(item)) {
+			continue;
+		}
+		const scenario = item.scenario;
+		if (typeof scenario !== "string" || !scenario) {
+			continue;
+		}
+		rows.set(
+			scenario,
+			JSON.stringify({
+				name: item.name ?? "",
+				description: item.description ?? "",
+				ready: item.ready === true,
+				status: item.status ?? "",
+				mode: item.mode ?? "",
+				last_run: item.last_run ?? null,
+			}),
+		);
+	}
+	return rows;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function readJson(filePath: string): unknown {

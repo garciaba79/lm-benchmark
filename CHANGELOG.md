@@ -2,6 +2,12 @@
 
 ## 2026-12-08
 
+### Notifications
+
+The console has a second list for short completion and failure messages. A badge next to the Console label shows how many are unseen. Log stays the default. Notifications shows the rows, a delete control on each row, and Clear all. Opening that list marks the rows seen. The rows stay until the user deletes them. The process log is unchanged.
+
+A real `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, or `pnpm evaluate` writes one row when the whole command finishes, is interrupted, or fails. A dry run still prints its plan and does not write a row. `pnpm import-data` does not write one. The rows live in the `notifications` collection. `pnpm api` serves the list, mark-seen, delete, and clear.
+
 ### Console
 
 The bottom panel is a console. It is closed until opened. Its theme and height are independent of the app theme. The default theme is dark and the log area defaults to 280px. Copy, Clear, and Clear All sit in the toolbar. Clear removes the Info section or the Errors section, whichever filter is selected, and it is disabled while Both is selected. Clear All clears both sections. Info includes info and debug. Errors includes warnings and errors.

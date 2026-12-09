@@ -15,7 +15,10 @@ import {
 	asScenarioStatus,
 } from "../../shared/types/scenario.js";
 import { fileRunStorage } from "../services/storage/runFiles.js";
-import { fileScenarioStorage } from "../services/storage/scenarioFiles.js";
+import {
+	type CatalogWrite,
+	fileScenarioStorage,
+} from "../services/storage/scenarioFiles.js";
 import { getDb } from "./connection.js";
 import { findNewest, pickNewestBy, versionMillis } from "./current.js";
 import { insertNewDocument, replaceNamed } from "./documentId.js";
@@ -126,10 +129,12 @@ export const mongoScenarioStorage = {
 	async saveScenarioList(
 		json: string,
 		_markdown: string | null,
-	): Promise<void> {
+	): Promise<CatalogWrite> {
 		const records = catalogRecords(json);
 		const db = await getDb();
 		const scenarios = db.collection(collections.scenarios);
+		let added = 0;
+		let changed = 0;
 		for (const [position, record] of records.entries()) {
 			const inputs = await fileRunStorage.loadInputs(record.scenario);
 			const replacement: CatalogFields = {
@@ -155,6 +160,11 @@ export const mongoScenarioStorage = {
 					})
 				: null;
 			if (!current || !stored || !sameScenarioDefinition(stored, definition)) {
+				if (current) {
+					changed += 1;
+				} else {
+					added += 1;
+				}
 				await insertNewDocument(scenarios, {
 					...carriedFields(current),
 					...replacement,
@@ -163,12 +173,23 @@ export const mongoScenarioStorage = {
 				});
 				continue;
 			}
+			if (surfaceChanged(current, replacement)) {
+				changed += 1;
+			}
 			await scenarios.updateOne(
 				{ _id: current._id },
 				{ $set: { ...replacement, ...labels } },
 			);
 		}
 		const ids = records.map((record) => record.scenario);
+		const listed = new Set(ids);
+		const catalogIds = await scenarios.distinct("scenario", { catalog: true });
+		let removed = 0;
+		for (const id of catalogIds) {
+			if (typeof id === "string" && id && !listed.has(id)) {
+				removed += 1;
+			}
+		}
 		await scenarios.updateMany(
 			{ catalog: true, scenario: { $nin: ids } },
 			{ $set: { catalog: false } },
@@ -176,6 +197,7 @@ export const mongoScenarioStorage = {
 		await replaceNamed(db.collection(collections.meta), catalogMarker, {
 			saved_at: new Date().toISOString(),
 		});
+		return { added, changed, removed };
 	},
 };
 
@@ -240,6 +262,21 @@ function versionCreated(current: unknown): string {
 		return new Date(Date.parse(created) + 1).toISOString();
 	}
 	return created;
+}
+
+function surfaceChanged(
+	current: Record<string, unknown>,
+	next: CatalogFields,
+): boolean {
+	const lastRun = text(current.last_run) || null;
+	return (
+		text(current.name) !== next.name ||
+		text(current.description) !== next.description ||
+		(current.ready === true) !== next.ready ||
+		(text(current.status) || "none") !== next.status ||
+		text(current.mode) !== next.mode ||
+		lastRun !== next.last_run
+	);
 }
 
 function text(value: unknown): string {

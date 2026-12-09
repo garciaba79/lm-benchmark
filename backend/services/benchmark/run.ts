@@ -3,6 +3,10 @@ import { helperStore, jobStore, runStore } from "../../db/store.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
 import {
+	notificationDetail,
+	recordNotification,
+} from "../notifications/record.js";
+import {
 	cancelJob,
 	type JobControl,
 	type JobHandle,
@@ -84,6 +88,17 @@ export function run(options: RunOptions = {}): JobHandle {
 		async (log, control) => {
 			if (busy) {
 				log(messages.run.alreadyRunning);
+				if (options.dryRun !== true) {
+					await recordNotification(
+						{
+							level: "error",
+							title: messages.notifications.benchmarkFailed,
+							source: "benchmark",
+							body: messages.run.alreadyRunning,
+						},
+						log,
+					);
+				}
 				throw new Error(messages.run.alreadyRunning);
 			}
 			busy = true;
@@ -98,7 +113,24 @@ export function run(options: RunOptions = {}): JobHandle {
 					log(errorText(error));
 					throw error;
 				}
-				await execute(options, log, control);
+				const outcome = await execute(options, log, control);
+				await recordBenchmarkOutcome(outcome, control, log);
+			} catch (error) {
+				if (options.dryRun !== true) {
+					await recordNotification(
+						{
+							level: "error",
+							title: messages.notifications.benchmarkFailed,
+							source: "benchmark",
+							body: notificationDetail(
+								options.scenario ?? null,
+								errorText(error),
+							),
+						},
+						log,
+					);
+				}
+				throw error;
 			} finally {
 				busy = false;
 				release?.();
@@ -113,11 +145,17 @@ export function run(options: RunOptions = {}): JobHandle {
 	);
 }
 
+type BenchmarkOutcome = {
+	dry: boolean;
+	saved: number;
+	scenario: string | null;
+};
+
 async function execute(
 	options: RunOptions,
 	log: Log,
 	control: JobControl,
-): Promise<void> {
+): Promise<BenchmarkOutcome> {
 	const started = Date.now();
 	const dryRun = options.dryRun === true;
 	const forceMode = options.forceMode ?? config.forceMode;
@@ -148,6 +186,7 @@ async function execute(
 	}
 
 	const touched = new Set<string>();
+	let saved = 0;
 	const ramUpdates = new Map<string, RamUpdate>();
 	let modelIsLoaded = false;
 	try {
@@ -256,6 +295,7 @@ async function execute(
 				);
 				log(messages.run.wroteTranscript(fileName));
 				touched.add(item.name);
+				saved += 1;
 				scenarioStats.push(
 					modelStatRecord(
 						model,
@@ -305,6 +345,48 @@ async function execute(
 	if (control.aborted()) {
 		log(messages.run.cancelled);
 	}
+	return {
+		dry: dryRun,
+		saved,
+		scenario: options.scenario ?? null,
+	};
+}
+
+async function recordBenchmarkOutcome(
+	outcome: BenchmarkOutcome,
+	control: JobControl,
+	log: Log,
+): Promise<void> {
+	if (outcome.dry) {
+		return;
+	}
+	if (control.aborted()) {
+		await recordNotification(
+			{
+				level: "warn",
+				title: messages.notifications.benchmarkInterrupted,
+				source: "benchmark",
+				body: notificationDetail(
+					outcome.scenario,
+					messages.notifications.stoppedAfterResults(outcome.saved),
+				),
+			},
+			log,
+		);
+		return;
+	}
+	await recordNotification(
+		{
+			level: "success",
+			title: messages.notifications.benchmarkCompleted,
+			source: "benchmark",
+			body: notificationDetail(
+				outcome.scenario,
+				messages.notifications.resultsSaved(outcome.saved),
+			),
+		},
+		log,
+	);
 }
 
 async function readRequired(

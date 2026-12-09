@@ -72,4 +72,11 @@ export type ConsoleLabels = {
 	expand: string;
 	collapse: string;
 	clearNeedsSection: string;
+	log: string;
+	notifications: string;
+	channel: string;
+	clearNotifications: string;
+	emptyNotifications: string;
+	deleteNotification: (title: string) => string;
+	unseen: (count: number) => string;
 };

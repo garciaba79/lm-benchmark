@@ -87,6 +87,39 @@ export const messages = {
 		expectedRange: (name: string, min: number, max: number) =>
 			`${name} must be from ${min} to ${max}.`,
 	},
+	notifications: {
+		modelsUpdated: (count: number) =>
+			`${count} ${count === 1 ? "model" : "models"} updated`,
+		modelsFailed: "Models update failed",
+		modelsInterrupted: "Models update interrupted",
+		stoppedBeforeSave: "Stopped before the catalog was saved.",
+		savedBeforeStop: (count: number) =>
+			`${count} ${count === 1 ? "model was" : "models were"} saved before it stopped.`,
+		scenariosUpdated: (count: number) =>
+			`${count} ${count === 1 ? "scenario" : "scenarios"} added or changed`,
+		scenariosFailed: "Scenarios update failed",
+		scenariosInterrupted: "Scenarios update interrupted",
+		scenariosLeft: (count: number) =>
+			`${count} ${count === 1 ? "scenario" : "scenarios"} left the catalog.`,
+		benchmarkCompleted: "Benchmark completed",
+		benchmarkFailed: "Benchmark failed",
+		benchmarkInterrupted: "Benchmark interrupted",
+		resultsSaved: (count: number) =>
+			`${count} ${count === 1 ? "result" : "results"} saved.`,
+		stoppedAfterResults: (count: number) =>
+			`Stopped after ${count} ${count === 1 ? "result" : "results"}.`,
+		evaluationCompleted: "Evaluation completed",
+		evaluationFailed: "Evaluation failed",
+		evaluationInterrupted: "Evaluation interrupted",
+		modelsScored: (count: number) =>
+			`${count} ${count === 1 ? "model" : "models"} scored.`,
+		stoppedAfterScores: (count: number) =>
+			`Stopped after ${count} ${count === 1 ? "model was" : "models were"} scored.`,
+		recordFailed: (error: string) => `Failed to record notification: ${error}`,
+		invalidBody: "The notification request was not recognized.",
+		notFound: "That notification is not available.",
+		storageUnavailable: "Notification storage is unavailable.",
+	},
 	events: {
 		invalidBody: "The console request was not recognized.",
 		notFound: "That console event is not available.",

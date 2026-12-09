@@ -77,6 +77,11 @@ export type {
 	ModelSnapshot,
 } from "./model.js";
 export type {
+	NotificationDocument,
+	NotificationLevel,
+} from "./notification.js";
+export { notificationLevels } from "./notification.js";
+export type {
 	ResultDocument,
 	TranscriptMessage,
 } from "./result.js";

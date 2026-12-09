@@ -4,6 +4,10 @@ import { isRecord, keyedRecords } from "../benchmark/records.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
 import {
+	notificationDetail,
+	recordNotification,
+} from "../notifications/record.js";
+import {
 	cancelJob,
 	type JobControl,
 	type JobHandle,
@@ -58,6 +62,11 @@ export function run(options: EvaluateOptions = {}): JobHandle {
 		async (log, control) => {
 			if (busy) {
 				log(messages.evaluate.alreadyRunning);
+				await recordEvaluateFailure(
+					options,
+					messages.evaluate.alreadyRunning,
+					log,
+				);
 				throw new Error(messages.evaluate.alreadyRunning);
 			}
 			busy = true;
@@ -72,7 +81,11 @@ export function run(options: EvaluateOptions = {}): JobHandle {
 					log(errorText(error));
 					throw error;
 				}
-				await execute(options, log, control);
+				const outcome = await execute(options, log, control);
+				await recordEvaluateOutcome(outcome, control, log);
+			} catch (error) {
+				await recordEvaluateFailure(options, errorText(error), log);
+				throw error;
 			} finally {
 				busy = false;
 				release?.();
@@ -87,11 +100,17 @@ export function run(options: EvaluateOptions = {}): JobHandle {
 	);
 }
 
+type EvaluateOutcome = {
+	dry: boolean;
+	scored: number;
+	scenario: string | null;
+};
+
 async function execute(
 	options: EvaluateOptions,
 	log: Log,
 	control: JobControl,
-): Promise<void> {
+): Promise<EvaluateOutcome> {
 	const settings = await activateSettings();
 	const batchSize = options.batchSize ?? settings.document.evaluation.batchSize;
 	if (!Number.isInteger(batchSize) || batchSize < 1) {
@@ -107,12 +126,14 @@ async function execute(
 	}
 	const judge = await prepareJudge(dryRun, log);
 	const scenarios = await selectScenarios(options.scenario, log);
+	const scenarioId = options.scenario ?? null;
 	if (scenarios.length === 0) {
 		log(messages.evaluate.noScenarios);
-		return;
+		return { dry: dryRun, scored: 0, scenario: scenarioId };
 	}
 	log(messages.evaluate.scenariosToProcess(scenarios.length));
 	let prepared = false;
+	let scored = 0;
 	try {
 		if (!dryRun) {
 			prepared = true;
@@ -131,7 +152,7 @@ async function execute(
 			});
 			log(messages.evaluate.scenarioHeader(scenario.id));
 			try {
-				const stop = await evaluateScenario(
+				const step = await evaluateScenario(
 					scenario,
 					judge,
 					batchSize,
@@ -140,7 +161,8 @@ async function execute(
 					control,
 					log,
 				);
-				if (stop) {
+				scored += step.scored;
+				if (step.stop) {
 					break;
 				}
 			} catch (error) {
@@ -167,6 +189,7 @@ async function execute(
 		);
 		log(messages.evaluate.usageTotalTokens(grouped(stats.total_tokens)));
 	}
+	return { dry: dryRun, scored, scenario: scenarioId };
 }
 
 async function evaluateScenario(
@@ -177,24 +200,24 @@ async function evaluateScenario(
 	dryRun: boolean,
 	control: JobControl,
 	log: Log,
-): Promise<boolean> {
+): Promise<{ stop: boolean; scored: number }> {
 	const directory = scenario.directory;
 	if (control.aborted()) {
-		return true;
+		return { stop: true, scored: 0 };
 	}
 	if (!(await storage.exists(directory, "models.json"))) {
 		log(messages.evaluate.noModelsJson(directory));
-		return false;
+		return { stop: false, scored: 0 };
 	}
 	const models = keyedRecords(await storage.readJson(directory, "models.json"));
 	if (models.length === 0) {
 		log(messages.evaluate.emptyModelsJson(directory));
-		return false;
+		return { stop: false, scored: 0 };
 	}
 	const resultFiles = await collectResultFiles(directory, models);
 	if (resultFiles.length === 0) {
 		log(messages.evaluate.noResultFiles(directory));
-		return false;
+		return { stop: false, scored: 0 };
 	}
 
 	const orderedKeys = resultFiles.map((file) => file.key);
@@ -239,16 +262,17 @@ async function evaluateScenario(
 				log,
 			);
 		}
-		return control.aborted();
+		return { stop: control.aborted(), scored: 0 };
 	}
 
 	log(messages.evaluate.evaluating(missing.length, batchSize));
 	// Files change only after a batch succeeds, including a --force run.
 	const instructions = await storage.readInstructions();
 	const totalBatches = Math.ceil(missing.length / batchSize);
+	let scored = 0;
 	for (let index = 0; index < missing.length; index += batchSize) {
 		if (control.aborted()) {
-			return true;
+			return { stop: true, scored };
 		}
 		const batchNumber = Math.floor(index / batchSize) + 1;
 		const batchKeys = missing.slice(index, index + batchSize);
@@ -293,12 +317,73 @@ async function evaluateScenario(
 			ledger.consume(),
 			log,
 		);
+		scored += batchKeys.length;
 		log(messages.evaluate.batchComplete(batchNumber));
 	}
 	if (dryRun) {
 		log(messages.evaluate.dryRunSkipFiles);
 	}
-	return control.aborted();
+	return { stop: control.aborted(), scored };
+}
+
+function evaluateIsDry(options: EvaluateOptions): boolean {
+	return options.dryRun === true || config.evalDryRun;
+}
+
+async function recordEvaluateOutcome(
+	outcome: EvaluateOutcome,
+	control: JobControl,
+	log: Log,
+): Promise<void> {
+	if (outcome.dry) {
+		return;
+	}
+	if (control.aborted()) {
+		await recordNotification(
+			{
+				level: "warn",
+				title: messages.notifications.evaluationInterrupted,
+				source: "evaluate",
+				body: notificationDetail(
+					outcome.scenario,
+					messages.notifications.stoppedAfterScores(outcome.scored),
+				),
+			},
+			log,
+		);
+		return;
+	}
+	await recordNotification(
+		{
+			level: "success",
+			title: messages.notifications.evaluationCompleted,
+			source: "evaluate",
+			body: notificationDetail(
+				outcome.scenario,
+				messages.notifications.modelsScored(outcome.scored),
+			),
+		},
+		log,
+	);
+}
+
+async function recordEvaluateFailure(
+	options: EvaluateOptions,
+	reason: string,
+	log: Log,
+): Promise<void> {
+	if (evaluateIsDry(options)) {
+		return;
+	}
+	await recordNotification(
+		{
+			level: "error",
+			title: messages.notifications.evaluationFailed,
+			source: "evaluate",
+			body: notificationDetail(options.scenario ?? null, reason),
+		},
+		log,
+	);
 }
 
 async function requestEvaluation(

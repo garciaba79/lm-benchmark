@@ -30,9 +30,10 @@ import { getDb } from "../../db/connection.js";
 import { withDocumentId } from "../../db/documentId.js";
 import { isRecord, parseJson } from "../../db/documents.js";
 import { collections, ensureIndexes } from "../../db/setup-indexes.js";
+import { jobStore } from "../../db/store.js";
 import { evaluationSection } from "../benchmark/transcriptView.js";
 import { config } from "../config.js";
-import { type JobHandle, startJob } from "../process/job.js";
+import { type JobHandle, JobType, startJob } from "../process/job.js";
 import { safeFilename } from "../scenarios/names.js";
 import { fileRunStorage } from "../storage/runFiles.js";
 import { fileScenarioStorage } from "../storage/scenarioFiles.js";
@@ -95,12 +96,19 @@ const dateRule =
 	"Evaluations match results by scenario, local model key, and local calendar day (YYYY-MM-DD). Full timestamps are not compared.";
 
 export function run(options: ImportOptions = {}): JobHandle {
-	return startJob(async (log) => {
-		const report = await importLibrary(options, log);
-		for (const line of reportLines(report)) {
-			log(line);
-		}
-	});
+	return startJob(
+		async (log) => {
+			const report = await importLibrary(options, log);
+			for (const line of reportLines(report)) {
+				log(line);
+			}
+		},
+		{
+			type: JobType.Import,
+			jobs: jobStore(),
+			dryRun: options.dryRun === true,
+		},
+	);
 }
 
 export async function importLibrary(

@@ -118,10 +118,17 @@ async function execute(
 			prepared = true;
 			await judge.prepare();
 		}
-		for (const scenario of scenarios) {
-			if (control.aborted()) {
+		for (let index = 0; index < scenarios.length; index += 1) {
+			const scenario = scenarios[index];
+			if (!scenario || control.aborted()) {
 				break;
 			}
+			control.progress({
+				scenario: scenario.id,
+				unit: index + 1,
+				total: scenarios.length,
+				label: scenario.id,
+			});
 			log(messages.evaluate.scenarioHeader(scenario.id));
 			try {
 				const stop = await evaluateScenario(

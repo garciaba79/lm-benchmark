@@ -4,7 +4,7 @@ How to run the shells, how the question folders are laid out, and where the runs
 
 ## Setup
 
-- Node.js and pnpm 12.25.1. `package.json` sets `"packageManager": "pnpm@12.25.1"`.
+- Node.js and pnpm 12.25.1. The root `package.json` sets `"packageManager": "pnpm@12.25.1"`.
 - MongoDB. Start it and create the indexes with [mongodb-setup.md](mongodb-setup.md).
 - LM Studio, with the local server running. The default address is `http://localhost:1234`.
 - A cloud API key when you want scores.
@@ -17,11 +17,40 @@ pnpm install
 
 Copy `.env.example` to `.env`. The package scripts load that file. It holds the MongoDB connection. Cloud API keys, the LM Studio address, the evaluation provider, and benchmark numbers are saved on the Settings page. Paths, prompts, and shell flags stay in `backend/services/config.ts`.
 
-`pnpm-workspace.yaml` allows the `esbuild` install script, which `tsx` needs. pnpm 12 skips dependency install scripts unless they are allowed.
+`pnpm-workspace.yaml` includes the `frontend` package and allows the `esbuild` install script, which `tsx` needs. pnpm 12 skips dependency install scripts unless they are allowed. `pnpm install` from the repository root installs both packages.
+
+## Packages
+
+The app has two `package.json` files. Each one owns its own commands.
+
+| Package | File | What its commands cover |
+| --- | --- | --- |
+| `lm-benchmark` | `package.json` | The backend and the project. Shells, the API, lint, format, and the backend typecheck. |
+| `frontend` | `frontend/package.json` | The React app. The dev server, the production build, and the preview server. |
+
+Run a root command from the repository root. Run a frontend command from `frontend/`, or from the root as `pnpm --dir frontend <script>`.
+
+Root commands:
+
+| Command | What it does |
+| --- | --- |
+| `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`, `pnpm import-data`, `pnpm api` | The shells. Details are in the next section. |
+| `pnpm models:test`, `pnpm scenarios:test`, `pnpm benchmark:test`, `pnpm evaluate:test` | The same shells with `.env.test`. |
+| `pnpm lint`, `pnpm lint:fix`, `pnpm format` | Biome. The check covers `backend/`, `frontend/`, `shared/`, and `tests/`. |
+| `pnpm typecheck` | Typecheck `backend/` and `shared/`. |
+| `pnpm test`, `pnpm test:backend`, `pnpm test:frontend` | Placeholders. There are no tests yet. |
+
+Frontend commands, from `frontend/`:
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Start the Vite dev server. It proxies `/api` to the API. |
+| `pnpm build` | Typecheck the frontend and build it. |
+| `pnpm preview` | Serve the production build. |
 
 ## Shells
 
-The shells live in `backend/shell/`. A shell reads the command line, calls the matching service `run(options)`, and prints that service's log. The service writes MongoDB. Run the package scripts from the repository root.
+The shells live in `backend/shell/`. A shell reads the command line, calls the matching service `run(options)`, and prints that service's log. The service writes MongoDB. These commands are scripts in the root `package.json`. Run them from the repository root.
 
 Modern pnpm forwards arguments directly. Do not put a `--` before the flags. A bare `--` is handed to `tsx`, which exits with `Unknown option: --` before `.env` is applied. Quote a scenario id that contains spaces.
 
@@ -32,7 +61,7 @@ Modern pnpm forwards arguments directly. Do not put a `--` before the flags. A b
 | `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time, asks that scenario's questions, and stores the transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode <mode>` |
 | `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation provider saved in Settings and stores the scores. Details are in [evaluation.md](evaluation.md). | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | `backend/shell/import.ts` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Leaves documents that are already stored. | `--dry-run` |
-| `pnpm api` | `backend/shell/server.ts` | Serves `GET` and `PUT /api/settings`, and `GET /api/settings/models`, on `127.0.0.1:8787`. The snapshot does not include keys. The model list calls the selected provider. | none |
+| `pnpm api` | `backend/shell/server.ts` | Serves settings, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. The model list calls the selected provider. | none |
 
 `pnpm import` is pnpm's lockfile command. It does not run the import.
 
@@ -52,9 +81,11 @@ pnpm import-data --dry-run
 
 ## Settings page
 
-The React settings page is `/settings`. Appearance and language are saved in the browser. The judge, key status, LM Studio address, and MongoDB target come from `GET /api/settings`. The page does not show key values and does not change the service settings.
+The React settings page is `/settings`. Appearance, language, the console, LM Studio, the evaluation provider, and the benchmark numbers are stored in the settings document. The page edits that document. It does not show key values. MongoDB's address stays in the environment.
 
-`pnpm api` stays running. Start the UI in a second terminal:
+The console is the panel along the bottom. It starts closed. Its theme and height are separate from the app theme. Kept lines are stored in `events`. Live progress is pushed on `GET /api/events/stream` and is not stored. The browser keeps its own cache of the lines on screen. Clear marks the matching database rows and deletes those lines from the cache. The panel and the feed are described in [console.md](console.md).
+
+`pnpm api` is a root command. Leave it running. In a second terminal, start the frontend package's dev server:
 
 ```bash
 pnpm api
@@ -210,4 +241,4 @@ Evaluation settings are in [evaluation.md](evaluation.md). A failed helper write
 
 ## Frontend
 
-`frontend/` is the Vite React app. Start it with `pnpm dev` from `frontend/`.
+`frontend/` is the Vite React app. Its commands are `dev`, `build`, and `preview` in `frontend/package.json`. Start the dev server with `pnpm dev` from `frontend/`.

@@ -5,8 +5,9 @@ import { Outlet, useLocation } from "react-router-dom";
 import { loadSettingsStatus } from "../code/settingsStatus.ts";
 import { getPageTitleKey } from "../code/shellRoutes.ts";
 import { i18n } from "../lib/i18n.ts";
+import { AppErrorBoundary } from "./AppErrorBoundary.tsx";
 import { BreadcrumbBar } from "./BreadcrumbBar.tsx";
-import { ConsoleDrawer } from "./ConsoleDrawer.tsx";
+import { ConsoleHost } from "./ConsoleHost.tsx";
 import classes from "./Shell.module.css";
 import { Sidebar } from "./Sidebar.tsx";
 
@@ -45,9 +46,11 @@ export const Shell = () => {
 			<div className={classes.mainColumn}>
 				<BreadcrumbBar />
 				<main className={classes.content}>
-					<Outlet />
+					<AppErrorBoundary fallback={null}>
+						<Outlet />
+					</AppErrorBoundary>
 				</main>
-				<ConsoleDrawer />
+				<ConsoleHost />
 			</div>
 		</div>
 	);

@@ -83,6 +83,15 @@ export const messages = {
 		modelListFailed: (label: string, error: string) =>
 			`${label} model list failed: ${error}`,
 		storageUnavailable: "Settings storage is unavailable.",
+		invalidConsole: "Console settings were not recognized.",
+		expectedRange: (name: string, min: number, max: number) =>
+			`${name} must be from ${min} to ${max}.`,
+	},
+	events: {
+		invalidBody: "The console request was not recognized.",
+		notFound: "That console event is not available.",
+		notRunning: "No workflow is running in the app.",
+		storageUnavailable: "Console storage is unavailable.",
 	},
 	run: {
 		noModelsLoaded: "No models currently loaded.",

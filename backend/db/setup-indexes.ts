@@ -20,6 +20,8 @@
  * scenario, not in a separate collection. Benchmark and evaluate write one
  * job document per run. Job indexes use state, type, and created.
  * settings stores one document named app. The unique key is name.
+ * events stores console lines worth keeping. Live ticks are not written.
+ * A dismissed event stays in the collection and is hidden from the console.
  * Every document stores its UUID in `_id`. MongoDB's built-in `_id` index
  * is the unique lookup. A new insert sets `_id`. A replace keeps it.
  */
@@ -38,6 +40,7 @@ export const collections = {
 	scores: "scores",
 	evaluations: "evaluations",
 	jobs: "jobs",
+	events: "events",
 	meta: "meta",
 	settings: "settings",
 } as const;
@@ -112,6 +115,14 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 			{ key: { state: 1, created: -1 }, name: "state_created" },
 			{ key: { type: 1, state: 1, created: -1 }, name: "type_state_created" },
 			{ key: { created: -1 }, name: "created_desc" },
+		],
+	},
+	{
+		name: collections.events,
+		indexes: [
+			{ key: { time: 1, _id: 1 }, name: "time_id" },
+			{ key: { dismissed: 1, time: -1 }, name: "dismissed_time" },
+			{ key: { jobId: 1, time: 1 }, name: "job_time" },
 		],
 	},
 	{

@@ -2,6 +2,18 @@
 
 ## 2026-12-08
 
+### Console
+
+The bottom panel is a console. It is closed until opened. Its theme and height are independent of the app theme. The default theme is dark and the log area defaults to 280px. Copy, Clear, and Clear All sit in the toolbar. Clear removes the Info section or the Errors section, whichever filter is selected, and it is disabled while Both is selected. Clear All clears both sections. Info includes info and debug. Errors includes warnings and errors.
+
+Kept lines are stored in the `events` collection. Live progress is pushed on `GET /api/events/stream` and is not stored. The browser keeps a cache of the lines it has shown, including live lines. Clear deletes the matching lines from that cache and marks the matching database rows so they do not return. The rows stay in MongoDB. Job documents stay.
+
+`pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`, and `pnpm import-data` publish each log line as a kept event and record a job. The shell still prints the same lines. A running job can report its model, scenario, and unit. That progress is live only. The job document keeps the latest progress.
+
+`pnpm api` also serves the event stream, `GET /api/events`, `GET /api/events/:id`, `POST /api/events`, `POST /api/events/clear`, `GET /api/jobs/current`, `POST /api/jobs`, and `POST /api/jobs/cancel`. `POST /api/jobs` starts a workflow in the API process. Starting one that is already running returns that job.
+
+The Settings page has a Console section. Those values are saved on the settings document and passed into the console. The console does not read the document itself.
+
 ### Advanced settings
 
 Cloud API keys, the LM Studio address and token, the evaluation provider and model, appearance, language, and the benchmark numbers are stored in the `settings` collection. The Settings page edits that document. A password field stays blank and the API never returns a secret. Keys are AES-256-GCM ciphertext. The data key file is outside the repository and outside MongoDB.

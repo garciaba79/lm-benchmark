@@ -7,9 +7,15 @@ import os from "node:os";
 import {
 	type AppSettingsDocument,
 	type CloudProviderId,
-	cloudProviderIds,
 	type ColorMode,
+	type ConsoleFilterSetting,
+	type ConsoleSettings,
+	type ConsoleTheme,
+	cloudProviderIds,
 	colorModes,
+	consoleFilters,
+	consoleThemes,
+	defaultConsoleSettings,
 	type EvaluationProviderId,
 	evaluationProviderIds,
 	type SecretCipher,
@@ -44,10 +50,7 @@ export type SettingsPatch = {
 		maxTokens?: number;
 	};
 	providers?: Partial<
-		Record<
-			CloudProviderId,
-			{ model?: string; secret: SecretChange }
-		>
+		Record<CloudProviderId, { model?: string; secret: SecretChange }>
 	>;
 	lmStudio?: {
 		baseUrl?: string;
@@ -61,6 +64,9 @@ export type SettingsPatch = {
 		installedRamGb?: number;
 		installedVramGb?: number;
 		ramSpillThresholdPercent?: number;
+	};
+	console?: Partial<Omit<ConsoleSettings, "sources">> & {
+		sources?: Partial<ConsoleSettings["sources"]>;
 	};
 };
 
@@ -93,6 +99,10 @@ export function seedSettings(): Omit<AppSettingsDocument, "_id"> {
 			installedRamGb: seededRamGb(),
 			installedVramGb: 16,
 			ramSpillThresholdPercent: 25,
+		},
+		console: {
+			...defaultConsoleSettings,
+			sources: { ...defaultConsoleSettings.sources },
 		},
 	};
 }
@@ -174,6 +184,7 @@ export function parseStoredSettings(value: unknown): AppSettingsDocument {
 				seed.benchmark.ramSpillThresholdPercent,
 			),
 		},
+		console: readConsole(value.console, seed.console),
 	};
 }
 
@@ -210,6 +221,9 @@ export function parseSettingsPatch(value: unknown): SettingsPatch {
 	if ("benchmark" in value) {
 		patch.benchmark = parseBenchmarkPatch(value.benchmark);
 	}
+	if ("console" in value) {
+		patch.console = parseConsolePatch(value.console);
+	}
 	return patch;
 }
 
@@ -237,6 +251,16 @@ export function applyPatch(
 			...document.benchmark,
 			...defined(patch.benchmark),
 		},
+		console: patch.console
+			? {
+					...document.console,
+					...defined(patch.console),
+					sources: {
+						...document.console.sources,
+						...defined(patch.console.sources),
+					},
+				}
+			: document.console,
 		updated: new Date().toISOString(),
 	};
 	if (patch.providers) {
@@ -278,7 +302,9 @@ function parseEvaluationPatch(value: unknown): SettingsPatch["evaluation"] {
 	}
 	const patch: NonNullable<SettingsPatch["evaluation"]> = {};
 	if ("provider" in value) {
-		if (!evaluationProviderIds.includes(value.provider as EvaluationProviderId)) {
+		if (
+			!evaluationProviderIds.includes(value.provider as EvaluationProviderId)
+		) {
 			throw new SettingsError(messages.settings.invalidProvider);
 		}
 		patch.provider = value.provider as EvaluationProviderId;
@@ -433,6 +459,167 @@ function requirePercent(value: unknown): number {
 		);
 	}
 	return value;
+}
+
+function parseConsolePatch(value: unknown): SettingsPatch["console"] {
+	if (!isRecord(value)) {
+		throw new SettingsError(messages.settings.invalidConsole);
+	}
+	const patch: NonNullable<SettingsPatch["console"]> = {};
+	if ("theme" in value) {
+		if (!consoleThemes.includes(value.theme as ConsoleTheme)) {
+			throw new SettingsError(messages.settings.invalidConsole);
+		}
+		patch.theme = value.theme as ConsoleTheme;
+	}
+	if ("heightPx" in value) {
+		patch.heightPx = requireRange(
+			"Console height",
+			value.heightPx,
+			160,
+			640,
+			true,
+		);
+	}
+	if ("keepLast" in value) {
+		patch.keepLast = requireRange("Kept lines", value.keepLast, 1, 200, true);
+	}
+	if ("maxLength" in value) {
+		patch.maxLength = requireRange(
+			"Line length",
+			value.maxLength,
+			40,
+			4000,
+			true,
+		);
+	}
+	if ("titleLength" in value) {
+		patch.titleLength = requireRange(
+			"Title length",
+			value.titleLength,
+			16,
+			240,
+			true,
+		);
+	}
+	if ("fontSize" in value) {
+		patch.fontSize = requireRange("Font size", value.fontSize, 10, 18, false);
+	}
+	if ("showTimestamps" in value) {
+		patch.showTimestamps = requireBoolean(value.showTimestamps);
+	}
+	if ("autoScroll" in value) {
+		patch.autoScroll = requireBoolean(value.autoScroll);
+	}
+	if ("showErrors" in value) {
+		patch.showErrors = requireBoolean(value.showErrors);
+	}
+	if ("showStacks" in value) {
+		patch.showStacks = requireBoolean(value.showStacks);
+	}
+	if ("filter" in value) {
+		if (!consoleFilters.includes(value.filter as ConsoleFilterSetting)) {
+			throw new SettingsError(messages.settings.invalidConsole);
+		}
+		patch.filter = value.filter as ConsoleFilterSetting;
+	}
+	if ("sources" in value) {
+		patch.sources = parseSources(value.sources);
+	}
+	return patch;
+}
+
+function parseSources(value: unknown): Partial<ConsoleSettings["sources"]> {
+	if (!isRecord(value)) {
+		throw new SettingsError(messages.settings.invalidConsole);
+	}
+	const sources: Partial<ConsoleSettings["sources"]> = {};
+	if ("frontend" in value) {
+		sources.frontend = requireBoolean(value.frontend);
+	}
+	if ("backend" in value) {
+		sources.backend = requireBoolean(value.backend);
+	}
+	if ("process" in value) {
+		sources.process = requireBoolean(value.process);
+	}
+	return sources;
+}
+
+function readConsole(value: unknown, seed: ConsoleSettings): ConsoleSettings {
+	const record = isRecord(value) ? value : {};
+	const sources = isRecord(record.sources) ? record.sources : {};
+	return {
+		theme: consoleThemes.includes(record.theme as ConsoleTheme)
+			? (record.theme as ConsoleTheme)
+			: seed.theme,
+		heightPx: rangeOr(record.heightPx, seed.heightPx, 160, 640, true),
+		keepLast: rangeOr(record.keepLast, seed.keepLast, 1, 200, true),
+		maxLength: rangeOr(record.maxLength, seed.maxLength, 40, 4000, true),
+		titleLength: rangeOr(record.titleLength, seed.titleLength, 16, 240, true),
+		showTimestamps: boolOr(record.showTimestamps, seed.showTimestamps),
+		fontSize: rangeOr(record.fontSize, seed.fontSize, 10, 18, false),
+		autoScroll: boolOr(record.autoScroll, seed.autoScroll),
+		showErrors: boolOr(record.showErrors, seed.showErrors),
+		showStacks: boolOr(record.showStacks, seed.showStacks),
+		filter: consoleFilters.includes(record.filter as ConsoleFilterSetting)
+			? (record.filter as ConsoleFilterSetting)
+			: seed.filter,
+		sources: {
+			frontend: boolOr(sources.frontend, seed.sources.frontend),
+			backend: boolOr(sources.backend, seed.sources.backend),
+			process: boolOr(sources.process, seed.sources.process),
+		},
+	};
+}
+
+function requireBoolean(value: unknown): boolean {
+	if (typeof value !== "boolean") {
+		throw new SettingsError(messages.settings.invalidConsole);
+	}
+	return value;
+}
+
+function requireRange(
+	name: string,
+	value: unknown,
+	min: number,
+	max: number,
+	whole: boolean,
+): number {
+	if (
+		typeof value !== "number" ||
+		!Number.isFinite(value) ||
+		value < min ||
+		value > max ||
+		(whole && !Number.isInteger(value))
+	) {
+		throw new SettingsError(messages.settings.expectedRange(name, min, max));
+	}
+	return value;
+}
+
+function rangeOr(
+	value: unknown,
+	fallback: number,
+	min: number,
+	max: number,
+	whole: boolean,
+): number {
+	if (
+		typeof value !== "number" ||
+		!Number.isFinite(value) ||
+		value < min ||
+		value > max ||
+		(whole && !Number.isInteger(value))
+	) {
+		return fallback;
+	}
+	return value;
+}
+
+function boolOr(value: unknown, fallback: boolean): boolean {
+	return typeof value === "boolean" ? value : fallback;
 }
 
 function defined<T extends object>(value: T | undefined): Partial<T> {

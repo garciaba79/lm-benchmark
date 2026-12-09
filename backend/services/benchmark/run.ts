@@ -165,10 +165,18 @@ async function execute(
 			}
 			log(messages.run.modelHeader(modelKey, work.length));
 			if (dryRun) {
-				for (const item of work) {
-					if (control.aborted()) {
+				for (let index = 0; index < work.length; index += 1) {
+					const item = work[index];
+					if (!item || control.aborted()) {
 						break;
 					}
+					control.progress({
+						model: modelKey,
+						scenario: item.name,
+						unit: index + 1,
+						total: work.length,
+						label: `${modelKey} / ${item.name}`,
+					});
 					const label = item.context ? formatContext(item.context) : "LMS";
 					log(messages.run.wouldRun(item.name, label));
 				}
@@ -182,10 +190,18 @@ async function execute(
 			let loadedContext: unknown = null;
 			let peak = baseRam;
 			const scenarioStats: LooseRecord[] = [];
-			for (const item of work) {
-				if (control.aborted()) {
+			for (let index = 0; index < work.length; index += 1) {
+				const item = work[index];
+				if (!item || control.aborted()) {
 					break;
 				}
+				control.progress({
+					model: modelKey,
+					scenario: item.name,
+					unit: index + 1,
+					total: work.length,
+					label: `${modelKey} / ${item.name}`,
+				});
 				log(messages.run.running(item.name));
 				if (item.context !== currentContext) {
 					await unloadModels(log);

@@ -1,7 +1,7 @@
-import { helperStore, scenarioStore } from "../../db/store.js";
+import { helperStore, jobStore, scenarioStore } from "../../db/store.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
-import { type JobHandle, startJob } from "../process/job.js";
+import { type JobHandle, JobType, startJob } from "../process/job.js";
 import { activateSettings } from "../settings/runtime.js";
 import { errorText } from "../utils.js";
 import { assembleScenario } from "./assemble.js";
@@ -16,7 +16,11 @@ export type ScenariosOptions = {
 };
 
 export function run(options: ScenariosOptions = {}): JobHandle {
-	return startJob((log) => execute(options, log));
+	return startJob((log) => execute(options, log), {
+		type: JobType.Scenarios,
+		jobs: jobStore(),
+		dryRun: options.dryRun === true,
+	});
 }
 
 export async function execute(

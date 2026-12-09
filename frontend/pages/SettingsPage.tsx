@@ -23,6 +23,7 @@ import type {
 import { loadSettingsModels, saveSettings } from "../code/settingsStatus.ts";
 import { useSettingsStatus } from "../hooks/useSettingsStatus.ts";
 import { i18n } from "../lib/i18n.ts";
+import { ConsoleSettingsForm } from "./ConsoleSettings.tsx";
 import classes from "./SettingsPage.module.css";
 
 const themeValues = ["light", "dark", "auto"] as const;
@@ -244,6 +245,7 @@ export const SettingsPage = () => {
 
 			{status ? (
 				<>
+					<ConsoleSettingsForm status={status} onSaved={onSaved} />
 					<LmStudioForm status={status} onSaved={onSaved} />
 					<EvaluationForm status={status} onSaved={onSaved} />
 					<SummaryForm status={status} onSaved={onSaved} />

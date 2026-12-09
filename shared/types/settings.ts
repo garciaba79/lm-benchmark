@@ -3,7 +3,11 @@
  * Secret values are never included. Callers get presence and public targets.
  */
 
-import type { ColorMode, EvaluationProviderId } from "./appSettings.js";
+import type {
+	ColorMode,
+	ConsoleSettings,
+	EvaluationProviderId,
+} from "./appSettings.js";
 
 export type SettingsPresence = "configured" | "missing" | "invalid";
 
@@ -58,6 +62,7 @@ export interface SettingsStatus {
 	lmStudio: SettingsLmStudioStatus;
 	benchmark: SettingsBenchmarkStatus;
 	mongodb: SettingsMongoStatus;
+	console: ConsoleSettings;
 }
 
 export interface SettingsModelChoice {

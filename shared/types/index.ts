@@ -9,6 +9,27 @@
  * source through that specifier and does not read the Vite alias.
  */
 
+export type {
+	AppSettingsDocument,
+	CloudProviderId,
+	ColorMode,
+	ConsoleFilterSetting,
+	ConsoleSettings,
+	ConsoleSourceSettings,
+	ConsoleTheme,
+	EvaluationProviderId,
+	ProviderSettings,
+	SecretCipher,
+} from "./appSettings.js";
+export {
+	cloudProviderIds,
+	colorModes,
+	consoleFilters,
+	consoleThemes,
+	defaultConsoleSettings,
+	evaluationProviderIds,
+	settingsDocumentName,
+} from "./appSettings.js";
 export {
 	type ChatTurn,
 	type DocumentId,
@@ -20,7 +41,29 @@ export {
 	type TestInfo,
 } from "./common.js";
 export type { EvaluationDocument, UsageCounts } from "./evaluation.js";
-export { type JobDocument, JobState, JobType } from "./job.js";
+export type {
+	ClearSection,
+	EventDocument,
+	EventKind,
+	EventLevel,
+	EventSource,
+	FeedEvent,
+	FeedFrame,
+} from "./event.js";
+export {
+	clearSections,
+	eventKinds,
+	eventLevels,
+	eventSources,
+} from "./event.js";
+export {
+	type CancelReason,
+	cancelReasons,
+	type JobDocument,
+	type JobProgress,
+	JobState,
+	JobType,
+} from "./job.js";
 export {
 	type CatalogMetaDocument,
 	type HardwareMetaDocument,
@@ -50,20 +93,6 @@ export type {
 	ScoreDocument,
 	ScoreRow,
 } from "./score.js";
-export type {
-	AppSettingsDocument,
-	CloudProviderId,
-	ColorMode,
-	EvaluationProviderId,
-	ProviderSettings,
-	SecretCipher,
-} from "./appSettings.js";
-export {
-	cloudProviderIds,
-	colorModes,
-	evaluationProviderIds,
-	settingsDocumentName,
-} from "./appSettings.js";
 export type {
 	SettingsBenchmarkStatus,
 	SettingsEvaluationStatus,

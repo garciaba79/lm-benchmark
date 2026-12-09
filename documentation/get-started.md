@@ -56,12 +56,12 @@ Modern pnpm forwards arguments directly. Do not put a `--` before the flags. A b
 
 | Command | Shell | What it does | Options |
 | --- | --- | --- | --- |
-| `pnpm models` | `backend/shell/models.ts` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), sorted by parameter size, then name, then file size. Models LM Studio lists are active. Models that are no longer listed stay stored and are marked inactive. Nothing is deleted. | `--dry-run` |
+| `pnpm models` | `backend/shell/models.ts` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), including `publisher`, sorted by parameter size, then name, then file size. Models LM Studio lists are active. Models that are no longer listed stay stored and are marked inactive. Nothing is deleted. A successful save records `last_models_refresh`. | `--dry-run` |
 | `pnpm scenarios` | `backend/shell/scenarios.ts` | Reads the question folders and updates the scenario catalog. Keeps each scenario's mode. A new scenario starts as `update`. | `--dry-run` |
 | `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time, asks that scenario's questions, and stores the transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode <mode>` |
 | `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation provider saved in Settings and stores the scores. Details are in [evaluation.md](evaluation.md). | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | `backend/shell/import.ts` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Leaves documents that are already stored. | `--dry-run` |
-| `pnpm api` | `backend/shell/server.ts` | Serves settings, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. The model list calls the selected provider. | none |
+| `pnpm api` | `backend/shell/server.ts` | Serves settings, the stored model list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` reads MongoDB and does not call LM Studio. | none |
 
 `pnpm import` is pnpm's lockfile command. It does not run the import.
 

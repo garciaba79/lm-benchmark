@@ -77,6 +77,8 @@ Info dismisses `info` and `debug`. Errors dismisses `warn` and `error`. All dism
 | `GET /api/events/:id` | One kept row, including a long body. A missing or dismissed row is 404. |
 | `POST /api/events` | A line from the page. Stored unless `keep` is false. Returns the frame with 201. |
 | `POST /api/events/clear` | `{ "section": "info" \| "errors" \| "all" }`. Sets `dismissed`. |
+| `GET /api/models` | Stored models. `filter` is `active` (the default), `inactive`, or `all`. Includes overview counts and the last refresh time. Does not call LM Studio. |
+| `GET /api/models/:id` | One stored model by document `_id`. A missing id is 404. |
 | `GET /api/jobs/current` | The job running in this API process, or `{ "job": null }`. |
 | `POST /api/jobs` | Starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in this process. Returns 202. A type that is already running returns that job. |
 | `POST /api/jobs/cancel` | Cancels a job in this process. An optional body is `{ "id": "..." }`. |

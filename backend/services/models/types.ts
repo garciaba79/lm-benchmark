@@ -6,6 +6,7 @@ export type RawModel = {
 	bits_per_weight: number | null;
 	size_gb: number;
 	architecture: string | null;
+	publisher: string | null;
 	format: string | null;
 	max_context_length: number | null;
 };

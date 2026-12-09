@@ -2,6 +2,7 @@ import { useMantineColorScheme } from "@mantine/core";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router-dom";
+import { PageChromeProvider, usePageChrome } from "../code/pageChrome.tsx";
 import { loadSettingsStatus } from "../code/settingsStatus.ts";
 import { getPageTitleKey } from "../code/shellRoutes.ts";
 import { i18n } from "../lib/i18n.ts";
@@ -12,15 +13,24 @@ import classes from "./Shell.module.css";
 import { Sidebar } from "./Sidebar.tsx";
 
 export const Shell = () => {
+	return (
+		<PageChromeProvider>
+			<ShellFrame />
+		</PageChromeProvider>
+	);
+};
+
+const ShellFrame = () => {
 	const { t } = useTranslation();
 	const { pathname } = useLocation();
 	const { setColorScheme } = useMantineColorScheme();
+	const { crumbLabel } = usePageChrome();
 
 	useEffect(() => {
 		const titleKey = getPageTitleKey(pathname);
-		const pageTitle = titleKey ? t(titleKey) : t("app.title");
+		const pageTitle = crumbLabel ?? (titleKey ? t(titleKey) : t("app.title"));
 		document.title = `${pageTitle} · ${t("app.title")}`;
-	}, [pathname, t]);
+	}, [pathname, t, crumbLabel]);
 
 	useEffect(() => {
 		let active = true;

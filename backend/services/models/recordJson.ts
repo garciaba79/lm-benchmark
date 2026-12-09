@@ -8,6 +8,7 @@ const fields = [
 	"bits_per_weight",
 	"size_gb",
 	"architecture",
+	"publisher",
 	"format",
 	"max_context_length",
 	"paramEstimate",
@@ -35,7 +36,7 @@ export function activeModelsJson(models: ActiveModel[]): string {
 
 function fieldValue(model: ActiveModel, field: keyof ActiveModel): string {
 	const value = model[field];
-	if (value === null) {
+	if (value === null || value === undefined) {
 		return "null";
 	}
 	if (typeof value === "number") {

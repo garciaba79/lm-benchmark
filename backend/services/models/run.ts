@@ -1,3 +1,4 @@
+import { saveModelsRefresh } from "../../db/appInfo.js";
 import { jobStore, modelsStorage } from "../../db/store.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
@@ -88,6 +89,7 @@ async function refreshModels(
 		// The saved list is the LM Studio catalog. Missing models stay
 		// stored and are marked inactive.
 		await modelsStorage().save(models);
+		await saveModelsRefresh(new Date().toISOString());
 	} catch (error) {
 		log(messages.models.saveFailed(errorText(error)));
 		throw error;

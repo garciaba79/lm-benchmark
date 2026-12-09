@@ -116,6 +116,7 @@ export function modelSnapshot(
 		bits_per_weight: source.bits_per_weight ?? null,
 		size_gb: source.size_gb ?? null,
 		architecture: source.architecture ?? null,
+		publisher: source.publisher ?? null,
 		format: source.format ?? null,
 		max_context_length: source.max_context_length ?? null,
 		paramEstimate: source.paramEstimate ?? null,

@@ -44,6 +44,9 @@ export const messages = {
 			`${filePath} must be a list of model records.`,
 		saveFailed: (error: string) =>
 			`Failed to write the active model list: ${error}`,
+		missing: "Missing model.",
+		invalidFilter: "Filter must be active, inactive, or all.",
+		unavailable: "The model list is unavailable.",
 	},
 	scenarios: {
 		folderMissing: (dir: string) => `No ${dir}/ folder found.`,

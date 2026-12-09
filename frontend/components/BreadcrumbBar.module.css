@@ -1,6 +1,8 @@
 .bar {
 	display: flex;
 	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
 	height: 40px;
 	flex-shrink: 0;
 	padding: 0 32px;
@@ -42,4 +44,20 @@
 .separator {
 	flex-shrink: 0;
 	color: var(--app-ink-muted);
+}
+
+.back {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+	color: var(--app-ink-secondary);
+	font-size: 13px;
+	font-weight: var(--weight-regular);
+	line-height: 18px;
+	text-decoration: none;
+}
+
+.back:hover {
+	color: var(--app-ink-primary);
 }

@@ -113,6 +113,7 @@ export function buildActiveModels(
 		bits_per_weight: model.bits_per_weight,
 		size_gb: model.size_gb,
 		architecture: model.architecture,
+		publisher: model.publisher,
 		format: model.format,
 		max_context_length: model.max_context_length,
 		paramEstimate: model.paramEstimate,
@@ -149,6 +150,7 @@ export function modelsFromPayload(payload: unknown): RawModel[] {
 			bits_per_weight: numberOrNull(quant.bits_per_weight),
 			size_gb: bytesToGb(numberOrNull(record.size_bytes)),
 			architecture: stringOrNull(record.architecture),
+			publisher: stringOrNull(record.publisher),
 			format: stringOrNull(record.format),
 			max_context_length: numberOrNull(record.max_context_length),
 		});

@@ -65,6 +65,7 @@ export {
 	JobType,
 } from "./job.js";
 export {
+	type AppInfoMetaDocument,
 	type CatalogMetaDocument,
 	type HardwareMetaDocument,
 	type HelperMetaDocument,
@@ -76,6 +77,13 @@ export type {
 	ModelProfile,
 	ModelSnapshot,
 } from "./model.js";
+export type {
+	ModelFilter,
+	ModelListPayload,
+	ModelOverview,
+	ModelView,
+} from "./modelView.js";
+export { modelFilters } from "./modelView.js";
 export type {
 	NotificationDocument,
 	NotificationLevel,

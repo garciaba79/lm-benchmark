@@ -1,0 +1,144 @@
+# Console and events
+
+This page is how LM Benchmark hosts the console and the event feed. The panel itself is [console.md](console.md). The feed, without this app's names, is [event-system.md](event-system.md). Collection fields are in [mongodb.md](mongodb.md).
+
+## Host
+
+`Console` in `frontend/console/` only renders what it is given. It does not import settings, jobs, or `shared/types`.
+
+`ConsoleHost` in `frontend/components/ConsoleHost.tsx` is the app wrapper. It reads the `console` object from the settings status, or `defaultConsoleSettings` when that status is missing. It resolves `theme: "match"` to `light` or `dark` from the app color scheme, translates `labels` with `useTranslation`, and renders `Console`. Keys live under `console.*` in `frontend/locales/en.json`.
+
+`match` with a color scheme of `auto` follows `prefers-color-scheme`. `match` with `light` or `dark` uses that scheme. `light` and `dark` pass through.
+
+`useConsoleFeed` owns the browser cache, the history request, the `EventSource`, the filter, and Clear. The saved filter is the initial filter. Changing the saved default resets the toolbar filter. Until that happens, the toolbar filter is session state.
+
+| Piece | File | Role |
+| --- | --- | --- |
+| Panel | `frontend/console/` | Draws the drawer. Types, options, and pure helpers live here. |
+| Host | `frontend/components/ConsoleHost.tsx` | Settings, theme, labels. |
+| Feed | `frontend/hooks/useConsoleFeed.ts` | Cache, history, stream, filter, Clear. |
+| Cache | `frontend/code/consoleCache.ts` | `localStorage` for the lines and the last status. |
+| Reporter | `frontend/code/consoleReport.ts` | `reportConsoleMessage` and `reportConsoleError`. |
+| Map | `frontend/code/consoleMap.ts` | A frame becomes a message or a header tone. A `status` frame is not a row. |
+| Boundary | `frontend/components/AppErrorBoundary.tsx` | Wraps `Outlet` only. `fallback` is `null`, so the console stays mounted. |
+| Settings form | `frontend/pages/ConsoleSettings.tsx` | First section on the Settings page. Saves the whole `console` object. |
+| Publisher | `backend/services/process/feed.ts` | `publish`. Fans out in this process. Queues a store write when `keep` is true. |
+| Event routes | `backend/routes/events.ts` | History, the stream, one body, a client event, and Clear. |
+| Job routes | `backend/routes/jobs.ts` | Current job, start, and cancel for work in the API process. |
+
+The host sits under the main content in `frontend/components/Shell.tsx`. There is no context provider and no fetch interceptor. Later views call `reportConsoleMessage`. They do not reach into the component.
+
+## Browser cache
+
+| Key | What it holds |
+| --- | --- |
+| `lm-benchmark.console.open` | `"true"` when the drawer is open. Anything else, including a missing key, leaves it closed. |
+| `lm-benchmark.console.buffer` | The lines on screen and the last status tone and detail. |
+
+The cache holds about 400 lines. Writes wait about 200 ms so a burst is one save. Clear writes immediately. Dismissed lines are left out of the saved JSON. They are not stored with a flag. If the browser refuses the save, the cache keeps the newer half, and if that still fails the key is removed. Database rows are unchanged.
+
+Live lines survive a refresh only while this cache still has them.
+
+## Page reports
+
+`reportConsoleMessage` hands a line to the feed. Until the feed is mounted, the line waits in memory and is delivered when the reporter is set.
+
+`reportConsoleError` builds an `error` line from `frontend` and reports it. `window` `error` and `unhandledrejection` both call it.
+
+The feed shows the line at once. A `warn` or `error` is also posted to `POST /api/events` with `keep: true` and the same id. The posted source is `frontend`. An `info` or `debug` line from the page stays in the browser and is not posted.
+
+A failed `EventSource` is not reported. The browser reconnects on its own. A failed history or clear request is reported.
+
+## Stored events
+
+Kept lines live in the `events` collection. `publish` in `backend/services/process/feed.ts` is the single send. Listeners in that process receive the event immediately. A kept event is queued and written about every 200 ms, or sooner once 40 events are waiting. A failed write is logged and does not throw into the workflow.
+
+The stored row is an `EventDocument`: `_id`, `jobId`, `time`, `level`, `source`, `kind`, `summary`, `body`, `stack`, and `dismissed`. A new row starts with `dismissed: false`.
+
+A body longer than 8000 characters is omitted on the stream (`body: null`, `bodyOmitted: true`). `GET /api/events/:id` returns the full body. A missing or dismissed row is 404.
+
+| Place | What is kept | What Clear does |
+| --- | --- | --- |
+| In-memory list | The lines on screen, including live lines | Sets `dismissed` on the matching lines so a later frame with that id does not return. |
+| Browser cache | Those lines and the last status | Removes the matching lines. The write is immediate. |
+| `events` | Kept lines | `POST /api/events/clear` sets `dismissed: true`. The row stays. Reads skip it. |
+| `jobs` | One document per run, with the latest progress | Nothing. |
+
+Info dismisses `info` and `debug`. Errors dismisses `warn` and `error`. All dismisses every row that is not already dismissed.
+
+## Routes
+
+`pnpm api` serves these on `127.0.0.1:8787`. The frontend dev server proxies `/api` to that port and marks the stream response so the proxy does not buffer it.
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /api/events` | Recent kept rows that are not dismissed. `limit` defaults to 200 and stops at 400. A long body is omitted. |
+| `GET /api/events/stream` | The live feed. In-process events arrive at once. Kept rows from any process arrive on a 500 ms poll. |
+| `GET /api/events/:id` | One kept row, including a long body. A missing or dismissed row is 404. |
+| `POST /api/events` | A line from the page. Stored unless `keep` is false. Returns the frame with 201. |
+| `POST /api/events/clear` | `{ "section": "info" \| "errors" \| "all" }`. Sets `dismissed`. |
+| `GET /api/jobs/current` | The job running in this API process, or `{ "job": null }`. |
+| `POST /api/jobs` | Starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in this process. Returns 202. A type that is already running returns that job. |
+| `POST /api/jobs/cancel` | Cancels a job in this process. An optional body is `{ "id": "..." }`. |
+
+The stream uses Hono `streamSSE` (`writeSSE`, `sleep`, `onAbort`). Frames use the default event name `message`. On connect the handler subscribes first, replays recent kept rows, then polls. `Last-Event-ID` resumes from the stored row with that id when the row is still there. A named id that is no longer stored replays a shorter recent list. An empty replay sets the poll cursor to the current time.
+
+`POST /api/jobs` for `benchmark` or `evaluate` does the same work as the shell, including a cloud call for evaluate. The console has no button for this route.
+
+## Shell and API process
+
+A shell and `pnpm api` are different processes. They do not share listeners.
+
+`log(line)` on a job pushes the shell queue and, when the line is not blank, publishes a kept `text` event. A blank line is printed by the shell and is not published. `follow` prints that queue about once a second. It does not talk to the browser.
+
+`publishStatus` sends `kind: "status"` and `keep: false`. The body is JSON: `state`, `model`, `scenario`, `unit`, `total`, `label`, `error`, `cancelReason`. The feed turns that into the header. `running` and `cancelling` are busy. `error` is error. `cancelled` is warning. Anything else is ready.
+
+- The shell still prints its log.
+- Kept lines from the shell show in an open console after the batch lands and the stream polls.
+- Live progress from the shell stays in that process. The job document still stores the latest progress.
+
+`POST /api/jobs` runs the workflow in the API process, so kept lines and live ticks both reach an open console immediately. Starting a type that is already running returns the existing job.
+
+One job document records the run. Progress replaces the previous progress. Stored states are `running`, `finished`, `error`, and `cancelled`. While a cancel is in progress the live status says `cancelling` and the stored state stays `running` until the work function returns. `cancelReason` is `user`, `timeout`, or `error`. A user cancel stores `user`. A thrown failure stores `error`.
+
+## Refresh
+
+1. The feed reads `lm-benchmark.console.buffer` and draws those lines and the last status. This is the first paint.
+2. In one step it opens `GET /api/events/stream` and requests `GET /api/events?limit=200`. The two requests run together.
+
+The lists merge by id. A line already dismissed in memory stays dismissed. For a line the cache already has, the cached fields stay, and a body that was missing is filled from the incoming frame. The merged list is sorted by timestamp and cut to about 400 lines.
+
+## Settings
+
+The settings document holds one `console` object. `parseStoredSettings` fills a missing object from the defaults, so an older document still loads. The Settings page saves the whole object. The panel never reads the document.
+
+| Field | Default | Allowed |
+| --- | --- | --- |
+| `theme` | `dark` | `light`, `dark`, `match` |
+| `heightPx` | 280 | 160 to 640 |
+| `keepLast` | 10 | 1 to 200 |
+| `maxLength` | 240 | 40 to 4000 |
+| `titleLength` | 80 | 16 to 240 |
+| `fontSize` | 12.5 | 10 to 18 |
+| `showTimestamps` | true | |
+| `autoScroll` | true | |
+| `showErrors` | true | |
+| `showStacks` | true | |
+| `filter` | `both` | `info`, `errors`, `both` |
+| `sources` | all on | `frontend`, `backend`, `process` |
+
+`ConsoleHost` copies these into the component options after resolving `match`. `filter` stays a separate prop.
+
+## Notifications (planned)
+
+The notifications channel in [console.md](console.md) is not built. Nothing in the services writes a notification row, and `Console` does not take the notification props yet. The plan is:
+
+A `notifications` collection holds `_id` (UUID), `created` (ISO date), `level` (`info`, `success`, `warn`, or `error`), `title`, optional `body`, optional `source`, and `seen` (boolean, default false). Indexes are `created` descending and `seen`.
+
+A service inserts one row when an important unit finishes or fails. The moments are a models refresh, a scenarios catalog update, and a benchmark or evaluation that finishes, is interrupted, or fails. The insert uses the existing service layer. It is one write after the unit, not a new process.
+
+A read returns the newest 50 rows. The app maps each row with `toNotification` and passes the list and `unseenCount` to the console. Pure helpers (`toNotification`, `unseenCount`, `markSeen`, `removeNotification`, `clearAll`) and an optional `useNotifications` hook live outside the console and outside the database layer. The hook only keeps the in-memory list.
+
+On load, the app fetches the rows and hands them to the console. After a write it refetches or appends. `onMarkSeen` updates `seen`. `onRemoveNotification` deletes one row. `onClearNotifications` deletes them all. The badge is `unseenCount`. It drops when the user opens the notifications view or marks rows seen. It does not drop because new log lines arrive. Rows stay until the user deletes them.
+
+No new settings are required for that first version.

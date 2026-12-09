@@ -83,7 +83,7 @@ pnpm import-data --dry-run
 
 The React settings page is `/settings`. Appearance, language, the console, LM Studio, the evaluation provider, and the benchmark numbers are stored in the settings document. The page edits that document. It does not show key values. MongoDB's address stays in the environment.
 
-The console is the panel along the bottom. It starts closed. Its theme and height are separate from the app theme. Kept lines are stored in `events`. Live progress is pushed on `GET /api/events/stream` and is not stored. The browser keeps its own cache of the lines on screen. Clear marks the matching database rows and deletes those lines from the cache. The panel and the feed are described in [console.md](console.md).
+The console is the panel along the bottom. It starts closed. Its theme and height are separate from the app theme. Kept lines are stored in `events`. Live progress is pushed on `GET /api/events/stream` and is not stored. The browser keeps its own cache of the lines on screen. Clear marks the matching database rows and deletes those lines from the cache. The panel is [console.md](console.md). The feed is [event-system.md](event-system.md). How this app wires them is [console-and-events.md](console-and-events.md).
 
 `pnpm api` is a root command. Leave it running. In a second terminal, start the frontend package's dev server:
 

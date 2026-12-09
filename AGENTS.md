@@ -30,7 +30,9 @@ The app has two `package.json` files. The root package, `lm-benchmark`, covers t
 | The text the judge receives | `documentation/instructions.md` |
 | Briefing for a model outside the repo | `documentation/lm-benchmark.md` |
 | Running a test by hand in LM Studio | `documentation/workflow.md` |
-| Console panel and the event feed | `documentation/console.md` |
+| Pure console component | `documentation/console.md` |
+| Generic event feed | `documentation/event-system.md` |
+| How this app hosts the console and the feed | `documentation/console-and-events.md` |
 
 `todo.md` is personal and gitignored. `CHANGELOG.md` is the changelog. `documentation/example/` is a sample set of questions, separate from `scenarios/`.
 
@@ -122,7 +124,7 @@ Change a question, `test.json`, `system.md`, or `inference.json` only when the u
 
 Update the doc in the table above that describes the change. Update `documentation/lm-benchmark.md` when the briefing would be wrong. Add a dated entry at the top of `CHANGELOG.md`.
 
-Keep these aligned with the shells: `README.md`, `documentation/get-started.md`, `documentation/evaluation.md`, `documentation/lm-benchmark.md`, `documentation/mongodb.md`, `documentation/console.md`, and `.env.example`.
+Keep these aligned with the shells: `README.md`, `documentation/get-started.md`, `documentation/evaluation.md`, `documentation/lm-benchmark.md`, `documentation/mongodb.md`, `documentation/console.md`, `documentation/event-system.md`, `documentation/console-and-events.md`, and `.env.example`. `documentation/console.md` and `documentation/event-system.md` stay generic. App names, collections, shells, and routes for this topic belong in `documentation/console-and-events.md`.
 
 ## Code style
 

@@ -143,7 +143,7 @@ A key counts as scored when its record is in the current score document. The nex
 
 ## Console
 
-The React app has a console along the bottom. It only displays what it is given. A workflow started from a view runs in the API process and publishes events on `GET /api/events/stream` (server-sent events). The shell still prints its own log. Each printed line is also a kept event in the `events` collection, so the open console picks it up on the stream's catch-up poll. Progress ticks are live only and are not stored. The panel, the messenger, and the feed are described in `documentation/console.md`.
+The React app has a console along the bottom. It only displays what it is given. A workflow started from a view runs in the API process and publishes events on `GET /api/events/stream` (server-sent events). The shell still prints its own log. Each printed line is also a kept event in the `events` collection, so the open console picks it up on the stream's catch-up poll. Progress ticks are live only and are not stored. The pure panel is `documentation/console.md`. The feed is `documentation/event-system.md`. How this app hosts them is `documentation/console-and-events.md`.
 
 The console component is presentational. The app passes messages, status, and options. Settings stores the console theme, height, and the other display options. Clear marks kept rows as dismissed and removes the browser cache of those lines. The rows and the job documents stay.
 
@@ -169,7 +169,9 @@ The console component is presentational. The app passes messages, status, and op
 - `documentation/workflow.md` — the same process done by hand
 - `documentation/instructions.md` — the scoring instructions sent to the judge
 - `documentation/mongodb.md` — collections and document shapes
-- `documentation/console.md` — the console panel and the event feed
+- `documentation/console.md` — pure console component, message and notification shapes, options, and folding rules
+- `documentation/event-system.md` — generic event feed: publish, keep versus live, Server-Sent Events, optional persistence
+- `documentation/console-and-events.md` — how this app hosts the console, stores events, and wires the feed
 - `CHANGELOG.md` — dated history of behavior changes
 
 Do not treat `results/` or `scenarios/` markdown as the specification. Those files are test content and older output. The shells and `documentation/mongodb.md` describe what is stored.

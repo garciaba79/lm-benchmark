@@ -78,6 +78,14 @@ pnpm evaluate --scenario "function/fetch weather"
 
 Run `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`, and `pnpm import-data` only when the user asked for that run. They call LM Studio, can spend API credits, and write MongoDB.
 
+## Before you finish
+
+GitHub CI runs `pnpm lint` and `pnpm typecheck` on every pull request. Both must exit 0 before the work is finished. Run them from the repository root. Do not report the work as done until you have seen those exits.
+
+`pnpm lint` is `biome check .`. It checks the whole tree, including format and import order. Checking only the files you remember editing is not enough. `pnpm lint:fix` applies Biome's safe fixes. Run `pnpm lint` again after that and leave it clean.
+
+`pnpm typecheck` is `tsc --noEmit` for `backend/` and `shared/`. It does not typecheck `frontend/`. When a file under `frontend/` changes, also run `pnpm --dir frontend exec tsc -b --pretty false`. CI does not run the frontend build. A frontend type error still has to be fixed before you finish.
+
 ## Layout
 
 Edit these:

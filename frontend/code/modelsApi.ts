@@ -20,10 +20,7 @@ export const loadModelList = async (
 	const response = await fetch(`/api/models?filter=${filter}`);
 	const body = await readBody(response);
 	if (!response.ok || !isModelList(body)) {
-		throw new ModelsRequestError(
-			errorMessage(body),
-			response.status,
-		);
+		throw new ModelsRequestError(errorMessage(body), response.status);
 	}
 	return body;
 };

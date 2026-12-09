@@ -11,7 +11,10 @@ import type {
 	ModelOverview,
 	ModelView,
 } from "../../shared/types/modelView.js";
-import { StatsScope, type RootStatsDocument } from "../../shared/types/stats.js";
+import {
+	type RootStatsDocument,
+	StatsScope,
+} from "../../shared/types/stats.js";
 import { parseParamsToBillions } from "../services/models/catalog.js";
 import { loadModelsRefresh } from "./appInfo.js";
 import { getDb } from "./connection.js";
@@ -74,9 +77,7 @@ async function loadOverview(
 	const [resultRows, scoreRows, root] = await Promise.all([
 		db
 			.collection(collections.results)
-			.aggregate<CountRow>([
-				{ $group: { _id: "$key", count: { $sum: 1 } } },
-			])
+			.aggregate<CountRow>([{ $group: { _id: "$key", count: { $sum: 1 } } }])
 			.toArray(),
 		db
 			.collection(collections.scores)
@@ -106,7 +107,11 @@ async function loadOverview(
 function countMap(rows: readonly CountRow[]): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const row of rows) {
-		if (typeof row._id === "string" && row._id && typeof row.count === "number") {
+		if (
+			typeof row._id === "string" &&
+			row._id &&
+			typeof row.count === "number"
+		) {
 			counts.set(row._id, row.count);
 		}
 	}

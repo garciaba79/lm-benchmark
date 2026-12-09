@@ -15,10 +15,7 @@ const PageChromeContext = createContext<PageChromeValue | null>(null);
 
 export const PageChromeProvider = ({ children }: { children: ReactNode }) => {
 	const [crumbLabel, setCrumbLabel] = useState<string | null>(null);
-	const value = useMemo(
-		() => ({ crumbLabel, setCrumbLabel }),
-		[crumbLabel],
-	);
+	const value = useMemo(() => ({ crumbLabel, setCrumbLabel }), [crumbLabel]);
 
 	return (
 		<PageChromeContext.Provider value={value}>

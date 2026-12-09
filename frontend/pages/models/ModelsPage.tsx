@@ -1,0 +1,176 @@
+import { KeyRound, Search } from "lucide-react";
+import { type ChangeEvent, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+import { type ModelFilter, type ModelView, modelFilters } from "shared/types";
+import { useModelList } from "../../hooks/useModelList.ts";
+import { modelSearchText } from "./formatModel.ts";
+import { ModelDetailPanel } from "./ModelDetailPanel.tsx";
+import { ModelTable } from "./ModelTable.tsx";
+import classes from "./models.module.css";
+
+const filterLabelKeys: Record<ModelFilter, string> = {
+	active: "pages.models.filters.active",
+	inactive: "pages.models.filters.inactive",
+	all: "pages.models.filters.all",
+};
+
+export const ModelsPage = () => {
+	const { t } = useTranslation();
+	const navigate = useNavigate();
+	const [filter, setFilter] = useState<ModelFilter>("active");
+	const [query, setQuery] = useState("");
+	const [showKeys, setShowKeys] = useState(false);
+	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const { payload, error, loading } = useModelList(filter);
+	const ready = payload?.filter === filter ? payload : null;
+
+	const models = useMemo(() => {
+		const stored = ready?.models ?? [];
+		const needle = query.trim().toLowerCase();
+		if (!needle) {
+			return stored;
+		}
+		return stored.filter((model) => {
+			return modelSearchText(model, showKeys).includes(needle);
+		});
+	}, [ready, query, showKeys]);
+
+	const selected = models.find((model) => model.id === selectedId) ?? null;
+
+	useEffect(() => {
+		if (selectedId && !models.some((model) => model.id === selectedId)) {
+			setSelectedId(null);
+		}
+	}, [models, selectedId]);
+
+	useEffect(() => {
+		const handleKeyDown = (event: KeyboardEvent): void => {
+			if (event.key === "Escape") {
+				setSelectedId(null);
+			}
+		};
+		window.addEventListener("keydown", handleKeyDown);
+		return () => {
+			window.removeEventListener("keydown", handleKeyDown);
+		};
+	}, []);
+
+	const handleFilterChange = (event: ChangeEvent<HTMLSelectElement>): void => {
+		const value = event.target.value;
+		if (isModelFilter(value)) {
+			setFilter(value);
+		}
+	};
+
+	const handleQueryChange = (event: ChangeEvent<HTMLInputElement>): void => {
+		setQuery(event.target.value);
+	};
+
+	const handleShowKeys = (): void => {
+		setShowKeys((current) => !current);
+	};
+
+	const handleSelect = (model: ModelView): void => {
+		setSelectedId((current) => (current === model.id ? null : model.id));
+	};
+
+	const handleOpen = (model: ModelView): void => {
+		navigate(`/models/${model.id}`);
+	};
+
+	const handleClose = (): void => {
+		setSelectedId(null);
+	};
+
+	const listClass = selected
+		? `${classes.list} ${classes.listWithPanel}`
+		: classes.list;
+	const keysClass = showKeys
+		? `${classes.keys} ${classes.keysOn}`
+		: classes.keys;
+	const emptyLabel = query.trim()
+		? t("pages.models.noMatch")
+		: t("pages.models.empty");
+
+	return (
+		<div className={classes.workspace}>
+			<div className={listClass}>
+				<h1 className={classes.title}>{t("pages.models.title")}</h1>
+				<p className={classes.description}>{t("pages.models.description")}</p>
+				<div className={classes.toolbar}>
+					<label className={classes.search}>
+						<span className={classes.srOnly}>{t("pages.models.search")}</span>
+						<Search
+							className={classes.searchIcon}
+							size={14}
+							strokeWidth={1.65}
+							aria-hidden
+						/>
+						<input
+							className={classes.searchInput}
+							type="search"
+							value={query}
+							placeholder={t("pages.models.searchPlaceholder")}
+							onChange={handleQueryChange}
+						/>
+					</label>
+					<select
+						className={classes.filter}
+						aria-label={t("pages.models.filter")}
+						value={filter}
+						onChange={handleFilterChange}
+					>
+						{modelFilters.map((value) => (
+							<option key={value} value={value}>
+								{t(filterLabelKeys[value])}
+							</option>
+						))}
+					</select>
+					<button
+						type="button"
+						className={keysClass}
+						aria-pressed={showKeys}
+						onClick={handleShowKeys}
+					>
+						<KeyRound size={14} strokeWidth={1.65} aria-hidden />
+						{t("pages.models.showKeys")}
+					</button>
+				</div>
+				{loading && !ready ? (
+					<p className={classes.status}>{t("pages.models.loading")}</p>
+				) : null}
+				{error ? (
+					<p className={classes.error}>
+						{error || t("pages.models.unavailable")}
+					</p>
+				) : null}
+				{ready && models.length === 0 ? (
+					<p className={classes.status}>{emptyLabel}</p>
+				) : null}
+				{ready && models.length > 0 ? (
+					<ModelTable
+						models={models}
+						showKeys={showKeys}
+						showActive
+						activeShowsYes={filter === "all"}
+						selectedId={selected?.id ?? null}
+						onSelect={handleSelect}
+						onOpen={handleOpen}
+					/>
+				) : null}
+			</div>
+			{selected ? (
+				<ModelDetailPanel
+					model={selected}
+					showKeys={showKeys}
+					onClose={handleClose}
+				/>
+			) : null}
+		</div>
+	);
+};
+
+const isModelFilter = (value: string): value is ModelFilter => {
+	return modelFilters.some((filter) => filter === value);
+};

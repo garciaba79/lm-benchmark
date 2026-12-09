@@ -25,6 +25,7 @@
 	--app-border: #e2e8f0;
 	--app-border-strong: #cbd5e1;
 	--app-accent: #2563eb;
+	--app-on-accent: #f8fafc;
 	--console-bg: #161b26;
 	--console-header-bg: #1d2432;
 	--console-header-ink: #94a3b8;
@@ -50,6 +51,7 @@
 	--app-border: #232a36;
 	--app-border-strong: #334155;
 	--app-accent: #3b82f6;
+	--app-on-accent: #1e1e1f;
 	color-scheme: dark;
 }
 

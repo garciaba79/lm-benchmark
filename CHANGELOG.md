@@ -2,6 +2,14 @@
 
 ## 2026-12-08
 
+### Models
+
+The Models page lists the models stored in MongoDB. Search narrows the rows on screen. Active, Inactive, and All choose which stored models are loaded. A row opens a side panel. Double-click or the arrow opens `/models/:id`. Update models lists active models. Refresh models and Dry run start the models job. Both stay disabled while any job is running.
+
+`publisher` comes from LM Studio's model list and is stored on the model document. A model stays blank until the next successful refresh that lists it. That refresh also writes `last_models_refresh` on the `app_info` meta document. A dry run does not.
+
+`GET /api/models` and `GET /api/models/:id` read MongoDB. They do not call LM Studio. Each model includes its result count, the number of score documents that include it, and `avg_tps` from its row on the newest root stats document when that row exists.
+
 ### Notifications
 
 The console has a second list for short completion and failure messages. A badge next to the Console label shows how many are unseen. Log stays the default. Notifications shows the rows, a delete control on each row, and Clear all. Opening that list marks the rows seen. The rows stay until the user deletes them. The process log is unchanged.

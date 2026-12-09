@@ -33,7 +33,7 @@ export const navGroups: NavGroup[] = [
 		id: "data",
 		labelKey: "nav.groups.data",
 		items: [
-			{ to: "/models", labelKey: "nav.models", icon: "list", match: "exact" },
+			{ to: "/models", labelKey: "nav.models", icon: "list", match: "prefix" },
 			{
 				to: "/scenarios",
 				labelKey: "nav.scenarios",
@@ -88,7 +88,6 @@ export const settingsItem: NavItem = {
 };
 
 export const stubPaths = [
-	"/models",
 	"/scenarios",
 	"/scenarios/:id",
 	"/scenarios/:id/edit",
@@ -96,7 +95,6 @@ export const stubPaths = [
 	"/results/:scenarioId/:modelKey",
 	"/evaluations",
 	"/evaluations/:scenarioId/:modelKey",
-	"/update-models",
 	"/benchmark",
 	"/benchmark/scenarios/:id",
 	"/benchmark/scenarios/:id/edit",
@@ -174,6 +172,16 @@ const crumbPatterns: CrumbPattern[] = [
 		pattern: "/evaluations",
 		crumbs: () => {
 			return [dataGroup, { labelKey: "nav.evaluations", to: null }];
+		},
+	},
+	{
+		pattern: "/models/:id",
+		crumbs: () => {
+			return [
+				dataGroup,
+				{ labelKey: "nav.models", to: "/models" },
+				{ labelKey: "pages.models.detailTitle", to: null },
+			];
 		},
 	},
 	{

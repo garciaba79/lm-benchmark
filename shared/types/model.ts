@@ -12,6 +12,7 @@ export interface ModelProfile {
 	bits_per_weight: number | null;
 	size_gb: number | null;
 	architecture: string | null;
+	publisher: string | null;
 	format: string | null;
 	max_context_length: number | null;
 	paramEstimate: number | null;

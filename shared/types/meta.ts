@@ -4,6 +4,7 @@ export enum MetaName {
 	ScenariosHelper = "scenarios_helper",
 	ScenarioCatalog = "scenario_catalog",
 	Hardware = "hardware",
+	AppInfo = "app_info",
 }
 
 export interface HelperMetaDocument {
@@ -31,7 +32,16 @@ export interface HardwareMetaDocument {
 	source?: DocumentSource;
 }
 
+/** Refresh time for the model catalog. Written after a successful models save. */
+export interface AppInfoMetaDocument {
+	_id: DocumentId;
+	name: MetaName.AppInfo;
+	last_models_refresh: string;
+	source?: DocumentSource;
+}
+
 export type MetaDocument =
 	| HelperMetaDocument
 	| CatalogMetaDocument
-	| HardwareMetaDocument;
+	| HardwareMetaDocument
+	| AppInfoMetaDocument;

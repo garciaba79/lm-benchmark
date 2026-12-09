@@ -1,14 +1,19 @@
-import { ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router-dom";
+import { Link, matchPath, useLocation } from "react-router-dom";
+import { usePageChrome } from "../code/pageChrome.tsx";
 import { getCrumbs } from "../code/shellRoutes.ts";
 import classes from "./BreadcrumbBar.module.css";
 
 export const BreadcrumbBar = () => {
 	const { t } = useTranslation();
 	const { pathname } = useLocation();
+	const { crumbLabel } = usePageChrome();
 	const crumbs = getCrumbs(pathname);
 	const lastIndex = crumbs.length - 1;
+	const isModelDetail = Boolean(
+		matchPath({ path: "/models/:id", end: true }, pathname),
+	);
 
 	return (
 		<header className={classes.bar}>
@@ -17,6 +22,10 @@ export const BreadcrumbBar = () => {
 					{crumbs.map((crumb, index) => {
 						const isCurrent = index === lastIndex;
 						const showSeparator = index < lastIndex;
+						const label =
+							isCurrent && isModelDetail && crumbLabel
+								? crumbLabel
+								: t(crumb.labelKey);
 						return (
 							<li
 								key={crumb.labelKey}
@@ -28,7 +37,7 @@ export const BreadcrumbBar = () => {
 										{t(crumb.labelKey)}
 									</Link>
 								) : (
-									<span className={classes.current}>{t(crumb.labelKey)}</span>
+									<span className={classes.current}>{label}</span>
 								)}
 								{showSeparator ? (
 									<ChevronRight
@@ -43,6 +52,12 @@ export const BreadcrumbBar = () => {
 					})}
 				</ol>
 			</nav>
+			{isModelDetail ? (
+				<Link className={classes.back} to="/models">
+					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
+					{t("pages.models.back")}
+				</Link>
+			) : null}
 		</header>
 	);
 };

@@ -10,6 +10,7 @@ import { updateSettings } from "../services/settings/save.js";
 import { getSettingsStatus } from "../services/settings/status.js";
 import { registerEventRoutes } from "./events.js";
 import { registerJobRoutes } from "./jobs.js";
+import { registerModelRoutes } from "./models.js";
 import { registerNotificationRoutes } from "./notifications.js";
 
 type Role = "evaluation" | "summary";
@@ -40,6 +41,7 @@ export function createApp(): Hono {
 	registerEventRoutes(app);
 	registerNotificationRoutes(app);
 	registerJobRoutes(app);
+	registerModelRoutes(app);
 	app.get("/api/settings/models", async (c) => {
 		try {
 			const provider = readProvider(c.req.query("provider") ?? "");

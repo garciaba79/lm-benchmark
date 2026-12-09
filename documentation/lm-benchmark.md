@@ -18,12 +18,12 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 
 | Command | What it does | Options |
 | --- | --- | --- |
-| `pnpm models` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), sorted by parameter size, then name, then file size. Listed models are active. Models that leave LM Studio stay stored and are marked inactive. Nothing is deleted. | `--dry-run` |
+| `pnpm models` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), including `publisher`, sorted by parameter size, then name, then file size. Listed models are active. Models that leave LM Studio stay stored and are marked inactive. Nothing is deleted. A successful save records `last_models_refresh`. | `--dry-run` |
 | `pnpm scenarios` | Scans `scenarios/` for folders that contain `test.json`. Updates the scenario catalog. Keeps the mode already stored. A new scenario gets `update`. | `--dry-run` |
 | `pnpm benchmark` | Loads one active model at a time, asks that scenario's questions in order, and stores that model's transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode none\|update\|refresh` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation provider saved in Settings and stores a ranking. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. | `--dry-run` |
-| `pnpm api` | Serves settings, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. The model list calls the selected provider. | none |
+| `pnpm api` | Serves settings, the stored model list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` reads MongoDB and does not call LM Studio. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
 
@@ -121,7 +121,7 @@ The benchmark unloads every loaded LM Studio instance before the first test mode
 
 ## Parameter size
 
-`pnpm models` uses LM Studio's `params_string` when it parses as a number of billions, such as `7B` or `230M`. When that field is missing, it reads the model key. A normal token such as `7b` or `230m` works. Names that glue the size on as `e4b` or `e2b` are read as 4 and 2 billion. The list is sorted by that size, then display name, then file size.
+`pnpm models` uses LM Studio's `params_string` when it parses as a number of billions, such as `7B` or `230M`. When that field is missing, it reads the model key. A normal token such as `7b` or `230m` works. Names that glue the size on as `e4b` or `e2b` are read as 4 and 2 billion. The list is sorted by that size, then display name, then file size. The same response stores `publisher`. A model stays blank until the next successful refresh that lists it.
 
 ## Evaluation
 

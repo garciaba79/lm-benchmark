@@ -1,6 +1,9 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { stubPaths } from "./code/shellRoutes.ts";
 import { Shell } from "./components/Shell.tsx";
+import { ModelDetailPage } from "./pages/models/ModelDetailPage.tsx";
+import { ModelsPage } from "./pages/models/ModelsPage.tsx";
+import { UpdateModelsPage } from "./pages/models/UpdateModelsPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { StubPage } from "./pages/StubPage.tsx";
 
@@ -12,6 +15,9 @@ const App = () => {
 				{stubPaths.map((path) => (
 					<Route key={path} path={path} element={<StubPage />} />
 				))}
+				<Route path="/models" element={<ModelsPage />} />
+				<Route path="/models/:id" element={<ModelDetailPage />} />
+				<Route path="/update-models" element={<UpdateModelsPage />} />
 				<Route path="/settings" element={<SettingsPage />} />
 			</Route>
 		</Routes>

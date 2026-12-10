@@ -131,6 +131,9 @@ export const messages = {
 		notFound: "That notification is not available.",
 		storageUnavailable: "Notification storage is unavailable.",
 	},
+	jobs: {
+		busy: "A workflow is running. Wait for it to finish.",
+	},
 	events: {
 		invalidBody: "The console request was not recognized.",
 		notFound: "That console event is not available.",

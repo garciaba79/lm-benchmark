@@ -87,7 +87,7 @@ The mode is a field on the scenario document. `pnpm scenarios` keeps the mode al
 | `update` | Run an active model when the newest result is a different snapshot. The same model, inference settings, and scenario version are left as they are. |
 | `refresh` | Run every active model again and insert another dated result. |
 
-A scenario is complete when every active model has a stored result for that scenario. Status is `none`, `partial`, or `complete`.
+A scenario is complete when every active model has a stored result for the current scenario version. A result counts when `scenario_version.created` matches that version. An imported result with no scenario version counts when its questions, system prompt, and inference match that version. Status is `none`, `partial`, or `complete`.
 
 A scenario marked for deletion is skipped by `pnpm benchmark` and by a full `pnpm evaluate`. `deleted_at` records the time on the scenario and on its results, evaluations, scores, and scenario stats. Reads that serve the app skip those documents. `pnpm scenarios` keeps that mark when it writes a new copy. The question files stay on disk. Purge removes the marked documents after the retention period saved in Settings, seeded at 365 days, drops the scenario from the shared root stats, removes an inactive model that nothing else still references, and remembers the path so the next catalog refresh does not insert it again.
 
@@ -107,9 +107,9 @@ Lookup order, highest first: the scenario folder, then each parent group folder,
 
 `useCustomInfer` defaults to true. The chat request then forwards `temperature`, `top_p`, `top_k`, `repeat_penalty`, and `reasoning_effort` when they are set. The load request forwards `context_length` when it is set. When `useCustomInfer` is false, LM Studio's own defaults are used.
 
-A change to the questions, test, system prompt, or inference inserts a new dated scenario document. The newest date is the current copy. The models collection is not versioned.
+A change to the questions, test, system prompt, or inference inserts a new dated scenario document. That copy keeps the helper summary and `deleted_at`. It starts with status `none`, no last run, and does not keep historic models, the evaluation section, or the results placeholder. The newest date is the current copy. The models collection is not versioned.
 
-The scenario edit page saves that current copy. It updates the copy in place when no live result records `scenario_version.created` for it, and inserts the next dated copy when one does. A result with no scenario version does not freeze the copy. If the scenario folder already exists, the save writes that folder's `test.json`, question files, `system.md`, and `inference.json`, and does not rewrite a parent folder. `GET /api/scenarios/:id` reads the current copy. `PUT /api/scenarios/:id` saves it. `GET /api/scenarios/inference-options` reads the loaded LM Studio model when LM Studio is running. It does not load a model. The scenario list still does not call LM Studio.
+The scenario edit page saves that current copy. It updates the copy in place when no live result records `scenario_version.created` for it, and inserts the next dated copy when one does. The new copy starts with no run of its own. The editor shows each LM Studio default. A refresh control resets one value when it differs from that default. A result with no scenario version does not freeze the copy. If the scenario folder already exists, the save writes that folder's `test.json`, question files, `system.md`, and `inference.json`, and does not rewrite a parent folder. `GET /api/scenarios/:id` reads the current copy. `PUT /api/scenarios/:id` saves it. `GET /api/scenarios/inference-options` reads the loaded LM Studio model when LM Studio is running. It does not load a model. The scenario list still does not call LM Studio.
 
 ## Context length
 
@@ -143,7 +143,7 @@ There is no fallback from one provider's key to another. Keys are entered in Set
 
 The judge returns one JSON object: `summary`, `takeaways`, `practical`, `notes`, and `models`. Each model record has `key`, `avg_tps`, `correctness`, `quality`, `task_understanding`, `instruction_following`, `usefulness`, `faithfulness`, `pros`, `cons`, and `notes`. `key` and `avg_tps` are then taken from the stored transcript. Instructions for the judge live in `documentation/instructions.md`.
 
-A key counts as scored when its record is in the current score document. The next run sends the missing keys. `--force` starts a new score table and writes it only after the first new batch succeeds. An evaluation is stored only when it points at the result snapshots that were scored.
+A model counts as scored when the newest score links that model's newest result as `{ scenario, key, created }`. The next run sends the keys that are not linked. A new scenario version is not linked by the previous score, so the next run scores it. An imported score with no `results` list still covers an imported result that has no scenario version. `--force` starts a new score table and writes it only after the first new batch succeeds. An evaluation is stored only when it points at the result snapshots that were scored.
 
 ## Console
 
@@ -153,7 +153,7 @@ The console component is presentational. The app passes messages, status, and op
 
 A second list in the same panel holds short completion and failure notifications. The log and that list are never mixed. A real `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, or `pnpm evaluate` writes one row when the whole command finishes, is interrupted, or fails. A dry run does not. The rows stay until the user deletes them. An unseen count sits next to the Console label and clears when that list is opened.
 
-`POST /api/jobs` starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in the API process. A second start of one that is already running returns that job. `POST /api/jobs/cancel` cancels a job running in that process.
+`POST /api/jobs` starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in the API process. A second start of the same type in that process returns that job. Any other live workflow, including one started from a shell whose process is still alive, returns 409. `POST /api/jobs/cancel` cancels a job running in that process. While a workflow is live, scenario saves, deletes, restores, purges, and changes to LM Studio, evaluation, summary, benchmark, and deletion settings are refused. Appearance, language, and the console stay available.
 
 ## Usual workflow
 

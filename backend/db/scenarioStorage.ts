@@ -3,7 +3,9 @@
  *
  * Question files stay in scenarios/. `pnpm scenarios` still scans those
  * files. A change to the questions, test, system prompt, or inference
- * inserts a new dated scenario document. The newest date is current.
+ * inserts a new dated scenario document. That copy keeps the helper
+ * summary and deleted_at, and it starts with no run of its own.
+ * The newest date is current.
  * Category is the parent folder. An unchanged definition updates that
  * newest copy and leaves older copies in place. Markdown is not stored.
  * A missing catalog document is missing.
@@ -13,6 +15,7 @@ import { MetaName } from "../../shared/types/meta.js";
 import {
 	asScenarioMode,
 	asScenarioStatus,
+	ScenarioStatus,
 } from "../../shared/types/scenario.js";
 import { fileRunStorage } from "../services/storage/runFiles.js";
 import {
@@ -28,8 +31,10 @@ import { liveFilter, loadPurgedScenarioIds } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
 import {
 	definitionFrom,
+	resultCountsForScenario,
 	sameScenarioDefinition,
 	scenarioLabels,
+	stringList,
 } from "./snapshot.js";
 
 const catalogMarker = MetaName.ScenarioCatalog;
@@ -109,16 +114,24 @@ export const mongoScenarioStorage = {
 	async readScenariosJson(): Promise<unknown> {
 		return readScenarioCatalog();
 	},
+	/** Milliseconds of the newest result that belongs to the current copy. */
 	async resultMtimeMs(
 		scenarioId: string,
 		modelKey: string,
 	): Promise<number | null> {
 		const db = await getDb();
+		const scenario = await findNewest(
+			db.collection(collections.scenarios),
+			liveFilter({ scenario: scenarioId, catalog: { $ne: false } }),
+		);
 		const document = await findNewest(
 			db.collection(collections.results),
 			liveFilter({ scenario: scenarioId, key: modelKey }),
 		);
-		if (!document) {
+		if (!document || !scenario) {
+			return null;
+		}
+		if (!resultBelongsToScenario(document, scenario, scenarioId)) {
 			return null;
 		}
 		if (typeof document.finished_ms === "number") {
@@ -174,6 +187,7 @@ export const mongoScenarioStorage = {
 					...carriedFields(current),
 					...replacement,
 					...labels,
+					...(current ? { status: ScenarioStatus.None, last_run: null } : {}),
 					created: versionCreated(current?.created),
 				});
 				continue;
@@ -248,13 +262,7 @@ function carriedFields(
 		return {};
 	}
 	const carried: Record<string, unknown> = {};
-	for (const field of [
-		"historic_models",
-		"evaluation_section",
-		"helper_summary",
-		"results_placeholder",
-		"deleted_at",
-	] as const) {
+	for (const field of ["helper_summary", "deleted_at"] as const) {
 		if (field in document) {
 			carried[field] = document[field];
 		}
@@ -283,6 +291,45 @@ function surfaceChanged(
 		text(current.mode) !== next.mode ||
 		lastRun !== next.last_run
 	);
+}
+
+function resultBelongsToScenario(
+	result: Record<string, unknown>,
+	scenario: Record<string, unknown>,
+	scenarioId: string,
+): boolean {
+	const created = typeof scenario.created === "string" ? scenario.created : "";
+	const inference = isRecord(scenario.inference) ? scenario.inference : {};
+	return resultCountsForScenario(result, {
+		scenario: scenarioId,
+		created,
+		questions: stringList(scenario.questions) ?? [],
+		systemPrompt: scenarioPrompt(scenario, inference),
+		inference,
+	});
+}
+
+function scenarioPrompt(
+	scenario: Record<string, unknown>,
+	inference: Record<string, unknown>,
+): string | null {
+	const test = isRecord(scenario.test) ? scenario.test : {};
+	if (test.system_prompt === false) {
+		return null;
+	}
+	if (typeof test.system === "string" && test.system.trim()) {
+		return test.system.trim();
+	}
+	if (typeof inference.system === "string" && inference.system.trim()) {
+		return inference.system.trim();
+	}
+	if (
+		typeof scenario.system_prompt === "string" &&
+		scenario.system_prompt.trim()
+	) {
+		return scenario.system_prompt.trim();
+	}
+	return null;
 }
 
 function text(value: unknown): string {

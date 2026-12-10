@@ -139,6 +139,34 @@ export function evaluatedKeys(record: Record<string, unknown>): string[] {
 	return keys;
 }
 
+/**
+ * A result belongs to this scenario copy when it records that copy,
+ * or when an imported result still matches it.
+ */
+export function resultCountsForScenario(
+	result: Record<string, unknown>,
+	scenario: {
+		scenario: string;
+		created: string;
+		questions: readonly string[];
+		systemPrompt: string | null;
+		inference: Record<string, unknown>;
+	},
+): boolean {
+	const version = scenarioVersionFrom(result.scenario_version);
+	if (version) {
+		return (
+			version.scenario === scenario.scenario &&
+			version.created === scenario.created
+		);
+	}
+	return sameUnversionedResult(result, {
+		inference: scenario.inference,
+		questions: scenario.questions,
+		systemPrompt: scenario.systemPrompt,
+	});
+}
+
 export function samePlannedSnapshot(
 	stored: unknown,
 	planned: {

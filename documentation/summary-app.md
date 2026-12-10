@@ -16,4 +16,4 @@ The shells live in `backend/shell/`. Run them from the repository root with pnpm
 - `pnpm evaluate` ranks a scenario with the provider saved in Settings. A new settings document starts on Grok. LM Studio can be selected as the evaluation provider.
 - `pnpm import-data` inserts dated copies from the folders `scenarios/`, `results/`, and `archive/`. It leaves documents that are already stored.
 
-A scenario's mode is `update` (store a result when the current snapshot is missing), `refresh` (run the active models again), or `none` (skip). A scenario is complete when every active model has a stored result for that scenario.
+A scenario's mode is `update` (store a result when the current snapshot is missing), `refresh` (run the active models again), or `none` (skip). A scenario is complete when every active model has a stored result for the current scenario version. A result counts when `scenario_version.created` matches that version. An imported result with no scenario version counts when its questions, system prompt, and inference match that version.

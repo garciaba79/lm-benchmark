@@ -1,17 +1,13 @@
-import { ArrowUpRight, Trash2 } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ScenarioListItem } from "shared/types";
 import classes from "./scenarios.module.css";
 
 export const ScenarioTable = ({
 	scenarios,
-	busyScenario,
-	onDelete,
 	onOpen,
 }: {
 	scenarios: ScenarioListItem[];
-	busyScenario: string | null;
-	onDelete: (scenario: ScenarioListItem) => void;
 	onOpen: (scenario: ScenarioListItem) => void;
 }) => {
 	const { t } = useTranslation();
@@ -34,7 +30,6 @@ export const ScenarioTable = ({
 				</thead>
 				<tbody>
 					{scenarios.map((scenario) => {
-						const busy = busyScenario === scenario.scenario;
 						return (
 							<tr key={scenario.id} className={classes.row}>
 								<td>
@@ -51,20 +46,6 @@ export const ScenarioTable = ({
 										: t("pages.scenarios.inferenceDefault")}
 								</td>
 								<td className={classes.actions}>
-									<button
-										type="button"
-										className={`${classes.iconButton} ${classes.danger}`}
-										title={t("pages.scenarios.delete")}
-										aria-label={t("pages.scenarios.deleteNamed", {
-											name: scenario.name,
-										})}
-										disabled={busy}
-										onClick={() => {
-											onDelete(scenario);
-										}}
-									>
-										<Trash2 size={14} strokeWidth={1.65} aria-hidden />
-									</button>
 									<button
 										type="button"
 										className={classes.iconButton}

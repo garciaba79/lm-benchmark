@@ -524,6 +524,12 @@
 	border-color: var(--app-accent);
 }
 
+.input:disabled,
+.textarea:disabled {
+	opacity: 0.7;
+	cursor: not-allowed;
+}
+
 .numberInput {
 	font-family: var(--font-mono);
 	font-variant-numeric: tabular-nums;
@@ -678,6 +684,41 @@
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 12px;
+}
+
+.inferenceControl {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.inferenceControl .input {
+	flex: 1;
+	min-width: 0;
+}
+
+.resetValue {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 1px solid var(--app-border-strong);
+	border-radius: 4px;
+	background: transparent;
+	color: var(--app-ink-secondary);
+	cursor: pointer;
+}
+
+.resetValue:disabled {
+	opacity: 0.35;
+	cursor: not-allowed;
+}
+
+.resetValue:hover:not(:disabled) {
+	color: var(--app-ink-primary);
 }
 
 @media (max-width: 800px) {

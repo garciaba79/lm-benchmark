@@ -1,4 +1,11 @@
-import { ChevronDown, ChevronRight, GripVertical, Plus, X } from "lucide-react";
+import {
+	ChevronDown,
+	ChevronRight,
+	GripVertical,
+	Plus,
+	RefreshCw,
+	X,
+} from "lucide-react";
 import {
 	type ChangeEvent,
 	type DragEvent,
@@ -33,6 +40,7 @@ import {
 	selectedAfterMove,
 	selectedAfterRemove,
 	serializeDraft,
+	valueMatchesDefault,
 } from "./scenarioForm.ts";
 import classes from "./scenarios.module.css";
 
@@ -80,7 +88,9 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 	const retries = useRef(0);
 	const flushRef = useRef<() => Promise<void>>(async () => {});
 	const removedId = useRef(0);
+	const runningRef = useRef(false);
 	draftRef.current = draft;
+	runningRef.current = running;
 
 	useEffect(() => {
 		let active = true;
@@ -156,7 +166,7 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 	}, []);
 
 	useEffect(() => {
-		if (!draft || !ready.current) {
+		if (!draft || !ready.current || running) {
 			return;
 		}
 		if (serializeDraft(draft) === baseline.current) {
@@ -168,9 +178,12 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 		return () => {
 			window.clearTimeout(timer);
 		};
-	}, [draft]);
+	}, [draft, running]);
 
 	flushRef.current = async () => {
+		if (runningRef.current) {
+			return;
+		}
 		const current = draftRef.current;
 		if (!scenarioId || !current) {
 			return;
@@ -207,6 +220,13 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 				setSaveStatus("saved");
 			}
 		} catch (reason: unknown) {
+			if (runningRef.current) {
+				if (mounted.current) {
+					setSaveStatus("saved");
+					setSaveError("");
+				}
+				return;
+			}
 			if (retries.current < 1) {
 				retries.current += 1;
 				pending.current = true;
@@ -280,7 +300,7 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 
 	const handleUndo = (index: number): void => {
 		const item = removed[index];
-		if (!item || !draft) {
+		if (!item || !draft || running) {
 			return;
 		}
 		const questions = [...draft.questions];
@@ -380,6 +400,11 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 			<header className={classes.header}>
 				<div>
 					<h1 className={classes.title}>{t("pages.scenarioEdit.heading")}</h1>
+					{running ? (
+						<p className={classes.note}>
+							{t("pages.scenarioEdit.workflowBusy")}
+						</p>
+					) : null}
 					{detail.used ? (
 						<p className={classes.note}>
 							{t("pages.scenarioEdit.versionNote", {
@@ -409,6 +434,7 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 						className={classes.input}
 						type="text"
 						value={draft.name}
+						disabled={running}
 						onChange={handleName}
 					/>
 				</label>
@@ -420,6 +446,7 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 						className={classes.textarea}
 						rows={2}
 						value={draft.description}
+						disabled={running}
 						onChange={handleDescription}
 					/>
 				</label>
@@ -433,6 +460,7 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 					rows={3}
 					aria-label={t("pages.scenarioEdit.systemPrompt")}
 					value={draft.systemPrompt}
+					disabled={running}
 					onChange={handlePrompt}
 				/>
 			</section>
@@ -464,6 +492,7 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 						<button
 							type="button"
 							className={classes.undoButton}
+							disabled={running}
 							onClick={() => {
 								handleUndo(index);
 							}}
@@ -545,6 +574,7 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 								className={classes.textarea}
 								rows={5}
 								value={selectedText}
+								disabled={running}
 								onChange={handleQuestion}
 							/>
 						</label>
@@ -594,6 +624,7 @@ const ScenarioEditor = ({ scenarioId }: { scenarioId: string }) => {
 						key={resetCount}
 						fields={fields}
 						inference={draft.inference}
+						locked={running}
 						onCommit={handleInference}
 					/>
 				) : null}
@@ -609,13 +640,31 @@ const questionKey = (index: number): string => {
 const InferenceFields = ({
 	fields,
 	inference,
+	locked,
 	onCommit,
 }: {
 	fields: InferenceOption[];
 	inference: Record<string, string | number> | null;
+	locked: boolean;
 	onCommit: (option: InferenceOption, raw: string) => void;
 }) => {
+	const { t } = useTranslation();
 	const [text, setText] = useState<Record<string, string>>({});
+
+	const handleResetValue = (option: InferenceOption): void => {
+		if (locked || option.defaultValue === null) {
+			return;
+		}
+		setText((current) => {
+			if (!(option.key in current)) {
+				return current;
+			}
+			const next = { ...current };
+			delete next[option.key];
+			return next;
+		});
+		onCommit(option, String(option.defaultValue));
+	};
 
 	const handleChange = (
 		option: InferenceOption,
@@ -652,28 +701,50 @@ const InferenceFields = ({
 					stored !== undefined ? stored : (option.defaultValue ?? "");
 				const value =
 					option.key in text ? (text[option.key] ?? "") : String(fallback);
+				const knownDefault = option.defaultValue !== null;
+				const matches = knownDefault && valueMatchesDefault(option, value);
+				const label = fieldLabel(option.key);
 				return (
-					<label key={option.key} className={classes.field}>
-						<span className={classes.quietLabel}>{fieldLabel(option.key)}</span>
-						<input
-							className={
-								option.control === "number"
-									? `${classes.input} ${classes.numberInput}`
-									: classes.input
-							}
-							type={option.control === "number" ? "number" : "text"}
-							step={option.step ?? undefined}
-							min={option.min ?? undefined}
-							max={option.max ?? undefined}
-							value={value}
-							onChange={(event) => {
-								handleChange(option, event);
-							}}
-							onBlur={() => {
-								handleBlur(option);
-							}}
-						/>
-					</label>
+					<div key={option.key} className={classes.field}>
+						<span className={classes.quietLabel}>{label}</span>
+						<span className={classes.inferenceControl}>
+							<input
+								className={
+									option.control === "number"
+										? `${classes.input} ${classes.numberInput}`
+										: classes.input
+								}
+								type={option.control === "number" ? "number" : "text"}
+								aria-label={label}
+								step={option.step ?? undefined}
+								min={option.min ?? undefined}
+								max={option.max ?? undefined}
+								value={value}
+								disabled={locked}
+								onChange={(event) => {
+									handleChange(option, event);
+								}}
+								onBlur={() => {
+									handleBlur(option);
+								}}
+							/>
+							{knownDefault ? (
+								<button
+									type="button"
+									className={classes.resetValue}
+									disabled={locked || matches}
+									aria-label={t("pages.scenarioEdit.resetValue", {
+										name: label,
+									})}
+									onClick={() => {
+										handleResetValue(option);
+									}}
+								>
+									<RefreshCw size={14} strokeWidth={1.65} aria-hidden />
+								</button>
+							) : null}
+						</span>
+					</div>
 				);
 			})}
 		</div>

@@ -43,7 +43,12 @@ import {
 } from "./runStorage.js";
 import { liveFilter, markedScenarioIds } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
-import { evaluatedKeys, type ResultRef, scenarioLabels } from "./snapshot.js";
+import {
+	evaluatedKeys,
+	type ResultRef,
+	scenarioLabels,
+	scenarioVersionFrom,
+} from "./snapshot.js";
 
 const sideNames = new Set([
 	"results.json",
@@ -126,6 +131,9 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 		}));
 		listed.sort((left, right) => compareText(left.name, right.name));
 		return listed;
+	},
+	async coveredKeys(directory, keys) {
+		return coveredResultKeys(scenarioIdFrom(directory), keys);
 	},
 	async saveFiles(directory, files) {
 		const id = scenarioIdFrom(directory);
@@ -297,6 +305,50 @@ async function readStoredText(
 		return transcriptMarkdownFromRecord(withoutInternal(document));
 	}
 	return null;
+}
+
+async function coveredResultKeys(
+	scenarioId: string,
+	keys: readonly string[],
+): Promise<string[]> {
+	const db = await getDb();
+	const score = await findNewest(
+		db.collection(collections.scores),
+		liveFilter({ scenario: scenarioId }),
+	);
+	if (!score) {
+		return [];
+	}
+	const links = Array.isArray(score.results) ? score.results : null;
+	const covered: string[] = [];
+	for (const key of keys) {
+		const result = await findNewest(
+			db.collection(collections.results),
+			liveFilter({ scenario: scenarioId, key }),
+		);
+		const created =
+			result && typeof result.created === "string" ? result.created : "";
+		if (!created) {
+			continue;
+		}
+		if (links) {
+			const linked = links.some(
+				(link) =>
+					isRecord(link) &&
+					link.scenario === scenarioId &&
+					link.key === key &&
+					link.created === created,
+			);
+			if (linked) {
+				covered.push(key);
+			}
+			continue;
+		}
+		if (!scenarioVersionFrom(result?.scenario_version)) {
+			covered.push(key);
+		}
+	}
+	return covered;
 }
 
 async function resultReferences(

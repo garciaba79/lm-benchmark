@@ -33,6 +33,8 @@ Pass the flags on the command. Do not put a `--` before them.
 
 An unknown option exits 1.
 
+A model is already evaluated when the newest score links that model's newest result as `{ scenario, key, created }`. A new scenario version is not linked by the previous score, so the next run scores it and stores a new evaluation. An imported score with no `results` list still covers an imported result that has no scenario version. `--force` starts a new score table either way.
+
 Ctrl-C finishes the current batch, then exits 130. A second `pnpm evaluate` exits while one is already running.
 
 ## What it stores

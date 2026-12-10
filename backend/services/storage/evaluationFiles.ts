@@ -36,6 +36,7 @@ export type EvaluationStorage = {
 	readText(directory: string, name: string): Promise<string | null>;
 	readInstructions(): Promise<string>;
 	listEvaluationJson(directory: string): Promise<EvaluationJsonInfo[]>;
+	coveredKeys(directory: string, keys: readonly string[]): Promise<string[]>;
 	saveFiles(directory: string, files: readonly EvaluationFile[]): Promise<void>;
 };
 
@@ -60,6 +61,12 @@ export const fileEvaluationStorage: EvaluationStorage = {
 	},
 	async listEvaluationJson(directory) {
 		return listEvaluationFiles(directory);
+	},
+	async coveredKeys(directory, keys) {
+		const stored = modelKeysIn(
+			readOptionalJson(leafPath(directory, "results.json")),
+		);
+		return keys.filter((key) => stored.has(key));
 	},
 	async saveFiles(directory, files) {
 		saveScenarioFiles(directory, files);
@@ -180,6 +187,23 @@ function readInstructionsText(): string {
 		return "";
 	}
 	return normalizeNewlines(readFileSync(filePath, "utf8"));
+}
+
+function modelKeysIn(value: unknown): Set<string> {
+	const keys = new Set<string>();
+	if (!isRecord(value) || !Array.isArray(value.models)) {
+		return keys;
+	}
+	for (const model of value.models) {
+		if (isRecord(model) && typeof model.key === "string" && model.key) {
+			keys.add(model.key);
+		}
+	}
+	return keys;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function readOptionalJson(filePath: string): unknown {

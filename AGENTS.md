@@ -105,7 +105,7 @@ The services write MongoDB. Change the service, not a generated view. Question f
 
 - The `models` collection is the current list. `active: true` means LM Studio listed that model on the last `pnpm models` run. Inactive models stay. Nothing is deleted.
 - A scenario is any folder under `scenarios/` that contains `test.json`. The id is the relative path with forward slashes.
-- A scenario is complete when every active model has a stored result for that scenario. Status is `none`, `partial`, or `complete`.
+- A scenario is complete when every active model has a stored result for the current scenario version. A result counts when `scenario_version.created` matches that version. An imported result with no scenario version counts when its questions, system prompt, and inference match that version. Status is `none`, `partial`, or `complete`.
 - Modes: `none` (skip), `update` (skip a model when the newest result is the same snapshot), `refresh` (insert another dated result). New scenarios get `update`. `--force-mode` overrides every scenario for that run.
 - Questions are `question1.md`, `question2.md`, … with no gaps. The loader stops at the first missing number.
 - Resolve `system.md` and `inference.json` from the scenario folder, then each parent, then `scenarios/`. The nearest file replaces the ones above it. An inline `system` string in `test.json` wins. `test.json` can set `"system_prompt": false`.

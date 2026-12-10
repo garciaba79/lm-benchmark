@@ -235,6 +235,7 @@ async function persistJob(
 				nextState === JobState.Running ? null : new Date().toISOString(),
 			scenario: options.scenario ?? null,
 			dry_run: options.dryRun === true,
+			pid: process.pid,
 			progress: record.progress,
 			cancelReason: record.cancelReason,
 		});

@@ -11,6 +11,7 @@
 
 import { MetaName } from "../../shared/types/meta.js";
 import type { PurgeScope } from "../../shared/types/scenarioView.js";
+import { assertWorkflowIdle } from "../services/process/busy.js";
 import { getDb } from "./connection.js";
 import { replaceNamed } from "./documentId.js";
 import { ensureSettingsDocument } from "./settings/store.js";
@@ -92,6 +93,7 @@ export async function markedScenarioIds(): Promise<Set<string>> {
 }
 
 export async function markScenario(scenarioId: string): Promise<boolean> {
+	await assertWorkflowIdle();
 	const db = await getDb();
 	const scenarios = db.collection(collections.scenarios);
 	const existing = await scenarios.findOne(
@@ -111,6 +113,7 @@ export async function markScenario(scenarioId: string): Promise<boolean> {
 }
 
 export async function restoreScenario(scenarioId: string): Promise<boolean> {
+	await assertWorkflowIdle();
 	const db = await getDb();
 	const scenarios = db.collection(collections.scenarios);
 	const existing = await scenarios.findOne(
@@ -131,6 +134,7 @@ export async function restoreScenario(scenarioId: string): Promise<boolean> {
 export async function purgeMarked(
 	scope: PurgeScope,
 ): Promise<{ removed: number }> {
+	await assertWorkflowIdle();
 	const db = await getDb();
 	const days = await retentionDays();
 	const filter = purgeFilter(scope, days);

@@ -10,6 +10,7 @@ import {
 	ensureSettingsDocument,
 	saveSettingsDocument,
 } from "../../db/settings/store.js";
+import { assertWorkflowIdle } from "../process/busy.js";
 import {
 	applyPatch,
 	parseSettingsPatch,
@@ -19,11 +20,24 @@ import { encryptSecret } from "./secretBox.js";
 
 export async function updateSettings(body: unknown) {
 	const patch = parseSettingsPatch(body);
+	if (patchTouchesWorkflow(patch)) {
+		await assertWorkflowIdle();
+	}
 	const current = await ensureSettingsDocument();
 	const secrets = await changedSecrets(patch);
 	const next = applyPatch(current, patch, secrets);
 	await saveSettingsDocument(next);
 	return next;
+}
+
+function patchTouchesWorkflow(patch: SettingsPatch): boolean {
+	return (
+		patch.evaluation !== undefined ||
+		patch.providers !== undefined ||
+		patch.lmStudio !== undefined ||
+		patch.benchmark !== undefined ||
+		patch.deletion !== undefined
+	);
 }
 
 async function changedSecrets(patch: SettingsPatch): Promise<{

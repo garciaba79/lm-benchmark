@@ -95,6 +95,20 @@ export const overridesDiffer = (
 	});
 };
 
+export const valueMatchesDefault = (
+	option: InferenceOption,
+	raw: string,
+): boolean => {
+	if (option.defaultValue === null) {
+		return false;
+	}
+	if (option.control === "number") {
+		const parsed = Number(raw);
+		return Number.isFinite(parsed) && parsed === option.defaultValue;
+	}
+	return raw === String(option.defaultValue);
+};
+
 export const commitInference = (
 	current: Record<string, string | number> | null,
 	option: InferenceOption,

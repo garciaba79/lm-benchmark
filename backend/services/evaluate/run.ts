@@ -226,13 +226,20 @@ async function evaluateScenario(
 	const tpsMap = await readTpsMap(directory);
 	const safeName = safeModelName(judge.model);
 	const conversationName = `evaluation-${safeName}.json`;
-	const conversation = await storage.readJson(directory, conversationName);
-	const history = force ? [] : loadMessages(conversation);
+	const coveredList = force
+		? []
+		: await storage.coveredKeys(directory, orderedKeys);
+	const covered = new Set(coveredList);
+	const fresh = force || covered.size === 0;
+	const conversation = fresh
+		? null
+		: await storage.readJson(directory, conversationName);
+	const history = fresh ? [] : loadMessages(conversation);
 	const ledger = createUsageLedger(
-		force ? null : storedUsage(conversation),
+		fresh ? null : storedUsage(conversation),
 		judge,
 	);
-	let document = force
+	let document = fresh
 		? blankResults(scenario.id, judge.model)
 		: readyDocument(
 				loadResultsDocument(
@@ -242,12 +249,15 @@ async function evaluateScenario(
 				),
 				scenario.id,
 				judge.model,
-				allowedKeys,
+				covered,
 				tpsMap,
 			);
-	document = { ...document, provider: judge.provider };
-	const stored = new Set(document.models.map((model) => model.key));
-	const missing = orderedKeys.filter((key) => !stored.has(key));
+	document = {
+		...document,
+		provider: judge.provider,
+		models: document.models.filter((model) => covered.has(model.key)),
+	};
+	const missing = orderedKeys.filter((key) => !covered.has(key));
 	if (missing.length === 0 && !force) {
 		log(messages.evaluate.alreadyEvaluated(orderedKeys.length));
 		if (!dryRun) {

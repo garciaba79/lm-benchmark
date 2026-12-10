@@ -124,6 +124,8 @@ Ctrl-C on `pnpm benchmark` or `pnpm evaluate` finishes the current unit, unloads
 
 A second `pnpm benchmark` or `pnpm evaluate` exits while that command is already running. The lock files are `meta/benchmark.lock` and `meta/evaluate.lock`. A lock left by a dead process is reclaimed.
 
+The app treats a live workflow as busy. Scenario edits, deletes, and the settings a run reads stay locked until it finishes. Appearance, language, and the console do not. The busy job is the one in the API process, or a stored job whose state is `running` and whose process is still alive. A stored job with no process id does not lock the app.
+
 ## Modes
 
 The mode is a field on the scenario document. `pnpm scenarios` keeps the mode already stored. A new scenario gets `update`, from `defaultMode` in `backend/services/config.ts`.
@@ -136,11 +138,11 @@ The mode is a field on the scenario document. `pnpm scenarios` keeps the mode al
 
 `pnpm benchmark --force-mode` overrides every scenario for that run. The stored mode stays as it is. `forceMode` in `backend/services/config.ts` does the same when it is set.
 
-A scenario is complete when every active model has a stored result for that scenario. Status is `none`, `partial`, or `complete`.
+A scenario is complete when every active model has a stored result for the current scenario version. A result counts when `scenario_version.created` matches that version. An imported result with no scenario version counts when its questions, system prompt, and inference match that version. Status is `none`, `partial`, or `complete`.
 
 ## Marked for deletion
 
-Deleting a scenario sets `deleted_at` on every version and on its results, evaluations, scores, and scenario stats. The documents stay until purge. The Scenarios page lists only scenarios that are not marked, and it does not clear the mark. Reads that serve the app skip marked documents. `pnpm benchmark` skips a scenario whose catalog copies are all marked. A full `pnpm evaluate` does the same. Naming that scenario with `--scenario` skips it and prints the reason. `pnpm scenarios` copies `deleted_at` onto a new version, so a catalog refresh does not bring the scenario back.
+Deleting a scenario sets `deleted_at` on every version and on its results, evaluations, scores, and scenario stats. The documents stay until purge. Delete is on the scenario detail page. The Scenarios list does not delete. The list shows only scenarios that are not marked, and it does not clear the mark. Reads that serve the app skip marked documents. `pnpm benchmark` skips a scenario whose catalog copies are all marked. A full `pnpm evaluate` does the same. Naming that scenario with `--scenario` skips it and prints the reason. `pnpm scenarios` copies `deleted_at` onto a new version, so a catalog refresh does not bring the scenario back.
 
 Settings stores `deletion.retentionDays`, seeded at 365. Purge expired removes marked documents older than that. Purge all removes every marked document. Purge also removes that scenario from the shared root stats, and it removes an inactive model when no remaining document references its key. When a scenario path has no documents left, the path is stored on the `purged_scenarios` meta document. `pnpm scenarios` does not insert that path again. The question files stay on disk.
 
@@ -160,7 +162,7 @@ Optional files:
 
 `pnpm scenarios` reads these files and copies them onto the scenario document. A change to the questions, the test, the system prompt, or the inference settings inserts a new dated scenario document. The newest date is the current copy. The files stay on disk.
 
-The Scenarios page can edit that current copy. The edit updates it in place until a live result records that copy's `created` time. The next edit then inserts a new dated copy. When the folder already exists, the edit writes `test.json`, the question files, `system.md`, and `inference.json` in that folder only. A result that has no scenario version does not freeze the copy.
+The Scenarios page can edit that current copy. The edit updates it in place until a live result records that copy's `created` time. The next edit then inserts a new dated copy. That copy starts with status `none`, no last run, and does not keep historic models, the evaluation section, or the results placeholder. When the folder already exists, the edit writes `test.json`, the question files, `system.md`, and `inference.json` in that folder only. A result that has no scenario version does not freeze the copy. The editor shows each LM Studio default and can reset one value, or every value, back to that default.
 
 ## System prompt and inference
 

@@ -6,12 +6,16 @@
  */
 
 import type { Document } from "mongodb";
-import type { ScenarioDocument } from "../../shared/types/scenario.js";
+import {
+	type ScenarioDocument,
+	ScenarioStatus,
+} from "../../shared/types/scenario.js";
 import type {
 	ScenarioDetail,
 	ScenarioDraft,
 } from "../../shared/types/scenarioView.js";
 import { messages } from "../services/messages.js";
+import { assertWorkflowIdle } from "../services/process/busy.js";
 import { getDb } from "./connection.js";
 import { versionMillis } from "./current.js";
 import { insertNewDocument } from "./documentId.js";
@@ -49,6 +53,7 @@ export async function saveScenarioDraft(
 	scenarioId: string,
 	body: unknown,
 ): Promise<ScenarioDetail | null> {
+	await assertWorkflowIdle();
 	const draft = parseDraft(body);
 	if (!draft) {
 		throw new ScenarioDraftError(messages.scenarios.invalidDraft);
@@ -286,9 +291,9 @@ function nextCopy(
 	const document: Record<string, unknown> = {
 		scenario: scenarioId,
 		ready: current.ready,
-		status: current.status,
+		status: ScenarioStatus.None,
 		mode: current.mode,
-		last_run: current.last_run,
+		last_run: null,
 		created: nextCreated(current.created),
 		category: current.category,
 		scenario_name: current.scenario_name,
@@ -298,17 +303,8 @@ function nextCopy(
 	if (current.position !== undefined) {
 		document.position = current.position;
 	}
-	if (current.historic_models !== undefined) {
-		document.historic_models = current.historic_models;
-	}
-	if (current.evaluation_section !== undefined) {
-		document.evaluation_section = current.evaluation_section;
-	}
 	if (current.helper_summary !== undefined) {
 		document.helper_summary = current.helper_summary;
-	}
-	if (current.results_placeholder !== undefined) {
-		document.results_placeholder = current.results_placeholder;
 	}
 	return document;
 }

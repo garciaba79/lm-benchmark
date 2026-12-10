@@ -39,6 +39,8 @@ export interface JobDocument {
 	finished: string | null;
 	scenario: string | null;
 	dry_run: boolean;
+	/** Process that started the run. Missing on documents written before this field. */
+	pid?: number;
 	progress: JobProgress | null;
 	cancelReason: CancelReason | null;
 }

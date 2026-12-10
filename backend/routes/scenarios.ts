@@ -22,6 +22,7 @@ import {
 } from "../db/scenarioDetail.js";
 import { listScenarioViews } from "../db/scenarioViews.js";
 import { messages } from "../services/messages.js";
+import { WorkflowBusyError } from "../services/process/busy.js";
 import { listInferenceOptions } from "../services/scenarios/inferenceOptions.js";
 
 export function registerScenarioRoutes(app: Hono): void {
@@ -48,7 +49,7 @@ export function registerScenarioRoutes(app: Hono): void {
 			}
 			return c.json({ scenario });
 		} catch (error) {
-			return unavailable(c, error);
+			return failedAction(c, error);
 		}
 	});
 	app.post("/api/scenarios/restore", async (c) => {
@@ -63,7 +64,7 @@ export function registerScenarioRoutes(app: Hono): void {
 			}
 			return c.json({ scenario });
 		} catch (error) {
-			return unavailable(c, error);
+			return failedAction(c, error);
 		}
 	});
 	app.post("/api/scenarios/purge", async (c) => {
@@ -74,7 +75,7 @@ export function registerScenarioRoutes(app: Hono): void {
 		try {
 			return c.json(await purgeMarked(scope));
 		} catch (error) {
-			return unavailable(c, error);
+			return failedAction(c, error);
 		}
 	});
 	app.get("/api/scenarios/inference-options", async (c) => {
@@ -119,6 +120,10 @@ export function registerScenarioRoutes(app: Hono): void {
 		} catch (error) {
 			if (error instanceof ScenarioDraftError) {
 				return c.json({ error: error.message }, 400);
+			}
+			const blocked = busyResponse(c, error);
+			if (blocked) {
+				return blocked;
 			}
 			return failed(c, error, messages.scenarios.saveUnavailable);
 		}
@@ -192,6 +197,21 @@ async function readScope(c: Context): Promise<PurgeScope | null> {
 
 function unavailable(c: Context, error: unknown): Response {
 	return failed(c, error, messages.scenarios.unavailable);
+}
+
+function failedAction(c: Context, error: unknown): Response {
+	const blocked = busyResponse(c, error);
+	if (blocked) {
+		return blocked;
+	}
+	return unavailable(c, error);
+}
+
+function busyResponse(c: Context, error: unknown): Response | null {
+	if (error instanceof WorkflowBusyError) {
+		return c.json({ error: error.message }, 409);
+	}
+	return null;
 }
 
 function failed(c: Context, error: unknown, message: string): Response {

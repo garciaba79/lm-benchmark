@@ -4,6 +4,7 @@ import {
 	evaluationProviderIds,
 } from "../../shared/types/appSettings.js";
 import { messages } from "../services/messages.js";
+import { WorkflowBusyError } from "../services/process/busy.js";
 import { SettingsError } from "../services/settings/document.js";
 import { listSettingsModels } from "../services/settings/modelList.js";
 import { updateSettings } from "../services/settings/save.js";
@@ -78,6 +79,9 @@ function errorStatus(status: number): 400 | 502 {
 }
 
 function settingsFailure(c: Context, error: unknown): Response {
+	if (error instanceof WorkflowBusyError) {
+		return c.json({ error: error.message }, 409);
+	}
 	if (error instanceof SettingsError) {
 		return c.json({ error: error.message }, errorStatus(error.status));
 	}

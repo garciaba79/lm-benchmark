@@ -1,11 +1,13 @@
 /**
  * Start and cancel a workflow in this API process.
  * The console listens to the same events the shell prints.
- * A second start of a workflow that is already running here returns that job.
+ * A second start of the same workflow in this process returns that job.
+ * Any other live workflow returns 409.
  */
 
 import type { Context, Hono } from "hono";
 import { JobType } from "../../shared/types/job.js";
+import { runningJob } from "../db/jobs.js";
 import { run as runBenchmark } from "../services/benchmark/run.js";
 import { type ScenarioMode, scenarioModes } from "../services/config.js";
 import { run as runEvaluate } from "../services/evaluate/run.js";
@@ -28,12 +30,16 @@ const jobTypes = [
 ] as const;
 
 export function registerJobRoutes(app: Hono): void {
-	app.get("/api/jobs/current", (c) => {
+	app.get("/api/jobs/current", async (c) => {
 		const active = findActive();
-		if (!active) {
+		if (active) {
+			return c.json({ job: active });
+		}
+		try {
+			return c.json({ job: await runningJob() });
+		} catch {
 			return c.json({ job: null });
 		}
-		return c.json({ job: active });
 	});
 	app.post("/api/jobs/cancel", async (c) => {
 		const id = await readCancelId(c);
@@ -64,6 +70,17 @@ export function registerJobRoutes(app: Hono): void {
 				type: existing.type,
 				alreadyRunning: true,
 			});
+		}
+		if (findActive()) {
+			return c.json({ error: messages.jobs.busy }, 409);
+		}
+		try {
+			if (await runningJob()) {
+				return c.json({ error: messages.jobs.busy }, 409);
+			}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			return c.json({ error: message }, 503);
 		}
 		try {
 			const handle = startRequested(request);

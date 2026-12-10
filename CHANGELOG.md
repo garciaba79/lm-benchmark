@@ -2,6 +2,18 @@
 
 ## 2026-12-09
 
+### Running workflow and scenario versions
+
+The Scenarios list no longer deletes a scenario. Delete stays on the scenario detail page.
+
+Editing a scenario that already has results inserts a new dated copy. That copy starts with status `none`, no last run, and does not keep historic models, the evaluation section, or the results placeholder. `pnpm scenarios` does the same when the question files change, and it does not mark the new copy complete from an older result.
+
+`pnpm evaluate` treats a model as already scored only when the newest score links that model's newest result as `{ scenario, key, created }`. A new scenario version is scored on the next run. An imported score with no `results` list still covers an imported result that has no scenario version. `--force` still starts a blank score table.
+
+While any workflow is running, the app refuses scenario saves, deletes, restores, and purges, and it refuses changes to LM Studio, evaluation, summary, benchmark, and deletion settings. Appearance, language, and the console stay available. The current job is the one in the API process, or a stored job whose state is `running` and whose process is still alive. A stored job with no process id does not lock the app. Starting a different workflow while one is live returns 409. Starting the same type again in the API process still returns that job.
+
+The scenario editor shows each inference value, including the LM Studio default. A refresh control next to a value resets that value when it differs from the LM Studio default. The control stays disabled when the value already matches. Reset to defaults still clears every override.
+
 ### Scenario detail and edit
 
 `/scenarios/:id` reads the current scenario. It shows the name, version, description, system prompt, questions, and whether inference is the model default or a stored override. Delete marks the scenario the same way the list does. Edit scenario opens `/scenarios/:id/edit`.

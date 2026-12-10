@@ -120,6 +120,8 @@
 			"inferenceCustom": "Custom settings",
 			"inferenceDefault": "Using model defaults",
 			"reset": "Reset to defaults",
+			"resetValue": "Reset {{name}} to the LM Studio default",
+			"workflowBusy": "A workflow is running. This scenario cannot be changed until it finishes.",
 			"lmStudioDown": "LM Studio is not running. Saved settings can still be edited."
 		},
 		"result": {
@@ -213,6 +215,7 @@
 	},
 	"settings": {
 		"saved": "Saved",
+		"workflowBusy": "A workflow is running. LM Studio, evaluation, summary, benchmark, and deletion stay locked until it finishes.",
 		"invalidNumber": "Enter a positive number. Whole numbers are required for batch size, max tokens, and context length. The spill threshold must be at most 100.",
 		"save": "Save",
 		"saving": "Saving…",

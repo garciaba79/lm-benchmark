@@ -79,8 +79,8 @@ Info dismisses `info` and `debug`. Errors dismisses `warn` and `error`. All dism
 | `POST /api/events/clear` | `{ "section": "info" \| "errors" \| "all" }`. Sets `dismissed`. |
 | `GET /api/models` | Stored models. `filter` is `active` (the default), `inactive`, or `all`. Includes overview counts and the last refresh time. Does not call LM Studio. |
 | `GET /api/models/:id` | One stored model by document `_id`. A missing id is 404. |
-| `GET /api/jobs/current` | The job running in this API process, or `{ "job": null }`. |
-| `POST /api/jobs` | Starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in this process. Returns 202. A type that is already running returns that job. |
+| `GET /api/jobs/current` | The job running in this API process, or a stored job whose state is `running` and whose process is still alive, or `{ "job": null }`. A stored job with no process id does not count. |
+| `POST /api/jobs` | Starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in this process. Returns 202. The same type already running in this process returns that job. Any other live workflow returns 409. |
 | `POST /api/jobs/cancel` | Cancels a job in this process. An optional body is `{ "id": "..." }`. |
 | `GET /api/notifications` | The newest notification rows. `limit` defaults to 50 and stops at 200. Newest first. |
 | `POST /api/notifications/seen` | `{ "ids": ["..."] }` marks those rows seen. An empty body marks every unseen row. |
@@ -103,7 +103,7 @@ A shell and `pnpm api` are different processes. They do not share listeners.
 - Kept lines from the shell show in an open console after the batch lands and the stream polls.
 - Live progress from the shell stays in that process. The job document still stores the latest progress.
 
-`POST /api/jobs` runs the workflow in the API process, so kept lines and live ticks both reach an open console immediately. Starting a type that is already running returns the existing job.
+`POST /api/jobs` runs the workflow in the API process, so kept lines and live ticks both reach an open console immediately. Starting the same type that is already running in this process returns the existing job. Starting any other type while a live workflow exists, including a shell whose process is still alive, returns 409.
 
 One job document records the run. Progress replaces the previous progress. Stored states are `running`, `finished`, `error`, and `cancelled`. While a cancel is in progress the live status says `cancelling` and the stored state stays `running` until the work function returns. `cancelReason` is `user`, `timeout`, or `error`. A user cancel stores `user`. A thrown failure stores `error`.
 

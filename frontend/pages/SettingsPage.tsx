@@ -27,6 +27,7 @@ import {
 	loadSettingsStatus,
 	saveSettings,
 } from "../code/settingsStatus.ts";
+import { useRunningJob } from "../hooks/useRunningJob.ts";
 import { useSettingsStatus } from "../hooks/useSettingsStatus.ts";
 import { i18n } from "../lib/i18n.ts";
 import { ConsoleSettingsForm } from "./ConsoleSettings.tsx";
@@ -95,6 +96,7 @@ export const SettingsPage = () => {
 	const { t } = useTranslation();
 	const { colorScheme, setColorScheme } = useMantineColorScheme();
 	const { status, error, setStatus } = useSettingsStatus();
+	const running = useRunningJob();
 	const [savedVisible, setSavedVisible] = useState(false);
 	const [appearanceError, setAppearanceError] = useState("");
 	const savedTimer = useRef<number | null>(null);
@@ -179,6 +181,10 @@ export const SettingsPage = () => {
 				</span>
 			</div>
 
+			{running ? (
+				<p className={classes.note}>{t("settings.workflowBusy")}</p>
+			) : null}
+
 			<section className={classes.section} aria-labelledby="section-appearance">
 				<div>
 					<h2 id="section-appearance" className={classes.sectionTitle}>
@@ -252,11 +258,11 @@ export const SettingsPage = () => {
 			{status ? (
 				<>
 					<ConsoleSettingsForm status={status} onSaved={onSaved} />
-					<LmStudioForm status={status} onSaved={onSaved} />
-					<EvaluationForm status={status} onSaved={onSaved} />
-					<SummaryForm status={status} onSaved={onSaved} />
-					<BenchmarkForm status={status} onSaved={onSaved} />
-					<DeletionForm status={status} onSaved={onSaved} />
+					<LmStudioForm status={status} onSaved={onSaved} locked={running} />
+					<EvaluationForm status={status} onSaved={onSaved} locked={running} />
+					<SummaryForm status={status} onSaved={onSaved} locked={running} />
+					<BenchmarkForm status={status} onSaved={onSaved} locked={running} />
+					<DeletionForm status={status} onSaved={onSaved} locked={running} />
 					<MongoSection status={status} />
 				</>
 			) : (
@@ -271,9 +277,11 @@ export const SettingsPage = () => {
 const LmStudioForm = ({
 	status,
 	onSaved,
+	locked,
 }: {
 	status: SettingsStatus;
 	onSaved: (next: SettingsStatus) => void;
+	locked: boolean;
 }) => {
 	const { t } = useTranslation();
 	const [url, setUrl] = useState(status.lmStudio.url);
@@ -285,6 +293,9 @@ const LmStudioForm = ({
 
 	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
 		event.preventDefault();
+		if (locked) {
+			return;
+		}
 		const body: {
 			baseUrl: string;
 			apiToken?: string;
@@ -322,67 +333,74 @@ const LmStudioForm = ({
 					{t("settings.lmStudio.description")}
 				</p>
 			</div>
-			<form className={classes.form} onSubmit={handleSubmit}>
-				<Field label={t("settings.lmStudio.url")} htmlFor="lm-studio-url">
-					<TextInput
-						id="lm-studio-url"
-						value={url}
-						onChange={(event) => {
-							setUrl(event.currentTarget.value);
-						}}
-						spellCheck={false}
-						radius={4}
-						classNames={inputNames}
-					/>
-					<Presence
-						presence={status.lmStudio.presence}
-						label={
-							status.lmStudio.presence === "configured"
-								? t("settings.configured")
-								: t("settings.invalid")
-						}
-					/>
-				</Field>
-				<Field
-					label={t("settings.lmStudio.token")}
-					htmlFor="lm-studio-token"
-					hint={t("settings.lmStudio.tokenOptional")}
+			<form onSubmit={handleSubmit}>
+				<fieldset
+					className={`${classes.form} ${classes.formFields}`}
+					disabled={locked}
 				>
-					<PasswordInput
-						id="lm-studio-token"
-						value={token}
-						onChange={(event) => {
-							setToken(event.currentTarget.value);
-							setClearToken(false);
-						}}
-						placeholder={
-							tokenSet ? t("settings.leaveBlank") : t("settings.missing")
-						}
-						autoComplete="off"
-						radius={4}
-						classNames={inputNames}
-					/>
-					<Presence
-						presence={status.lmStudio.tokenPresence}
-						label={tokenSet ? t("settings.configured") : t("settings.missing")}
-					/>
-					{tokenSet ? (
-						<label className={classes.check}>
-							<input
-								type="checkbox"
-								checked={clearToken}
-								onChange={(event) => {
-									setClearToken(event.currentTarget.checked);
-									if (event.currentTarget.checked) {
-										setToken("");
-									}
-								}}
-							/>
-							{t("settings.clear")}
-						</label>
-					) : null}
-				</Field>
-				<SaveRow busy={busy} error={error} />
+					<Field label={t("settings.lmStudio.url")} htmlFor="lm-studio-url">
+						<TextInput
+							id="lm-studio-url"
+							value={url}
+							onChange={(event) => {
+								setUrl(event.currentTarget.value);
+							}}
+							spellCheck={false}
+							radius={4}
+							classNames={inputNames}
+						/>
+						<Presence
+							presence={status.lmStudio.presence}
+							label={
+								status.lmStudio.presence === "configured"
+									? t("settings.configured")
+									: t("settings.invalid")
+							}
+						/>
+					</Field>
+					<Field
+						label={t("settings.lmStudio.token")}
+						htmlFor="lm-studio-token"
+						hint={t("settings.lmStudio.tokenOptional")}
+					>
+						<PasswordInput
+							id="lm-studio-token"
+							value={token}
+							onChange={(event) => {
+								setToken(event.currentTarget.value);
+								setClearToken(false);
+							}}
+							placeholder={
+								tokenSet ? t("settings.leaveBlank") : t("settings.missing")
+							}
+							autoComplete="off"
+							radius={4}
+							classNames={inputNames}
+						/>
+						<Presence
+							presence={status.lmStudio.tokenPresence}
+							label={
+								tokenSet ? t("settings.configured") : t("settings.missing")
+							}
+						/>
+						{tokenSet ? (
+							<label className={classes.check}>
+								<input
+									type="checkbox"
+									checked={clearToken}
+									onChange={(event) => {
+										setClearToken(event.currentTarget.checked);
+										if (event.currentTarget.checked) {
+											setToken("");
+										}
+									}}
+								/>
+								{t("settings.clear")}
+							</label>
+						) : null}
+					</Field>
+					<SaveRow busy={busy} error={error} />
+				</fieldset>
 			</form>
 		</section>
 	);
@@ -391,9 +409,11 @@ const LmStudioForm = ({
 const EvaluationForm = ({
 	status,
 	onSaved,
+	locked,
 }: {
 	status: SettingsStatus;
 	onSaved: (next: SettingsStatus) => void;
+	locked: boolean;
 }) => {
 	const { t } = useTranslation();
 	const [provider, setProvider] = useState(status.evaluation.providerId);
@@ -430,6 +450,9 @@ const EvaluationForm = ({
 
 	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
 		event.preventDefault();
+		if (locked) {
+			return;
+		}
 		const batch = readPositiveInt(batchSize);
 		const timeout = readPositive(timeoutSeconds);
 		const tokens = readPositiveInt(maxTokens);
@@ -482,121 +505,134 @@ const EvaluationForm = ({
 					{t("settings.evaluation.description")}
 				</p>
 			</div>
-			<form className={classes.form} onSubmit={handleSubmit}>
-				<Field
-					label={t("settings.evaluation.provider")}
-					htmlFor="eval-provider"
+			<form onSubmit={handleSubmit}>
+				<fieldset
+					className={`${classes.form} ${classes.formFields}`}
+					disabled={locked}
 				>
-					<NativeSelect
-						id="eval-provider"
-						value={provider}
-						onChange={handleProvider}
-						radius={4}
-						data={status.providers.map((item) => ({
-							value: item.id,
-							label: item.label,
-						}))}
-						classNames={inputNames}
+					<Field
+						label={t("settings.evaluation.provider")}
+						htmlFor="eval-provider"
+					>
+						<NativeSelect
+							id="eval-provider"
+							value={provider}
+							onChange={handleProvider}
+							radius={4}
+							data={status.providers.map((item) => ({
+								value: item.id,
+								label: item.label,
+							}))}
+							classNames={inputNames}
+						/>
+					</Field>
+					<ModelField
+						key={`${provider}-evaluation`}
+						id="eval-model"
+						label={t("settings.evaluation.model")}
+						provider={provider}
+						modelRole="evaluation"
+						value={model}
+						onChange={setModel}
 					/>
-				</Field>
-				<ModelField
-					key={`${provider}-evaluation`}
-					id="eval-model"
-					label={t("settings.evaluation.model")}
-					provider={provider}
-					modelRole="evaluation"
-					value={model}
-					onChange={setModel}
-				/>
-				{cloud ? (
-					<Field label={t("settings.evaluation.apiKey")} htmlFor="eval-api-key">
-						<PasswordInput
-							id="eval-api-key"
-							value={apiKey}
+					{cloud ? (
+						<Field
+							label={t("settings.evaluation.apiKey")}
+							htmlFor="eval-api-key"
+						>
+							<PasswordInput
+								id="eval-api-key"
+								value={apiKey}
+								onChange={(event) => {
+									setApiKey(event.currentTarget.value);
+									setClearKey(false);
+								}}
+								placeholder={
+									keySet ? t("settings.leaveBlank") : t("settings.missing")
+								}
+								autoComplete="off"
+								radius={4}
+								classNames={inputNames}
+							/>
+							<Presence
+								presence={keySet ? "configured" : "missing"}
+								label={
+									keySet ? t("settings.configured") : t("settings.missing")
+								}
+							/>
+							{keySet ? (
+								<label className={classes.check}>
+									<input
+										type="checkbox"
+										checked={clearKey}
+										onChange={(event) => {
+											setClearKey(event.currentTarget.checked);
+											if (event.currentTarget.checked) {
+												setApiKey("");
+											}
+										}}
+									/>
+									{t("settings.clear")}
+								</label>
+							) : (
+								<p className={classes.hint}>
+									{t("settings.evaluation.keyMissing")}
+								</p>
+							)}
+						</Field>
+					) : null}
+					<Field
+						label={t("settings.evaluation.batchSize")}
+						htmlFor="eval-batch"
+					>
+						<TextInput
+							id="eval-batch"
+							value={batchSize}
 							onChange={(event) => {
-								setApiKey(event.currentTarget.value);
-								setClearKey(false);
+								setBatchSize(event.currentTarget.value);
 							}}
-							placeholder={
-								keySet ? t("settings.leaveBlank") : t("settings.missing")
-							}
-							autoComplete="off"
+							inputMode="numeric"
 							radius={4}
 							classNames={inputNames}
 						/>
-						<Presence
-							presence={keySet ? "configured" : "missing"}
-							label={keySet ? t("settings.configured") : t("settings.missing")}
-						/>
-						{keySet ? (
-							<label className={classes.check}>
-								<input
-									type="checkbox"
-									checked={clearKey}
-									onChange={(event) => {
-										setClearKey(event.currentTarget.checked);
-										if (event.currentTarget.checked) {
-											setApiKey("");
-										}
-									}}
-								/>
-								{t("settings.clear")}
-							</label>
-						) : (
-							<p className={classes.hint}>
-								{t("settings.evaluation.keyMissing")}
-							</p>
-						)}
 					</Field>
-				) : null}
-				<Field label={t("settings.evaluation.batchSize")} htmlFor="eval-batch">
-					<TextInput
-						id="eval-batch"
-						value={batchSize}
-						onChange={(event) => {
-							setBatchSize(event.currentTarget.value);
-						}}
-						inputMode="numeric"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
-				<Field
-					label={t("settings.evaluation.timeout")}
-					htmlFor="eval-timeout"
-					hint={t("settings.evaluation.timeoutUnit")}
-				>
-					<TextInput
-						id="eval-timeout"
-						value={timeoutSeconds}
-						onChange={(event) => {
-							setTimeoutSeconds(event.currentTarget.value);
-						}}
-						inputMode="decimal"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
-				<Field
-					label={t("settings.evaluation.maxTokens")}
-					htmlFor="eval-max-tokens"
-					hint={t("settings.evaluation.maxTokensNote")}
-				>
-					<TextInput
-						id="eval-max-tokens"
-						value={maxTokens}
-						onChange={(event) => {
-							setMaxTokens(event.currentTarget.value);
-						}}
-						inputMode="numeric"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
-				<Field label={t("settings.evaluation.endpoint")}>
-					<span className={classes.mono}>{selected?.endpoint ?? ""}</span>
-				</Field>
-				<SaveRow busy={busy} error={error} />
+					<Field
+						label={t("settings.evaluation.timeout")}
+						htmlFor="eval-timeout"
+						hint={t("settings.evaluation.timeoutUnit")}
+					>
+						<TextInput
+							id="eval-timeout"
+							value={timeoutSeconds}
+							onChange={(event) => {
+								setTimeoutSeconds(event.currentTarget.value);
+							}}
+							inputMode="decimal"
+							radius={4}
+							classNames={inputNames}
+						/>
+					</Field>
+					<Field
+						label={t("settings.evaluation.maxTokens")}
+						htmlFor="eval-max-tokens"
+						hint={t("settings.evaluation.maxTokensNote")}
+					>
+						<TextInput
+							id="eval-max-tokens"
+							value={maxTokens}
+							onChange={(event) => {
+								setMaxTokens(event.currentTarget.value);
+							}}
+							inputMode="numeric"
+							radius={4}
+							classNames={inputNames}
+						/>
+					</Field>
+					<Field label={t("settings.evaluation.endpoint")}>
+						<span className={classes.mono}>{selected?.endpoint ?? ""}</span>
+					</Field>
+					<SaveRow busy={busy} error={error} />
+				</fieldset>
 			</form>
 		</section>
 	);
@@ -605,9 +641,11 @@ const EvaluationForm = ({
 const SummaryForm = ({
 	status,
 	onSaved,
+	locked,
 }: {
 	status: SettingsStatus;
 	onSaved: (next: SettingsStatus) => void;
+	locked: boolean;
 }) => {
 	const { t } = useTranslation();
 	const [model, setModel] = useState(status.lmStudio.summaryModel);
@@ -616,6 +654,9 @@ const SummaryForm = ({
 
 	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
 		event.preventDefault();
+		if (locked) {
+			return;
+		}
 		setBusy(true);
 		setError("");
 		void saveSettings({ lmStudio: { summaryModel: model.trim() } })
@@ -640,17 +681,22 @@ const SummaryForm = ({
 					{t("settings.summary.description")}
 				</p>
 			</div>
-			<form className={classes.form} onSubmit={handleSubmit}>
-				<ModelField
-					key="lm_studio-summary"
-					id="summary-model"
-					label={t("settings.summary.model")}
-					provider="lm_studio"
-					modelRole="summary"
-					value={model}
-					onChange={setModel}
-				/>
-				<SaveRow busy={busy} error={error} />
+			<form onSubmit={handleSubmit}>
+				<fieldset
+					className={`${classes.form} ${classes.formFields}`}
+					disabled={locked}
+				>
+					<ModelField
+						key="lm_studio-summary"
+						id="summary-model"
+						label={t("settings.summary.model")}
+						provider="lm_studio"
+						modelRole="summary"
+						value={model}
+						onChange={setModel}
+					/>
+					<SaveRow busy={busy} error={error} />
+				</fieldset>
 			</form>
 		</section>
 	);
@@ -659,9 +705,11 @@ const SummaryForm = ({
 const BenchmarkForm = ({
 	status,
 	onSaved,
+	locked,
 }: {
 	status: SettingsStatus;
 	onSaved: (next: SettingsStatus) => void;
+	locked: boolean;
 }) => {
 	const { t } = useTranslation();
 	const benchmark = status.benchmark;
@@ -681,6 +729,9 @@ const BenchmarkForm = ({
 
 	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
 		event.preventDefault();
+		if (locked) {
+			return;
+		}
 		const chatTimeoutSeconds = readPositive(chatTimeout);
 		const defaultContextLength = readPositiveInt(contextLength);
 		const installedRamGb = readPositive(ram);
@@ -728,76 +779,84 @@ const BenchmarkForm = ({
 					{t("settings.benchmark.description")}
 				</p>
 			</div>
-			<form className={classes.form} onSubmit={handleSubmit}>
-				<Field
-					label={t("settings.benchmark.chatTimeout")}
-					htmlFor="bench-timeout"
-					hint={t("settings.benchmark.chatTimeoutNote")}
+			<form onSubmit={handleSubmit}>
+				<fieldset
+					className={`${classes.form} ${classes.formFields}`}
+					disabled={locked}
 				>
-					<TextInput
-						id="bench-timeout"
-						value={chatTimeout}
-						onChange={(event) => {
-							setChatTimeout(event.currentTarget.value);
-						}}
-						inputMode="decimal"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
-				<Field label={t("settings.benchmark.context")} htmlFor="bench-context">
-					<TextInput
-						id="bench-context"
-						value={contextLength}
-						onChange={(event) => {
-							setContextLength(event.currentTarget.value);
-						}}
-						inputMode="numeric"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
-				<Field label={t("settings.benchmark.ram")} htmlFor="bench-ram">
-					<TextInput
-						id="bench-ram"
-						value={ram}
-						onChange={(event) => {
-							setRam(event.currentTarget.value);
-						}}
-						inputMode="decimal"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
-				<Field label={t("settings.benchmark.vram")} htmlFor="bench-vram">
-					<TextInput
-						id="bench-vram"
-						value={vram}
-						onChange={(event) => {
-							setVram(event.currentTarget.value);
-						}}
-						inputMode="decimal"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
-				<Field
-					label={t("settings.benchmark.spill")}
-					htmlFor="bench-spill"
-					hint={t("settings.benchmark.spillNote")}
-				>
-					<TextInput
-						id="bench-spill"
-						value={spill}
-						onChange={(event) => {
-							setSpill(event.currentTarget.value);
-						}}
-						inputMode="decimal"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
-				<SaveRow busy={busy} error={error} />
+					<Field
+						label={t("settings.benchmark.chatTimeout")}
+						htmlFor="bench-timeout"
+						hint={t("settings.benchmark.chatTimeoutNote")}
+					>
+						<TextInput
+							id="bench-timeout"
+							value={chatTimeout}
+							onChange={(event) => {
+								setChatTimeout(event.currentTarget.value);
+							}}
+							inputMode="decimal"
+							radius={4}
+							classNames={inputNames}
+						/>
+					</Field>
+					<Field
+						label={t("settings.benchmark.context")}
+						htmlFor="bench-context"
+					>
+						<TextInput
+							id="bench-context"
+							value={contextLength}
+							onChange={(event) => {
+								setContextLength(event.currentTarget.value);
+							}}
+							inputMode="numeric"
+							radius={4}
+							classNames={inputNames}
+						/>
+					</Field>
+					<Field label={t("settings.benchmark.ram")} htmlFor="bench-ram">
+						<TextInput
+							id="bench-ram"
+							value={ram}
+							onChange={(event) => {
+								setRam(event.currentTarget.value);
+							}}
+							inputMode="decimal"
+							radius={4}
+							classNames={inputNames}
+						/>
+					</Field>
+					<Field label={t("settings.benchmark.vram")} htmlFor="bench-vram">
+						<TextInput
+							id="bench-vram"
+							value={vram}
+							onChange={(event) => {
+								setVram(event.currentTarget.value);
+							}}
+							inputMode="decimal"
+							radius={4}
+							classNames={inputNames}
+						/>
+					</Field>
+					<Field
+						label={t("settings.benchmark.spill")}
+						htmlFor="bench-spill"
+						hint={t("settings.benchmark.spillNote")}
+					>
+						<TextInput
+							id="bench-spill"
+							value={spill}
+							onChange={(event) => {
+								setSpill(event.currentTarget.value);
+							}}
+							inputMode="decimal"
+							radius={4}
+							classNames={inputNames}
+						/>
+					</Field>
+					<SaveRow busy={busy} error={error} />
+				</fieldset>
 			</form>
 		</section>
 	);
@@ -806,9 +865,11 @@ const BenchmarkForm = ({
 const DeletionForm = ({
 	status,
 	onSaved,
+	locked,
 }: {
 	status: SettingsStatus;
 	onSaved: (next: SettingsStatus) => void;
+	locked: boolean;
 }) => {
 	const { t } = useTranslation();
 	const deletion = status.deletion;
@@ -824,6 +885,9 @@ const DeletionForm = ({
 
 	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
 		event.preventDefault();
+		if (locked) {
+			return;
+		}
 		const retentionDays = readPositiveInt(days);
 		if (retentionDays === null) {
 			setError(t("settings.invalidNumber"));
@@ -845,7 +909,7 @@ const DeletionForm = ({
 	};
 
 	const handlePurge = (): void => {
-		if (!confirm) {
+		if (!confirm || locked) {
 			return;
 		}
 		const scope = confirm;
@@ -876,78 +940,83 @@ const DeletionForm = ({
 					{t("settings.deletion.description")}
 				</p>
 			</div>
-			<form className={classes.form} onSubmit={handleSubmit}>
-				<Field
-					label={t("settings.deletion.retention")}
-					htmlFor="deletion-retention"
-					hint={t("settings.deletion.retentionNote")}
+			<form onSubmit={handleSubmit}>
+				<fieldset
+					className={`${classes.form} ${classes.formFields}`}
+					disabled={locked}
 				>
-					<TextInput
-						id="deletion-retention"
-						value={days}
-						onChange={(event) => {
-							setDays(event.currentTarget.value);
-						}}
-						inputMode="numeric"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
-				<p className={classes.sectionText}>{marked}</p>
-				{notice ? <p className={classes.sectionText}>{notice}</p> : null}
-				{confirm ? (
-					<div className={classes.actions}>
-						<p className={classes.sectionText}>
-							{confirm === "all"
-								? t("settings.deletion.confirmAll")
-								: t("settings.deletion.confirmExpired")}
-						</p>
-						<button
-							className={classes.saveButton}
-							type="button"
-							disabled={busy}
-							onClick={handlePurge}
-						>
-							{confirm === "all"
-								? t("settings.deletion.purgeAll")
-								: t("settings.deletion.purgeExpired")}
-						</button>
-						<button
-							className={classes.saveButton}
-							type="button"
-							disabled={busy}
-							onClick={() => {
-								setConfirm(null);
+					<Field
+						label={t("settings.deletion.retention")}
+						htmlFor="deletion-retention"
+						hint={t("settings.deletion.retentionNote")}
+					>
+						<TextInput
+							id="deletion-retention"
+							value={days}
+							onChange={(event) => {
+								setDays(event.currentTarget.value);
 							}}
-						>
-							{t("settings.deletion.cancel")}
-						</button>
-					</div>
-				) : (
-					<div className={classes.actions}>
-						<button
-							className={classes.saveButton}
-							type="button"
-							disabled={busy}
-							onClick={() => {
-								setConfirm("expired");
-							}}
-						>
-							{t("settings.deletion.purgeExpired")}
-						</button>
-						<button
-							className={classes.saveButton}
-							type="button"
-							disabled={busy}
-							onClick={() => {
-								setConfirm("all");
-							}}
-						>
-							{t("settings.deletion.purgeAll")}
-						</button>
-					</div>
-				)}
-				<SaveRow busy={busy} error={error} />
+							inputMode="numeric"
+							radius={4}
+							classNames={inputNames}
+						/>
+					</Field>
+					<p className={classes.sectionText}>{marked}</p>
+					{notice ? <p className={classes.sectionText}>{notice}</p> : null}
+					{confirm ? (
+						<div className={classes.actions}>
+							<p className={classes.sectionText}>
+								{confirm === "all"
+									? t("settings.deletion.confirmAll")
+									: t("settings.deletion.confirmExpired")}
+							</p>
+							<button
+								className={classes.saveButton}
+								type="button"
+								disabled={busy || locked}
+								onClick={handlePurge}
+							>
+								{confirm === "all"
+									? t("settings.deletion.purgeAll")
+									: t("settings.deletion.purgeExpired")}
+							</button>
+							<button
+								className={classes.saveButton}
+								type="button"
+								disabled={busy || locked}
+								onClick={() => {
+									setConfirm(null);
+								}}
+							>
+								{t("settings.deletion.cancel")}
+							</button>
+						</div>
+					) : (
+						<div className={classes.actions}>
+							<button
+								className={classes.saveButton}
+								type="button"
+								disabled={busy || locked}
+								onClick={() => {
+									setConfirm("expired");
+								}}
+							>
+								{t("settings.deletion.purgeExpired")}
+							</button>
+							<button
+								className={classes.saveButton}
+								type="button"
+								disabled={busy || locked}
+								onClick={() => {
+									setConfirm("all");
+								}}
+							>
+								{t("settings.deletion.purgeAll")}
+							</button>
+						</div>
+					)}
+					<SaveRow busy={busy} error={error} />
+				</fieldset>
 			</form>
 		</section>
 	);

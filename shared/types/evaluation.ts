@@ -29,5 +29,7 @@ export interface EvaluationDocument {
 	final_complete?: boolean;
 	usage?: UsageCounts;
 	results?: ResultRef[];
+	/** ISO time. Set while this conversation is marked for deletion. */
+	deleted_at?: string | null;
 	source?: DocumentSource;
 }

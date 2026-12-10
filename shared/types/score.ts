@@ -32,5 +32,7 @@ export interface ScoreDocument extends ScoreBody {
 	_id: DocumentId;
 	created: string;
 	results?: ResultRef[];
+	/** ISO time. Set while this score table is marked for deletion. */
+	deleted_at?: string | null;
 	source?: DocumentSource;
 }

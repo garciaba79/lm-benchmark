@@ -12,6 +12,7 @@ import type { HelperInfo } from "../services/infoView.js";
 import { getDb } from "./connection.js";
 import { findNewest, updateNewest } from "./current.js";
 import { replaceNamed } from "./documentId.js";
+import { liveFilter } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
 import { scenarioLabels } from "./snapshot.js";
 
@@ -38,9 +39,10 @@ export const mongoHelperStorage = {
 	},
 	async loadScenario(scenarioId: string): Promise<HelperInfo | null> {
 		const db = await getDb();
-		const document = await findNewest(db.collection(collections.scenarios), {
-			scenario: scenarioId,
-		});
+		const document = await findNewest(
+			db.collection(collections.scenarios),
+			liveFilter({ scenario: scenarioId }),
+		);
 		return helperFrom(document?.helper_summary);
 	},
 	async saveScenario(

@@ -61,6 +61,10 @@ export interface SettingsStatus {
 	providers: SettingsProviderStatus[];
 	lmStudio: SettingsLmStudioStatus;
 	benchmark: SettingsBenchmarkStatus;
+	deletion: {
+		retentionDays: number;
+		markedCount: number;
+	};
 	mongodb: SettingsMongoStatus;
 	console: ConsoleSettings;
 }

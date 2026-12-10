@@ -65,6 +65,9 @@ export type SettingsPatch = {
 		installedVramGb?: number;
 		ramSpillThresholdPercent?: number;
 	};
+	deletion?: {
+		retentionDays?: number;
+	};
 	console?: Partial<Omit<ConsoleSettings, "sources">> & {
 		sources?: Partial<ConsoleSettings["sources"]>;
 	};
@@ -100,6 +103,9 @@ export function seedSettings(): Omit<AppSettingsDocument, "_id"> {
 			installedVramGb: 16,
 			ramSpillThresholdPercent: 25,
 		},
+		deletion: {
+			retentionDays: 365,
+		},
 		console: {
 			...defaultConsoleSettings,
 			sources: { ...defaultConsoleSettings.sources },
@@ -120,6 +126,7 @@ export function parseStoredSettings(value: unknown): AppSettingsDocument {
 	const appearance = isRecord(value.appearance) ? value.appearance : {};
 	const lmStudio = isRecord(value.lmStudio) ? value.lmStudio : {};
 	const benchmark = isRecord(value.benchmark) ? value.benchmark : {};
+	const deletion = isRecord(value.deletion) ? value.deletion : {};
 	const storedProviders = isRecord(value.providers) ? value.providers : {};
 	const providers = {} as AppSettingsDocument["providers"];
 	for (const id of cloudProviderIds) {
@@ -184,6 +191,12 @@ export function parseStoredSettings(value: unknown): AppSettingsDocument {
 				seed.benchmark.ramSpillThresholdPercent,
 			),
 		},
+		deletion: {
+			retentionDays: positiveInt(
+				deletion.retentionDays,
+				seed.deletion.retentionDays,
+			),
+		},
 		console: readConsole(value.console, seed.console),
 	};
 }
@@ -221,6 +234,9 @@ export function parseSettingsPatch(value: unknown): SettingsPatch {
 	if ("benchmark" in value) {
 		patch.benchmark = parseBenchmarkPatch(value.benchmark);
 	}
+	if ("deletion" in value) {
+		patch.deletion = parseDeletionPatch(value.deletion);
+	}
 	if ("console" in value) {
 		patch.console = parseConsolePatch(value.console);
 	}
@@ -250,6 +266,10 @@ export function applyPatch(
 		benchmark: {
 			...document.benchmark,
 			...defined(patch.benchmark),
+		},
+		deletion: {
+			retentionDays:
+				patch.deletion?.retentionDays ?? document.deletion.retentionDays,
 		},
 		console: patch.console
 			? {
@@ -364,6 +384,17 @@ function parseLmStudioPatch(value: unknown): SettingsPatch["lmStudio"] {
 	}
 	if ("summaryModel" in value) {
 		patch.summaryModel = requireModel(value.summaryModel);
+	}
+	return patch;
+}
+
+function parseDeletionPatch(value: unknown): SettingsPatch["deletion"] {
+	if (!isRecord(value)) {
+		throw new SettingsError(messages.settings.invalidBody);
+	}
+	const patch: NonNullable<SettingsPatch["deletion"]> = {};
+	if ("retentionDays" in value) {
+		patch.retentionDays = requirePositiveInt("Retention", value.retentionDays);
 	}
 	return patch;
 }

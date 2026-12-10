@@ -5,6 +5,7 @@ export enum MetaName {
 	ScenarioCatalog = "scenario_catalog",
 	Hardware = "hardware",
 	AppInfo = "app_info",
+	PurgedScenarios = "purged_scenarios",
 }
 
 export interface HelperMetaDocument {
@@ -32,6 +33,16 @@ export interface HardwareMetaDocument {
 	source?: DocumentSource;
 }
 
+/**
+ * Scenario paths removed by purge. `pnpm scenarios` does not insert them again.
+ * Question files stay on disk.
+ */
+export interface PurgedScenariosMetaDocument {
+	_id: DocumentId;
+	name: MetaName.PurgedScenarios;
+	ids: string[];
+}
+
 /** Refresh time for the model catalog. Written after a successful models save. */
 export interface AppInfoMetaDocument {
 	_id: DocumentId;
@@ -44,4 +55,5 @@ export type MetaDocument =
 	| HelperMetaDocument
 	| CatalogMetaDocument
 	| HardwareMetaDocument
-	| AppInfoMetaDocument;
+	| AppInfoMetaDocument
+	| PurgedScenariosMetaDocument;

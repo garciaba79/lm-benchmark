@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 2026-12-09
+
+### Scenario detail and edit
+
+`/scenarios/:id` reads the current scenario. It shows the name, version, description, system prompt, questions, and whether inference is the model default or a stored override. Delete marks the scenario the same way the list does. Edit scenario opens `/scenarios/:id/edit`.
+
+The edit page saves on its own. A copy that a live result already records is left in place, and the save inserts the next dated copy. A copy with no such result is updated in place. A result that has no scenario version does not freeze the copy. Questions can be added, removed, reordered, and undone until the page is left. Inference loads the options LM Studio exposes when it is running, without loading a model, and stores only values that differ from those defaults.
+
+When the scenario folder already exists, the save writes that folder's `test.json`, question files, `system.md`, and `inference.json`. It does not create the folder and it does not change a parent folder. The question files stay on disk either way. A stored inference value of any name counts as custom on the scenario list. An empty inference object stays the default.
+
+### Scenarios list
+
+The Scenarios page lists the newest copy of each catalog scenario that is not marked for deletion. Search narrows the rows on screen. Version is the position of that copy among the copies that are not marked. Inference is Default or Custom. Delete marks the scenario. The page does not clear that mark.
+
+Delete sets `deleted_at` on the scenario and on its results, evaluations, scores, and scenario stats. Reads that serve the app skip those documents. The documents stay until purge. Settings stores the retention in days, seeded at 365, and has Purge expired and Purge all. Purge also removes the scenario from the shared root stats and removes an inactive model when nothing else still references its key. A purged scenario path is remembered. `pnpm scenarios` does not insert it again, and it copies `deleted_at` forward when a marked scenario changes. `pnpm benchmark` and `pnpm evaluate` skip a scenario whose copies are all marked. The question files stay on disk. `mode` is unchanged.
+
 ## 2026-12-08
 
 ### Models

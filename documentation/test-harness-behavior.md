@@ -16,7 +16,7 @@ Each stored document keeps that UUID in `_id`. Use `_id` to load that exact docu
 
 ## What is stored
 
-- Models collection: current active list only (what LM Studio has right now). A model that disappears is marked inactive. History is not kept here. Models are never deleted.
+- Models collection: current active list only (what LM Studio has right now). A model that disappears is marked inactive. History is not kept here. Models are not marked for deletion. Purge removes an inactive model only when no result, score, evaluation, scenario, or stats row still references its key. An active model stays.
 - Scenario versions: every saved state of a scenario (questions, system prompt, inference defaults, etc.). Newest date is current.
 - Result snapshots: one document per benchmark run. Must contain the model snapshot (key, display name, settings used), the inference settings used, and a reference to (or copy of) the scenario version used. Dated by run time.
 - Evaluations: always belong to a result snapshot. A snapshot can have 0, 1, or many evaluations. An evaluation must never exist without a linked snapshot. Dated by evaluation time.
@@ -25,22 +25,22 @@ Each stored document keeps that UUID in `_id`. Use `_id` to load that exact docu
 
 ## Delete and marked for deletion
 
-Documents are either active or marked for deletion.
+Documents are either active or marked for deletion. The field is `deleted_at`, an ISO time. `mode` stays `none`, `update`, or `refresh`. It is not the deletion mark.
 
 - A delete action marks the document for deletion and records the time.
 - Documents marked for deletion are retained for one year (the default duration set in Settings) or until the user runs the purge action in Settings.
-- Normal queries exclude documents marked for deletion unless the caller explicitly requests them.
-- A restore clears the marked-for-deletion state and restores any tightly associated records that were marked only because of the original delete.
-- Models are never marked for deletion. They use only the active/inactive flag.
+- Reads that serve the app skip documents with `deleted_at` set. The Scenarios page lists only scenarios that are not marked.
+- The Scenarios page does not clear the mark.
+- Models are not marked for deletion. They use the active/inactive flag.
 
 Cascades:
 
 - Deleting a result marks that result and any evaluations that point at it.
 - Deleting a scenario version marks that version and any results or evaluations that belong only to it.
-- Deleting an entire scenario marks every version of the scenario and all of its results and evaluations.
+- Deleting an entire scenario marks every version of the scenario and its results, evaluations, scores, and scenario stats.
 - Deleting an evaluation marks only that evaluation.
 
-The purge action permanently removes documents that are marked for deletion and past the retention period (or all marked documents, depending on the button).
+The purge action permanently removes documents that are marked for deletion and past the retention period (or all marked documents, depending on the button). It also drops that scenario from the shared root stats rows. Question files stay on disk.
 
 ## Execution flexibility
 
@@ -64,9 +64,11 @@ A long-running process (models refresh, benchmark, evaluate) acquires a global l
 
 `pnpm scenarios` reads the question files. Category is the parent folder. A change to the questions, test, system prompt, or inference inserts a new scenario document. The newest date is the current copy. The models collection is not versioned.
 
+The scenario page reads that current copy when it is not marked for deletion. An edit updates the copy in place when no live result records its `scenario_version.created`. When a live result does, the edit inserts the next dated copy and leaves the used copy unchanged. A result with no scenario version does not freeze the copy. When the scenario folder already exists, the edit also writes that folder's `test.json`, question files, `system.md`, and `inference.json`. It does not create a folder, and it does not change a parent folder. Clearing the prompt sets `"system_prompt": false` in `test.json` and removes the scenario's own `system.md`. Clearing inference writes `{}` when an inference file would otherwise be inherited.
+
 `update` skips a model when the newest result is the same snapshot. A stored scenario version and the inference settings must match. An imported result has no scenario version, so it stays in place unless its questions, system prompt, or stored inference settings differ. `refresh` inserts another dated result for the same model, settings, and scenario version. Current reads use the newest date. `listScenarioVersions`, `listResults`, and `listEvaluations` return the older copies.
 
-Inference settings are dynamic. When LM Studio is running, the service reads the live values, treats them as the current defaults, stores the defaults, and keeps any user overrides separate. When LM Studio is not running, the service returns stored defaults and overrides if they exist.
+Inference settings on a scenario are the stored overrides. The edit page asks LM Studio for the loaded model's config and uses those values as the defaults. It does not load or unload a model. A stored value that matches the live default is not an override. When LM Studio is not running, the same controls still edit the stored overrides.
 
 ## Versioning and display
 

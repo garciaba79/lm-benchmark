@@ -1,3 +1,7 @@
+import {
+	markedScenarioIds,
+	scenarioMarkedForDeletion,
+} from "../../db/scenarioDeletion.js";
 import { samePlannedSnapshot } from "../../db/snapshot.js";
 import { helperStore, jobStore, runStore } from "../../db/store.js";
 import { config } from "../config.js";
@@ -46,7 +50,7 @@ import {
 	type LooseRecord,
 	upsertRecord,
 } from "./records.js";
-import { aggregateRootModels } from "./statsView.js";
+import { aggregateRootModels, withoutMarkedScenarios } from "./statsView.js";
 import {
 	appendEvaluationSection,
 	evaluationSection,
@@ -457,6 +461,10 @@ async function planWork(
 		if (mode === "none" || !scenario.ready) {
 			continue;
 		}
+		if (await scenarioMarkedForDeletion(scenario.scenario)) {
+			log(messages.scenarios.skippedDeleted(scenario.scenario));
+			continue;
+		}
 		let item: ScenarioWork | null = null;
 		try {
 			item = await toWork(scenario.scenario);
@@ -611,6 +619,9 @@ async function backfillHistoric(
 		if (mode === "none" || !scenario.ready) {
 			continue;
 		}
+		if (await scenarioMarkedForDeletion(scenario.scenario)) {
+			continue;
+		}
 		let existing = keyedRecords(
 			await storage.readHistoricModels(scenario.scenario),
 		);
@@ -648,7 +659,11 @@ async function saveRoot(
 ): Promise<void> {
 	try {
 		const previous = await storage.readRootStats();
-		const previousModels = isRecord(previous) ? previous.models : [];
+		const marked = await markedScenarioIds();
+		const previousModels = withoutMarkedScenarios(
+			isRecord(previous) ? previous.models : [],
+			marked,
+		);
 		const models = aggregateRootModels(
 			previousModels,
 			ramUpdates,

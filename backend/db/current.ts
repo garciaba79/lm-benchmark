@@ -37,6 +37,11 @@ export async function replaceNewest(
 			_id: current._id,
 		};
 		delete next.id;
+		// A replacement that omits the mark must not clear it.
+		const marked = current.deleted_at;
+		if (typeof marked === "string" && marked && next.deleted_at === undefined) {
+			next.deleted_at = marked;
+		}
 		await collection.replaceOne(
 			{ _id: current._id },
 			next as unknown as Document,

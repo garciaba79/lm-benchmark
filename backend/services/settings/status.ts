@@ -4,6 +4,7 @@
  */
 
 import type { SettingsStatus } from "../../../shared/types/settings.js";
+import { countMarkedDocuments } from "../../db/scenarioDeletion.js";
 import { ensureSettingsDocument } from "../../db/settings/store.js";
 import {
 	providerEndpoint,
@@ -71,6 +72,10 @@ export async function getSettingsStatus(): Promise<SettingsStatus> {
 			summaryModel: document.lmStudio.summaryModel,
 		},
 		benchmark: { ...document.benchmark },
+		deletion: {
+			retentionDays: document.deletion.retentionDays,
+			markedCount: await countMarkedDocuments(),
+		},
 		mongodb: readMongo(),
 		console: {
 			...document.console,

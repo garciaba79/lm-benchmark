@@ -41,6 +41,7 @@ import {
 	readHistoricForScenario,
 	readStatsForScenario,
 } from "./runStorage.js";
+import { liveFilter, markedScenarioIds } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
 import { evaluatedKeys, type ResultRef, scenarioLabels } from "./snapshot.js";
 
@@ -65,7 +66,9 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 				}
 			}
 		}
+		const marked = await markedScenarioIds();
 		return [...ids]
+			.filter((id) => !marked.has(id))
 			.sort((left, right) => compareText(left, right))
 			.map((id) => ({ id, directory: id }));
 	},
@@ -105,7 +108,7 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 		const db = await getDb();
 		const documents = await db
 			.collection(collections.evaluations)
-			.find({ scenario: id })
+			.find(liveFilter({ scenario: id }))
 			.toArray();
 		const newest = pickNewestBy(documents, (document) => {
 			if (typeof document.file === "string" && document.file) {
@@ -176,31 +179,32 @@ async function mongoExists(scenarioId: string, name: string): Promise<boolean> {
 	if (name === "results.json") {
 		const scores = await db
 			.collection(collections.scores)
-			.findOne({ scenario: scenarioId }, { projection: { _id: 1 } });
+			.findOne(liveFilter({ scenario: scenarioId }), {
+				projection: { _id: 1 },
+			});
 		return scores !== null;
 	}
 	if (name === "test.md") {
-		const scenario = await findNewest(db.collection(collections.scenarios), {
-			scenario: scenarioId,
-		});
+		const scenario = await findNewest(
+			db.collection(collections.scenarios),
+			liveFilter({ scenario: scenarioId }),
+		);
 		return scenario !== null;
 	}
 	if (name.startsWith("evaluation-") && name.endsWith(".json")) {
 		const found = await db
 			.collection(collections.evaluations)
-			.findOne(
-				{ scenario: scenarioId, file: name },
-				{ projection: { _id: 1 } },
-			);
+			.findOne(liveFilter({ scenario: scenarioId, file: name }), {
+				projection: { _id: 1 },
+			});
 		return found !== null;
 	}
 	if (name.endsWith(".md") && !sideNames.has(name)) {
 		const found = await db
 			.collection(collections.results)
-			.findOne(
-				{ scenario: scenarioId, file: name },
-				{ projection: { _id: 1 } },
-			);
+			.findOne(liveFilter({ scenario: scenarioId, file: name }), {
+				projection: { _id: 1 },
+			});
 		return found !== null;
 	}
 	return false;
@@ -216,10 +220,10 @@ async function readStoredJson(
 	}
 	const db = await getDb();
 	if (name === "stats.json") {
-		const document = await findNewest(db.collection(collections.stats), {
-			scope: "scenario",
-			scenario: scenarioId,
-		});
+		const document = await findNewest(
+			db.collection(collections.stats),
+			liveFilter({ scope: "scenario", scenario: scenarioId }),
+		);
 		if (!document) {
 			return null;
 		}
@@ -228,16 +232,17 @@ async function readStoredJson(
 		return body;
 	}
 	if (name === "results.json") {
-		const document = await findNewest(db.collection(collections.scores), {
-			scenario: scenarioId,
-		});
+		const document = await findNewest(
+			db.collection(collections.scores),
+			liveFilter({ scenario: scenarioId }),
+		);
 		return document ? withoutInternal(document) : null;
 	}
 	if (name.startsWith("evaluation-") && name.endsWith(".json")) {
-		const document = await findNewest(db.collection(collections.evaluations), {
-			scenario: scenarioId,
-			file: name,
-		});
+		const document = await findNewest(
+			db.collection(collections.evaluations),
+			liveFilter({ scenario: scenarioId, file: name }),
+		);
 		if (!document) {
 			return null;
 		}
@@ -256,9 +261,10 @@ async function readStoredText(
 ): Promise<string | null> {
 	const db = await getDb();
 	if (name === "results.md") {
-		const document = await findNewest(db.collection(collections.scores), {
-			scenario: scenarioId,
-		});
+		const document = await findNewest(
+			db.collection(collections.scores),
+			liveFilter({ scenario: scenarioId }),
+		);
 		if (!document) {
 			return null;
 		}
@@ -271,20 +277,20 @@ async function readStoredText(
 	}
 	if (name.startsWith("evaluation-") && name.endsWith(".md")) {
 		const file = name.replace(/\.md$/, ".json");
-		const document = await findNewest(db.collection(collections.evaluations), {
-			scenario: scenarioId,
-			file,
-		});
+		const document = await findNewest(
+			db.collection(collections.evaluations),
+			liveFilter({ scenario: scenarioId, file }),
+		);
 		if (!document || !Array.isArray(document.messages)) {
 			return null;
 		}
 		return conversationMarkdown(document.messages as ChatMessage[]);
 	}
 	if (name.endsWith(".md") && !sideNames.has(name)) {
-		const document = await findNewest(db.collection(collections.results), {
-			scenario: scenarioId,
-			file: name,
-		});
+		const document = await findNewest(
+			db.collection(collections.results),
+			liveFilter({ scenario: scenarioId, file: name }),
+		);
 		if (!document || !isRecord(document)) {
 			return null;
 		}
@@ -304,10 +310,10 @@ async function resultReferences(
 	const refs: ResultRef[] = [];
 	const missing: string[] = [];
 	for (const key of keys) {
-		const document = await findNewest(db.collection(collections.results), {
-			scenario: scenarioId,
-			key,
-		});
+		const document = await findNewest(
+			db.collection(collections.results),
+			liveFilter({ scenario: scenarioId, key }),
+		);
 		const created =
 			document && typeof document.created === "string" ? document.created : "";
 		if (!created) {

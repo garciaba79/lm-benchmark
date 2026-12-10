@@ -64,9 +64,11 @@ A long-running process (models refresh, benchmark, evaluate) acquires a global l
 
 `pnpm scenarios` reads the question files. Category is the parent folder. A change to the questions, test, system prompt, or inference inserts a new scenario document. The newest date is the current copy. The models collection is not versioned.
 
+The scenario page reads that current copy when it is not marked for deletion. An edit updates the copy in place when no live result records its `scenario_version.created`. When a live result does, the edit inserts the next dated copy and leaves the used copy unchanged. A result with no scenario version does not freeze the copy. When the scenario folder already exists, the edit also writes that folder's `test.json`, question files, `system.md`, and `inference.json`. It does not create a folder, and it does not change a parent folder. Clearing the prompt sets `"system_prompt": false` in `test.json` and removes the scenario's own `system.md`. Clearing inference writes `{}` when an inference file would otherwise be inherited.
+
 `update` skips a model when the newest result is the same snapshot. A stored scenario version and the inference settings must match. An imported result has no scenario version, so it stays in place unless its questions, system prompt, or stored inference settings differ. `refresh` inserts another dated result for the same model, settings, and scenario version. Current reads use the newest date. `listScenarioVersions`, `listResults`, and `listEvaluations` return the older copies.
 
-Inference settings are dynamic. When LM Studio is running, the service reads the live values, treats them as the current defaults, stores the defaults, and keeps any user overrides separate. When LM Studio is not running, the service returns stored defaults and overrides if they exist.
+Inference settings on a scenario are the stored overrides. The edit page asks LM Studio for the loaded model's config and uses those values as the defaults. It does not load or unload a model. A stored value that matches the live default is not an override. When LM Studio is not running, the same controls still edit the stored overrides.
 
 ## Versioning and display
 

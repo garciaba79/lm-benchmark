@@ -15,8 +15,14 @@ import {
 	purgeMarked,
 	restoreScenario,
 } from "../db/scenarioDeletion.js";
+import {
+	getScenarioDetail,
+	ScenarioDraftError,
+	saveScenarioDraft,
+} from "../db/scenarioDetail.js";
 import { listScenarioViews } from "../db/scenarioViews.js";
 import { messages } from "../services/messages.js";
+import { listInferenceOptions } from "../services/scenarios/inferenceOptions.js";
 
 export function registerScenarioRoutes(app: Hono): void {
 	app.get("/api/scenarios", async (c) => {
@@ -71,6 +77,69 @@ export function registerScenarioRoutes(app: Hono): void {
 			return unavailable(c, error);
 		}
 	});
+	app.get("/api/scenarios/inference-options", async (c) => {
+		try {
+			return c.json(await listInferenceOptions());
+		} catch (error) {
+			return unavailable(c, error);
+		}
+	});
+	app.get("/api/scenarios/:id", async (c) => {
+		const scenario = readScenarioId(c.req.param("id"));
+		if (!scenario) {
+			return c.json({ error: messages.scenarios.missing }, 400);
+		}
+		try {
+			const detail = await getScenarioDetail(scenario);
+			if (!detail) {
+				return c.json({ error: messages.scenarios.missing }, 404);
+			}
+			return c.json(detail);
+		} catch (error) {
+			return unavailable(c, error);
+		}
+	});
+	app.put("/api/scenarios/:id", async (c) => {
+		const scenario = readScenarioId(c.req.param("id"));
+		if (!scenario) {
+			return c.json({ error: messages.scenarios.missing }, 400);
+		}
+		let body: unknown;
+		try {
+			body = await c.req.json();
+		} catch {
+			return c.json({ error: messages.scenarios.invalidDraft }, 400);
+		}
+		try {
+			const detail = await saveScenarioDraft(scenario, body);
+			if (!detail) {
+				return c.json({ error: messages.scenarios.missing }, 404);
+			}
+			return c.json(detail);
+		} catch (error) {
+			if (error instanceof ScenarioDraftError) {
+				return c.json({ error: error.message }, 400);
+			}
+			return failed(c, error, messages.scenarios.saveUnavailable);
+		}
+	});
+}
+
+function readScenarioId(value: string | undefined): string | null {
+	if (!value) {
+		return null;
+	}
+	let decoded = value;
+	try {
+		decoded = decodeURIComponent(value);
+	} catch {
+		decoded = value;
+	}
+	const trimmed = decoded.trim();
+	if (!trimmed || trimmed.includes("\0")) {
+		return null;
+	}
+	return trimmed;
 }
 
 function readFilter(value: string | undefined): ScenarioListFilter | null {
@@ -122,7 +191,11 @@ async function readScope(c: Context): Promise<PurgeScope | null> {
 }
 
 function unavailable(c: Context, error: unknown): Response {
-	const message = error instanceof Error ? error.message : String(error);
-	console.error(message);
-	return c.json({ error: messages.scenarios.unavailable }, 503);
+	return failed(c, error, messages.scenarios.unavailable);
+}
+
+function failed(c: Context, error: unknown, message: string): Response {
+	const detail = error instanceof Error ? error.message : String(error);
+	console.error(detail);
+	return c.json({ error: message }, 503);
 }

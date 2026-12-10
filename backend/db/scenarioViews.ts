@@ -19,16 +19,6 @@ import { collections } from "./setup-indexes.js";
 
 const descriptionLimit = 200;
 
-const customInferenceKeys = [
-	"temperature",
-	"top_p",
-	"top_k",
-	"repeat_penalty",
-	"reasoning_effort",
-	"context_length",
-	"max_tokens",
-] as const;
-
 export async function listScenarioViews(
 	filter: ScenarioListFilter,
 ): Promise<ScenarioListPayload> {
@@ -100,7 +90,7 @@ function toItem(
 		name,
 		description: preview(document.description),
 		version,
-		inference: inferenceLabel(document.inference),
+		inference: describeInference(document.inference).label,
 		active,
 		deletedAt: deletedAt(document.deleted_at),
 	};
@@ -145,21 +135,28 @@ function preview(value: string): string {
 	return `${text.slice(0, descriptionLimit).trimEnd()}…`;
 }
 
-function inferenceLabel(value: unknown): ScenarioInferenceLabel {
-	if (!value || typeof value !== "object") {
-		return "default";
+export function describeInference(value: unknown): {
+	label: ScenarioInferenceLabel;
+	values: Record<string, string | number>;
+} {
+	const values: Record<string, string | number> = {};
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return { label: "default", values };
 	}
 	const record = value as Record<string, unknown>;
-	for (const key of customInferenceKeys) {
-		const setting = record[key];
+	for (const [key, setting] of Object.entries(record)) {
 		if (typeof setting === "number" && Number.isFinite(setting)) {
-			return "custom";
+			values[key] = setting;
+			continue;
 		}
 		if (typeof setting === "string" && setting.trim()) {
-			return "custom";
+			values[key] = setting.trim();
 		}
 	}
-	return "default";
+	return {
+		label: Object.keys(values).length > 0 ? "custom" : "default",
+		values,
+	};
 }
 
 function deletedAt(value: unknown): string | null {

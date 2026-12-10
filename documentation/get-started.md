@@ -61,7 +61,7 @@ Modern pnpm forwards arguments directly. Do not put a `--` before the flags. A b
 | `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time, asks that scenario's questions, and stores the transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode <mode>` |
 | `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation provider saved in Settings and stores the scores. Details are in [evaluation.md](evaluation.md). | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | `backend/shell/import.ts` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Leaves documents that are already stored. | `--dry-run` |
-| `pnpm api` | `backend/shell/server.ts` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` and `GET /api/scenarios` read MongoDB and do not call LM Studio. | none |
+| `pnpm api` | `backend/shell/server.ts` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` and `GET /api/scenarios` read MongoDB and do not call LM Studio. `GET` and `PUT /api/scenarios/:id` read and save one scenario. `GET /api/scenarios/inference-options` reads LM Studio when it is running and does not load a model. | none |
 
 `pnpm import` is pnpm's lockfile command. It does not run the import.
 
@@ -159,6 +159,8 @@ Optional files:
 - `inference.json` — inference settings for this folder
 
 `pnpm scenarios` reads these files and copies them onto the scenario document. A change to the questions, the test, the system prompt, or the inference settings inserts a new dated scenario document. The newest date is the current copy. The files stay on disk.
+
+The Scenarios page can edit that current copy. The edit updates it in place until a live result records that copy's `created` time. The next edit then inserts a new dated copy. When the folder already exists, the edit writes `test.json`, the question files, `system.md`, and `inference.json` in that folder only. A result that has no scenario version does not freeze the copy.
 
 ## System prompt and inference
 

@@ -1,5 +1,8 @@
 import type {
+	InferenceOptionsPayload,
 	PurgeScope,
+	ScenarioDetail,
+	ScenarioDraft,
 	ScenarioListFilter,
 	ScenarioListPayload,
 } from "shared/types";
@@ -24,6 +27,46 @@ export const loadScenarioList = async (
 	return body;
 };
 
+export const loadScenario = async (
+	scenario: string,
+): Promise<ScenarioDetail | null> => {
+	const response = await fetch(scenarioPath(scenario));
+	const body = await readBody(response);
+	if (response.status === 404) {
+		return null;
+	}
+	if (!response.ok || !isScenarioDetail(body)) {
+		throw new ScenariosRequestError(errorMessage(body), response.status);
+	}
+	return body;
+};
+
+export const saveScenario = async (
+	scenario: string,
+	draft: ScenarioDraft,
+): Promise<ScenarioDetail> => {
+	const response = await fetch(scenarioPath(scenario), {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(draft),
+	});
+	const body = await readBody(response);
+	if (!response.ok || !isScenarioDetail(body)) {
+		throw new ScenariosRequestError(errorMessage(body), response.status);
+	}
+	return body;
+};
+
+export const loadInferenceOptions =
+	async (): Promise<InferenceOptionsPayload> => {
+		const response = await fetch("/api/scenarios/inference-options");
+		const body = await readBody(response);
+		if (!response.ok || !isInferenceOptions(body)) {
+			throw new ScenariosRequestError(errorMessage(body), response.status);
+		}
+		return body;
+	};
+
 export const markScenarioDeleted = async (scenario: string): Promise<void> => {
 	await postScenario("/api/scenarios/delete", { scenario });
 };
@@ -45,6 +88,10 @@ export const purgeDeleted = async (
 		throw new ScenariosRequestError(errorMessage(body), response.status);
 	}
 	return body;
+};
+
+const scenarioPath = (scenario: string): string => {
+	return `/api/scenarios/${encodeURIComponent(scenario)}`;
 };
 
 const postScenario = async (
@@ -85,6 +132,34 @@ const isScenarioList = (body: unknown): body is ScenarioListPayload => {
 	return (
 		Array.isArray(record.scenarios) && typeof record.retentionDays === "number"
 	);
+};
+
+const isScenarioDetail = (body: unknown): body is ScenarioDetail => {
+	if (!body || typeof body !== "object") {
+		return false;
+	}
+	const record = body as {
+		scenario?: unknown;
+		name?: unknown;
+		version?: unknown;
+		questions?: unknown;
+		retentionDays?: unknown;
+	};
+	return (
+		typeof record.scenario === "string" &&
+		typeof record.name === "string" &&
+		typeof record.version === "number" &&
+		Array.isArray(record.questions) &&
+		typeof record.retentionDays === "number"
+	);
+};
+
+const isInferenceOptions = (body: unknown): body is InferenceOptionsPayload => {
+	if (!body || typeof body !== "object") {
+		return false;
+	}
+	const record = body as { available?: unknown; options?: unknown };
+	return typeof record.available === "boolean" && Array.isArray(record.options);
 };
 
 const isPurgeResult = (body: unknown): body is { removed: number } => {

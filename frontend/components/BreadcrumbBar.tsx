@@ -5,6 +5,22 @@ import { usePageChrome } from "../code/pageChrome.tsx";
 import { getCrumbs } from "../code/shellRoutes.ts";
 import classes from "./BreadcrumbBar.module.css";
 
+const crumbText = (
+	labelKey: string,
+	isCurrent: boolean,
+	isModelDetail: boolean,
+	crumbLabel: string | null,
+	translate: (key: string) => string,
+): string => {
+	if (crumbLabel && labelKey === "pages.scenario.title") {
+		return crumbLabel;
+	}
+	if (isCurrent && isModelDetail && crumbLabel) {
+		return crumbLabel;
+	}
+	return translate(labelKey);
+};
+
 export const BreadcrumbBar = () => {
 	const { t } = useTranslation();
 	const { pathname } = useLocation();
@@ -22,10 +38,13 @@ export const BreadcrumbBar = () => {
 					{crumbs.map((crumb, index) => {
 						const isCurrent = index === lastIndex;
 						const showSeparator = index < lastIndex;
-						const label =
-							isCurrent && isModelDetail && crumbLabel
-								? crumbLabel
-								: t(crumb.labelKey);
+						const label = crumbText(
+							crumb.labelKey,
+							isCurrent,
+							isModelDetail,
+							crumbLabel,
+							t,
+						);
 						return (
 							<li
 								key={crumb.labelKey}
@@ -34,7 +53,7 @@ export const BreadcrumbBar = () => {
 							>
 								{crumb.to && !isCurrent ? (
 									<Link className={classes.link} to={crumb.to}>
-										{t(crumb.labelKey)}
+										{label}
 									</Link>
 								) : (
 									<span className={classes.current}>{label}</span>

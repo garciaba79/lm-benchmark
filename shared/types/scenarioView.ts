@@ -29,3 +29,50 @@ export interface ScenarioListPayload {
 export const purgeScopes = ["expired", "all"] as const;
 
 export type PurgeScope = (typeof purgeScopes)[number];
+
+export interface ScenarioQuestionView {
+	number: number;
+	file: string;
+	text: string;
+}
+
+/** The current unmarked copy of one scenario. */
+export interface ScenarioDetail {
+	id: string;
+	scenario: string;
+	name: string;
+	description: string;
+	version: number;
+	created: string;
+	systemPrompt: string;
+	questions: ScenarioQuestionView[];
+	inference: ScenarioInferenceLabel;
+	inferenceValues: Record<string, string | number>;
+	/** True when a result records this copy's created time. */
+	used: boolean;
+	retentionDays: number;
+}
+
+export interface ScenarioDraft {
+	name: string;
+	description: string;
+	systemPrompt: string;
+	questions: string[];
+	inference: Record<string, string | number> | null;
+}
+
+export type InferenceControl = "number" | "text";
+
+export interface InferenceOption {
+	key: string;
+	control: InferenceControl;
+	step: number | null;
+	min: number | null;
+	max: number | null;
+	defaultValue: string | number | null;
+}
+
+export interface InferenceOptionsPayload {
+	available: boolean;
+	options: InferenceOption[];
+}

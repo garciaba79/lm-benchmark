@@ -88,8 +88,6 @@ export const settingsItem: NavItem = {
 };
 
 export const stubPaths = [
-	"/scenarios/:id",
-	"/scenarios/:id/edit",
 	"/results",
 	"/results/:scenarioId/:modelKey",
 	"/evaluations",

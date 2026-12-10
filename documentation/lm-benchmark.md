@@ -23,7 +23,7 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 | `pnpm benchmark` | Loads one active model at a time, asks that scenario's questions in order, and stores that model's transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode none\|update\|refresh` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation provider saved in Settings and stores a ranking. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. | `--dry-run` |
-| `pnpm api` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` and `GET /api/scenarios` read MongoDB and do not call LM Studio. | none |
+| `pnpm api` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` and `GET /api/scenarios` read MongoDB and do not call LM Studio. `GET` and `PUT /api/scenarios/:id` read and save one scenario. `GET /api/scenarios/inference-options` reads LM Studio when it is running and does not load a model. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
 
@@ -108,6 +108,8 @@ Lookup order, highest first: the scenario folder, then each parent group folder,
 `useCustomInfer` defaults to true. The chat request then forwards `temperature`, `top_p`, `top_k`, `repeat_penalty`, and `reasoning_effort` when they are set. The load request forwards `context_length` when it is set. When `useCustomInfer` is false, LM Studio's own defaults are used.
 
 A change to the questions, test, system prompt, or inference inserts a new dated scenario document. The newest date is the current copy. The models collection is not versioned.
+
+The scenario edit page saves that current copy. It updates the copy in place when no live result records `scenario_version.created` for it, and inserts the next dated copy when one does. A result with no scenario version does not freeze the copy. If the scenario folder already exists, the save writes that folder's `test.json`, question files, `system.md`, and `inference.json`, and does not rewrite a parent folder. `GET /api/scenarios/:id` reads the current copy. `PUT /api/scenarios/:id` saves it. `GET /api/scenarios/inference-options` reads the loaded LM Studio model when LM Studio is running. It does not load a model. The scenario list still does not call LM Studio.
 
 ## Context length
 

@@ -82,10 +82,45 @@
 			"unavailable": "The API is not running. Start it with pnpm api from the repository root."
 		},
 		"scenario": {
-			"title": "Scenario"
+			"title": "Scenario",
+			"edit": "Edit scenario",
+			"loading": "Loading scenario…",
+			"missing": "This scenario is not stored.",
+			"unavailable": "The API is not running. Start it with pnpm api from the repository root.",
+			"systemPrompt": "System Prompt",
+			"noSystemPrompt": "No system prompt.",
+			"questions": "Questions",
+			"noQuestions": "No questions.",
+			"promptsOne": "{{count}} ordered prompt",
+			"prompts": "{{count}} ordered prompts",
+			"inference": "Inference Settings",
+			"inferenceDefault": "Using model defaults",
+			"inferenceCustom": "Custom settings —",
+			"savedWith": "Saved with v{{version}}"
 		},
 		"scenarioEdit": {
-			"title": "Edit scenario"
+			"title": "Edit scenario",
+			"heading": "Edit scenario",
+			"loading": "Loading scenario…",
+			"versionNote": "Version {{version}} has existing benchmark results — changes will be saved to a new dated version (v{{next}}).",
+			"saved": "Auto-saved",
+			"saving": "Saving…",
+			"saveFailed": "The scenario could not be saved.",
+			"nameRequired": "A scenario needs a name.",
+			"details": "Details",
+			"name": "Scenario name",
+			"description": "Description",
+			"systemPrompt": "System prompt",
+			"addQuestion": "Add question",
+			"removed": "Removed question {{number}} — “{{text}}”",
+			"undo": "Undo",
+			"emptyQuestion": "Empty question",
+			"selected": "Selected: {{file}}",
+			"removeQuestion": "Remove question {{number}}",
+			"inferenceCustom": "Custom settings",
+			"inferenceDefault": "Using model defaults",
+			"reset": "Reset to defaults",
+			"lmStudioDown": "LM Studio is not running. Saved settings can still be edited."
 		},
 		"result": {
 			"title": "Result"

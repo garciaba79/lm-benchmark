@@ -63,6 +63,8 @@ export const messages = {
 		missing: "Missing scenario.",
 		unavailable: "The scenario list is unavailable.",
 		invalidPurge: "Purge must be expired or all.",
+		invalidDraft: "A scenario needs a name.",
+		saveUnavailable: "The scenario could not be saved.",
 		skippedDeleted: (scenarioId: string) =>
 			`Skipped ${scenarioId}. It is marked for deletion.`,
 	},

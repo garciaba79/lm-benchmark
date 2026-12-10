@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-09
+
+### Scenarios list
+
+The Scenarios page lists the newest copy of each catalog scenario that is not marked for deletion. Search narrows the rows on screen. Version is the position of that copy among the copies that are not marked. Inference is Default or Custom. Delete marks the scenario. The page does not clear that mark.
+
+Delete sets `deleted_at` on the scenario and on its results, evaluations, scores, and scenario stats. Reads that serve the app skip those documents. The documents stay until purge. Settings stores the retention in days, seeded at 365, and has Purge expired and Purge all. Purge also removes the scenario from the shared root stats and removes an inactive model when nothing else still references its key. A purged scenario path is remembered. `pnpm scenarios` does not insert it again, and it copies `deleted_at` forward when a marked scenario changes. `pnpm benchmark` and `pnpm evaluate` skip a scenario whose copies are all marked. The question files stay on disk. `mode` is unchanged.
+
 ## 2026-12-08
 
 ### Models

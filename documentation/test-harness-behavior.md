@@ -16,7 +16,7 @@ Each stored document keeps that UUID in `_id`. Use `_id` to load that exact docu
 
 ## What is stored
 
-- Models collection: current active list only (what LM Studio has right now). A model that disappears is marked inactive. History is not kept here. Models are never deleted.
+- Models collection: current active list only (what LM Studio has right now). A model that disappears is marked inactive. History is not kept here. Models are not marked for deletion. Purge removes an inactive model only when no result, score, evaluation, scenario, or stats row still references its key. An active model stays.
 - Scenario versions: every saved state of a scenario (questions, system prompt, inference defaults, etc.). Newest date is current.
 - Result snapshots: one document per benchmark run. Must contain the model snapshot (key, display name, settings used), the inference settings used, and a reference to (or copy of) the scenario version used. Dated by run time.
 - Evaluations: always belong to a result snapshot. A snapshot can have 0, 1, or many evaluations. An evaluation must never exist without a linked snapshot. Dated by evaluation time.
@@ -25,22 +25,22 @@ Each stored document keeps that UUID in `_id`. Use `_id` to load that exact docu
 
 ## Delete and marked for deletion
 
-Documents are either active or marked for deletion.
+Documents are either active or marked for deletion. The field is `deleted_at`, an ISO time. `mode` stays `none`, `update`, or `refresh`. It is not the deletion mark.
 
 - A delete action marks the document for deletion and records the time.
 - Documents marked for deletion are retained for one year (the default duration set in Settings) or until the user runs the purge action in Settings.
-- Normal queries exclude documents marked for deletion unless the caller explicitly requests them.
-- A restore clears the marked-for-deletion state and restores any tightly associated records that were marked only because of the original delete.
-- Models are never marked for deletion. They use only the active/inactive flag.
+- Reads that serve the app skip documents with `deleted_at` set. The Scenarios page lists only scenarios that are not marked.
+- The Scenarios page does not clear the mark.
+- Models are not marked for deletion. They use the active/inactive flag.
 
 Cascades:
 
 - Deleting a result marks that result and any evaluations that point at it.
 - Deleting a scenario version marks that version and any results or evaluations that belong only to it.
-- Deleting an entire scenario marks every version of the scenario and all of its results and evaluations.
+- Deleting an entire scenario marks every version of the scenario and its results, evaluations, scores, and scenario stats.
 - Deleting an evaluation marks only that evaluation.
 
-The purge action permanently removes documents that are marked for deletion and past the retention period (or all marked documents, depending on the button).
+The purge action permanently removes documents that are marked for deletion and past the retention period (or all marked documents, depending on the button). It also drops that scenario from the shared root stats rows. Question files stay on disk.
 
 ## Execution flexibility
 

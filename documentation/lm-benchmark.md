@@ -23,7 +23,7 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 | `pnpm benchmark` | Loads one active model at a time, asks that scenario's questions in order, and stores that model's transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode none\|update\|refresh` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation provider saved in Settings and stores a ranking. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. | `--dry-run` |
-| `pnpm api` | Serves settings, the stored model list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` reads MongoDB and does not call LM Studio. | none |
+| `pnpm api` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` and `GET /api/scenarios` read MongoDB and do not call LM Studio. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
 
@@ -88,6 +88,8 @@ The mode is a field on the scenario document. `pnpm scenarios` keeps the mode al
 | `refresh` | Run every active model again and insert another dated result. |
 
 A scenario is complete when every active model has a stored result for that scenario. Status is `none`, `partial`, or `complete`.
+
+A scenario marked for deletion is skipped by `pnpm benchmark` and by a full `pnpm evaluate`. `deleted_at` records the time on the scenario and on its results, evaluations, scores, and scenario stats. Reads that serve the app skip those documents. `pnpm scenarios` keeps that mark when it writes a new copy. The question files stay on disk. Purge removes the marked documents after the retention period saved in Settings, seeded at 365 days, drops the scenario from the shared root stats, removes an inactive model that nothing else still references, and remembers the path so the next catalog refresh does not insert it again.
 
 ## What one successful test stores
 

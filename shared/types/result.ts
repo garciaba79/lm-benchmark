@@ -34,5 +34,7 @@ export interface ResultDocument {
 	questions?: string[];
 	scenario_version?: ScenarioVersionRef | null;
 	scenario_settings?: ScenarioSettingsSnapshot;
+	/** ISO time. Set while this transcript is marked for deletion. */
+	deleted_at?: string | null;
 	source?: DocumentSource;
 }

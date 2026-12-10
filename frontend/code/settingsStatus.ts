@@ -120,7 +120,10 @@ const isSettingsStatus = (value: unknown): value is SettingsStatus => {
 	if (!isEvaluation(value.evaluation) || !isLmStudio(value.lmStudio)) {
 		return false;
 	}
-	if (!isBenchmark(value.benchmark) || !isMongo(value.mongodb)) {
+	if (!isBenchmark(value.benchmark) || !isDeletion(value.deletion)) {
+		return false;
+	}
+	if (!isMongo(value.mongodb)) {
 		return false;
 	}
 	if (!isConsole(value.console)) {
@@ -189,6 +192,15 @@ const isBenchmark = (value: unknown): value is SettingsStatus["benchmark"] => {
 		isFiniteNumber(value.installedRamGb) &&
 		isFiniteNumber(value.installedVramGb) &&
 		isFiniteNumber(value.ramSpillThresholdPercent)
+	);
+};
+
+const isDeletion = (value: unknown): value is SettingsStatus["deletion"] => {
+	if (!isRecord(value)) {
+		return false;
+	}
+	return (
+		isFiniteNumber(value.retentionDays) && isFiniteNumber(value.markedCount)
 	);
 };
 

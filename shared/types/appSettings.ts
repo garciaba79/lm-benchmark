@@ -118,5 +118,8 @@ export interface AppSettingsDocument {
 		installedVramGb: number;
 		ramSpillThresholdPercent: number;
 	};
+	deletion: {
+		retentionDays: number;
+	};
 	console: ConsoleSettings;
 }

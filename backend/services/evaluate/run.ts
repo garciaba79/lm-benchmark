@@ -1,3 +1,4 @@
+import { scenarioMarkedForDeletion } from "../../db/scenarioDeletion.js";
 import { evaluationStore, jobStore } from "../../db/store.js";
 import { pythonJson } from "../benchmark/jsonText.js";
 import { isRecord, keyedRecords } from "../benchmark/records.js";
@@ -513,6 +514,10 @@ async function selectScenarios(
 	const found = await storage.findScenario(target);
 	if (!found) {
 		log(messages.evaluate.scenarioNotFound(target));
+		return [];
+	}
+	if (await scenarioMarkedForDeletion(found.id)) {
+		log(messages.scenarios.skippedDeleted(found.id));
 		return [];
 	}
 	return [found];

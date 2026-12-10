@@ -2,6 +2,35 @@ import { round1 } from "./format.js";
 import { isRecord, keyedRecords, type LooseRecord } from "./records.js";
 import type { RamUpdate, ScenarioStatsFile } from "./types.js";
 
+/** Drop root rows that name only scenarios marked for deletion. */
+export function withoutMarkedScenarios(
+	previousModels: unknown,
+	marked: ReadonlySet<string>,
+): unknown {
+	if (!Array.isArray(previousModels) || marked.size === 0) {
+		return previousModels;
+	}
+	const kept = [];
+	for (const row of previousModels) {
+		if (!isRecord(row) || !Array.isArray(row.scenarios)) {
+			kept.push(row);
+			continue;
+		}
+		const scenarios = row.scenarios.filter(
+			(id) => typeof id !== "string" || !marked.has(id),
+		);
+		if (scenarios.length === 0) {
+			continue;
+		}
+		if (scenarios.length === row.scenarios.length) {
+			kept.push(row);
+			continue;
+		}
+		kept.push({ ...row, scenarios });
+	}
+	return kept;
+}
+
 export function aggregateRootModels(
 	previousModels: unknown,
 	ramUpdates: ReadonlyMap<string, RamUpdate>,

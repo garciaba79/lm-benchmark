@@ -18,7 +18,8 @@ import {
 import { parseParamsToBillions } from "../services/models/catalog.js";
 import { loadModelsRefresh } from "./appInfo.js";
 import { getDb } from "./connection.js";
-import { findNewest } from "./current.js";
+import { findNewest, pickNewestBy } from "./current.js";
+import { liveFilter, markedScenarioIds } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
 
 interface CountRow {
@@ -74,14 +75,18 @@ function filterQuery(filter: ModelFilter): { active?: boolean } {
 async function loadOverview(
 	db: Awaited<ReturnType<typeof getDb>>,
 ): Promise<OverviewMaps> {
-	const [resultRows, scoreRows, root] = await Promise.all([
+	const [resultRows, scoreRows, root, marked] = await Promise.all([
 		db
 			.collection(collections.results)
-			.aggregate<CountRow>([{ $group: { _id: "$key", count: { $sum: 1 } } }])
+			.aggregate<CountRow>([
+				{ $match: liveFilter({}) },
+				{ $group: { _id: "$key", count: { $sum: 1 } } },
+			])
 			.toArray(),
 		db
 			.collection(collections.scores)
 			.aggregate<CountRow>([
+				{ $match: liveFilter({}) },
 				{ $unwind: "$models" },
 				{ $group: { _id: "$models.key", count: { $sum: 1 } } },
 			])
@@ -89,12 +94,26 @@ async function loadOverview(
 		findNewest(db.collection<RootStatsDocument>(collections.stats), {
 			scope: StatsScope.Root,
 		}),
+		markedScenarioIds(),
 	]);
-	const speed = new Map<string, number>();
 	const rows = root?.models ?? [];
+	const affected = rows.some((row) =>
+		row.scenarios.some((scenario) => marked.has(scenario)),
+	);
+	const liveSpeed = affected ? await liveScenarioSpeed(db) : null;
+	const speed = new Map<string, number>();
 	for (const row of rows) {
-		if (typeof row.key === "string" && typeof row.avg_tps === "number") {
+		if (typeof row.key !== "string" || typeof row.avg_tps !== "number") {
+			continue;
+		}
+		const usesMarked = row.scenarios.some((scenario) => marked.has(scenario));
+		if (!usesMarked) {
 			speed.set(row.key, row.avg_tps);
+			continue;
+		}
+		const next = liveSpeed?.get(row.key);
+		if (typeof next === "number") {
+			speed.set(row.key, next);
 		}
 	}
 	return {
@@ -102,6 +121,51 @@ async function loadOverview(
 		scores: countMap(scoreRows),
 		speed,
 	};
+}
+
+async function liveScenarioSpeed(
+	db: Awaited<ReturnType<typeof getDb>>,
+): Promise<Map<string, number>> {
+	const documents = await db
+		.collection(collections.stats)
+		.find(liveFilter({ scope: StatsScope.Scenario }))
+		.toArray();
+	const newest = pickNewestBy(documents, (document) =>
+		typeof document.scenario === "string" ? document.scenario : "",
+	);
+	const totals = new Map<string, { weighted: number; weight: number }>();
+	for (const document of newest) {
+		if (!Array.isArray(document.models)) {
+			continue;
+		}
+		for (const row of document.models) {
+			if (!row || typeof row !== "object") {
+				continue;
+			}
+			const key = "key" in row ? row.key : "";
+			const avg = "avg_tps" in row ? row.avg_tps : null;
+			const seconds = "total_seconds" in row ? row.total_seconds : 0;
+			if (typeof key !== "string" || !key || typeof avg !== "number") {
+				continue;
+			}
+			const current = totals.get(key) ?? { weighted: 0, weight: 0 };
+			if (typeof seconds === "number" && seconds > 0) {
+				current.weighted += avg * seconds;
+				current.weight += seconds;
+			} else {
+				current.weighted += avg;
+				current.weight += 1;
+			}
+			totals.set(key, current);
+		}
+	}
+	const speed = new Map<string, number>();
+	for (const [key, total] of totals) {
+		if (total.weight > 0) {
+			speed.set(key, total.weighted / total.weight);
+		}
+	}
+	return speed;
 }
 
 function countMap(rows: readonly CountRow[]): Map<string, number> {

@@ -59,6 +59,12 @@ export const messages = {
 		unknownOption: (option: string) => `Unknown option: ${option}`,
 		saveFailed: (error: string) =>
 			`Failed to write the scenario files: ${error}`,
+		invalidFilter: "Filter must be active, deleted, or all.",
+		missing: "Missing scenario.",
+		unavailable: "The scenario list is unavailable.",
+		invalidPurge: "Purge must be expired or all.",
+		skippedDeleted: (scenarioId: string) =>
+			`Skipped ${scenarioId}. It is marked for deletion.`,
 	},
 	import: {
 		unknownOption: (option: string) => `Unknown option: ${option}`,

@@ -6,6 +6,7 @@ import { ModelsPage } from "./pages/models/ModelsPage.tsx";
 import { UpdateModelsPage } from "./pages/models/UpdateModelsPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { StubPage } from "./pages/StubPage.tsx";
+import { ScenariosPage } from "./pages/scenarios/ScenariosPage.tsx";
 
 const App = () => {
 	return (
@@ -15,6 +16,7 @@ const App = () => {
 				{stubPaths.map((path) => (
 					<Route key={path} path={path} element={<StubPage />} />
 				))}
+				<Route path="/scenarios" element={<ScenariosPage />} />
 				<Route path="/models" element={<ModelsPage />} />
 				<Route path="/models/:id" element={<ModelDetailPage />} />
 				<Route path="/update-models" element={<UpdateModelsPage />} />

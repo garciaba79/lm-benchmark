@@ -56,6 +56,31 @@
 	},
 	"pages": {
 		"placeholder": "This page is not built yet.",
+		"scenarios": {
+			"title": "Scenarios",
+			"description": "Browse and manage benchmark scenarios, versions, and inference overrides.",
+			"search": "Search scenarios",
+			"searchPlaceholder": "Search scenarios...",
+			"columns": {
+				"scenario": "Scenario",
+				"description": "Description",
+				"version": "Version",
+				"inference": "Inference",
+				"actions": "Actions"
+			},
+			"inferenceDefault": "Default",
+			"inferenceCustom": "Custom",
+			"delete": "Delete",
+			"deleteNamed": "Delete {{name}}",
+			"open": "Open scenario detail",
+			"openNamed": "Open {{name}} details",
+			"cancel": "Cancel",
+			"confirmDelete": "Delete {{name}}? It is kept for {{days}} days, then Settings can remove it.",
+			"loading": "Loading scenarios…",
+			"empty": "No scenarios in this list.",
+			"noMatch": "No scenarios match this search.",
+			"unavailable": "The API is not running. Start it with pnpm api from the repository root."
+		},
 		"scenario": {
 			"title": "Scenario"
 		},
@@ -230,6 +255,20 @@
 			"title": "Summary",
 			"description": "Local model that writes helper text. It uses the LM Studio connection.",
 			"model": "Model"
+		},
+		"deletion": {
+			"title": "Deleted data",
+			"description": "A delete marks the document and keeps it until this period ends. Purge removes marked documents for good. Question files stay on disk.",
+			"retention": "Retention",
+			"retentionNote": "Whole days. The default is 365.",
+			"marked": "{{count}} documents are marked for deletion.",
+			"markedNone": "Nothing is marked for deletion.",
+			"purgeExpired": "Purge expired",
+			"purgeAll": "Purge all deleted data",
+			"confirmExpired": "Permanently remove documents marked for deletion that are past the retention period?",
+			"confirmAll": "Permanently remove every document marked for deletion?",
+			"removed": "Removed {{count}} documents.",
+			"cancel": "Cancel"
 		},
 		"benchmark": {
 			"title": "Benchmark",

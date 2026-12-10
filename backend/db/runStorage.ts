@@ -34,6 +34,7 @@ import {
 import { insertNewDocument, replaceNamed } from "./documentId.js";
 import { isRecord, parseJson, withoutInternal } from "./documents.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
+import { liveFilter, markedScenarioIds } from "./scenarioDeletion.js";
 import { readScenarioCatalog } from "./scenarioStorage.js";
 import { collections } from "./setup-indexes.js";
 import {
@@ -58,29 +59,27 @@ export async function readHistoricForScenario(
 	const db = await getDb();
 	const results = await db
 		.collection(collections.results)
-		.find(
-			{ scenario: scenarioId },
-			{
-				projection: {
-					key: 1,
-					display_name: 1,
-					model: 1,
-					created: 1,
-					finished_ms: 1,
-					last_run: 1,
-					run_time: 1,
-					updated: 1,
-					source: 1,
-				},
+		.find(liveFilter({ scenario: scenarioId }), {
+			projection: {
+				key: 1,
+				display_name: 1,
+				model: 1,
+				created: 1,
+				finished_ms: 1,
+				last_run: 1,
+				run_time: 1,
+				updated: 1,
+				source: 1,
 			},
-		)
+		})
 		.toArray();
 	const newestResults = pickNewestBy(results, (result) =>
 		typeof result.key === "string" ? result.key : "",
 	);
-	const scenario = await findNewest(db.collection(collections.scenarios), {
-		scenario: scenarioId,
-	});
+	const scenario = await findNewest(
+		db.collection(collections.scenarios),
+		liveFilter({ scenario: scenarioId }),
+	);
 	const byKey = new Map<string, Record<string, unknown>>();
 	if (Array.isArray(scenario?.historic_models)) {
 		for (const item of scenario.historic_models) {
@@ -114,10 +113,10 @@ export async function readStatsForScenario(
 	scenarioId: string,
 ): Promise<unknown> {
 	const db = await getDb();
-	const document = await findNewest(db.collection(collections.stats), {
-		scope: "scenario",
-		scenario: scenarioId,
-	});
+	const document = await findNewest(
+		db.collection(collections.stats),
+		liveFilter({ scope: "scenario", scenario: scenarioId }),
+	);
 	return document ? statsBody(document) : null;
 }
 
@@ -133,13 +132,18 @@ export const mongoRunStorage: RunStorage = {
 		if (!catalog) {
 			throw new Error(messages.run.scenariosJsonShape);
 		}
-		return catalog;
+		const marked = await markedScenarioIds();
+		return catalog.filter((record) => {
+			const id = typeof record.scenario === "string" ? record.scenario : "";
+			return id !== "" && !marked.has(id);
+		});
 	},
 	async loadInputs(scenarioId) {
 		const db = await getDb();
-		const scenario = await findNewest(db.collection(collections.scenarios), {
-			scenario: scenarioId,
-		});
+		const scenario = await findNewest(
+			db.collection(collections.scenarios),
+			liveFilter({ scenario: scenarioId }),
+		);
 		if (!scenario) {
 			throw new Error(messages.files.missing(scenarioId));
 		}
@@ -163,18 +167,17 @@ export const mongoRunStorage: RunStorage = {
 		const db = await getDb();
 		const document = await db
 			.collection(collections.results)
-			.findOne(
-				{ scenario: scenarioId, key: modelKey },
-				{ projection: { _id: 1 } },
-			);
+			.findOne(liveFilter({ scenario: scenarioId, key: modelKey }), {
+				projection: { _id: 1 },
+			});
 		return document !== null;
 	},
 	async readCurrentResult(scenarioId, modelKey) {
 		const db = await getDb();
-		const document = await findNewest(db.collection(collections.results), {
-			scenario: scenarioId,
-			key: modelKey,
-		});
+		const document = await findNewest(
+			db.collection(collections.results),
+			liveFilter({ scenario: scenarioId, key: modelKey }),
+		);
 		return document ? withoutInternal(document) : null;
 	},
 	readHistoricModels(scenarioId) {
@@ -185,9 +188,10 @@ export const mongoRunStorage: RunStorage = {
 	},
 	async readTestMarkdown(scenarioId) {
 		const db = await getDb();
-		const scenario = await findNewest(db.collection(collections.scenarios), {
-			scenario: scenarioId,
-		});
+		const scenario = await findNewest(
+			db.collection(collections.scenarios),
+			liveFilter({ scenario: scenarioId }),
+		);
 		if (!scenario) {
 			return null;
 		}
@@ -211,13 +215,16 @@ export const mongoRunStorage: RunStorage = {
 		const db = await getDb();
 		const scores = await db
 			.collection(collections.scores)
-			.findOne({ scenario: scenarioId }, { projection: { _id: 1 } });
+			.findOne(liveFilter({ scenario: scenarioId }), {
+				projection: { _id: 1 },
+			});
 		if (scores) {
 			return true;
 		}
-		const scenario = await findNewest(db.collection(collections.scenarios), {
-			scenario: scenarioId,
-		});
+		const scenario = await findNewest(
+			db.collection(collections.scenarios),
+			liveFilter({ scenario: scenarioId }),
+		);
 		return scenario?.results_placeholder === true;
 	},
 	async saveFiles(scenarioId, files) {
@@ -366,7 +373,7 @@ export const mongoRunStorage: RunStorage = {
 		const db = await getDb();
 		const documents = await db
 			.collection(collections.stats)
-			.find({ scope: "scenario" })
+			.find(liveFilter({ scope: "scenario" }))
 			.toArray();
 		const newest = pickNewestBy(documents, (document) =>
 			typeof document.scenario === "string" ? document.scenario : "",

@@ -1,20 +1,24 @@
 /**
  * Historical scenario, result, and evaluation versions.
  *
- * Current reads use the newest date. These lists keep every stored copy,
- * newest first. A missing document is missing.
+ * Current reads use the newest date. These lists keep every stored copy
+ * that is not marked for deletion, newest first. A missing document is missing.
  */
 
 import type { Document } from "mongodb";
 import { getDb } from "./connection.js";
 import { versionMillis } from "./current.js";
 import { withoutInternal } from "./documents.js";
+import { liveFilter } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
 
 export async function listScenarioVersions(
 	scenarioId: string,
 ): Promise<Record<string, unknown>[]> {
-	return listByDate(collections.scenarios, { scenario: scenarioId });
+	return listByDate(
+		collections.scenarios,
+		liveFilter({ scenario: scenarioId }),
+	);
 }
 
 export async function listResults(
@@ -25,7 +29,7 @@ export async function listResults(
 	if (modelKey) {
 		filter.key = modelKey;
 	}
-	return listByDate(collections.results, filter);
+	return listByDate(collections.results, liveFilter(filter));
 }
 
 export async function listEvaluations(
@@ -36,7 +40,7 @@ export async function listEvaluations(
 	if (modelKey) {
 		filter["results.key"] = modelKey;
 	}
-	return listByDate(collections.evaluations, filter);
+	return listByDate(collections.evaluations, liveFilter(filter));
 }
 
 async function listByDate(

@@ -40,6 +40,8 @@ export interface ScenarioStatsDocument {
 	run_time: string;
 	overall_seconds?: number;
 	models: ScenarioStatRow[];
+	/** ISO time. Set while this scenario's stats are marked for deletion. */
+	deleted_at?: string | null;
 	source?: DocumentSource;
 }
 

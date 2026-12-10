@@ -69,5 +69,7 @@ export interface ScenarioDocument {
 	historic_models?: ModelProfile[];
 	evaluation_section?: string;
 	results_placeholder?: boolean;
+	/** ISO time. Set while this copy is marked for deletion. */
+	deleted_at?: string | null;
 	source?: DocumentSource;
 }

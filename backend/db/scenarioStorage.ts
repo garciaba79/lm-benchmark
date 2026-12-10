@@ -24,6 +24,7 @@ import { findNewest, pickNewestBy, versionMillis } from "./current.js";
 import { insertNewDocument, replaceNamed } from "./documentId.js";
 import { isRecord, parseJson } from "./documents.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
+import { liveFilter, loadPurgedScenarioIds } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
 import {
 	definitionFrom,
@@ -113,10 +114,10 @@ export const mongoScenarioStorage = {
 		modelKey: string,
 	): Promise<number | null> {
 		const db = await getDb();
-		const document = await findNewest(db.collection(collections.results), {
-			scenario: scenarioId,
-			key: modelKey,
-		});
+		const document = await findNewest(
+			db.collection(collections.results),
+			liveFilter({ scenario: scenarioId, key: modelKey }),
+		);
 		if (!document) {
 			return null;
 		}
@@ -133,6 +134,7 @@ export const mongoScenarioStorage = {
 		const records = catalogRecords(json);
 		const db = await getDb();
 		const scenarios = db.collection(collections.scenarios);
+		const purged = await loadPurgedScenarioIds();
 		let added = 0;
 		let changed = 0;
 		for (const [position, record] of records.entries()) {
@@ -150,6 +152,9 @@ export const mongoScenarioStorage = {
 			const current = await findNewest(scenarios, {
 				scenario: record.scenario,
 			});
+			if (!current && purged.has(record.scenario)) {
+				continue;
+			}
 			const labels = scenarioLabels(record.scenario);
 			const stored = current
 				? definitionFrom({
@@ -248,6 +253,7 @@ function carriedFields(
 		"evaluation_section",
 		"helper_summary",
 		"results_placeholder",
+		"deleted_at",
 	] as const) {
 		if (field in document) {
 			carried[field] = document[field];

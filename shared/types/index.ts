@@ -71,6 +71,7 @@ export {
 	type HelperMetaDocument,
 	type MetaDocument,
 	MetaName,
+	type PurgedScenariosMetaDocument,
 } from "./meta.js";
 export type {
 	ModelDocument,
@@ -101,6 +102,14 @@ export {
 	ScenarioStatus,
 	scenarioModes,
 } from "./scenario.js";
+export type {
+	PurgeScope,
+	ScenarioInferenceLabel,
+	ScenarioListFilter,
+	ScenarioListItem,
+	ScenarioListPayload,
+} from "./scenarioView.js";
+export { purgeScopes, scenarioListFilters } from "./scenarioView.js";
 export type {
 	ScoreBody,
 	ScoreDocument,

@@ -16,11 +16,17 @@ import {
 import { useTranslation } from "react-i18next";
 import type {
 	EvaluationProviderId,
+	PurgeScope,
 	SettingsModelList,
 	SettingsPresence,
 	SettingsStatus,
 } from "shared/types";
-import { loadSettingsModels, saveSettings } from "../code/settingsStatus.ts";
+import { purgeDeleted } from "../code/scenariosApi.ts";
+import {
+	loadSettingsModels,
+	loadSettingsStatus,
+	saveSettings,
+} from "../code/settingsStatus.ts";
 import { useSettingsStatus } from "../hooks/useSettingsStatus.ts";
 import { i18n } from "../lib/i18n.ts";
 import { ConsoleSettingsForm } from "./ConsoleSettings.tsx";
@@ -250,6 +256,7 @@ export const SettingsPage = () => {
 					<EvaluationForm status={status} onSaved={onSaved} />
 					<SummaryForm status={status} onSaved={onSaved} />
 					<BenchmarkForm status={status} onSaved={onSaved} />
+					<DeletionForm status={status} onSaved={onSaved} />
 					<MongoSection status={status} />
 				</>
 			) : (
@@ -790,6 +797,156 @@ const BenchmarkForm = ({
 						classNames={inputNames}
 					/>
 				</Field>
+				<SaveRow busy={busy} error={error} />
+			</form>
+		</section>
+	);
+};
+
+const DeletionForm = ({
+	status,
+	onSaved,
+}: {
+	status: SettingsStatus;
+	onSaved: (next: SettingsStatus) => void;
+}) => {
+	const { t } = useTranslation();
+	const deletion = status.deletion;
+	const [days, setDays] = useState(String(deletion.retentionDays));
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	const [notice, setNotice] = useState("");
+	const [confirm, setConfirm] = useState<PurgeScope | null>(null);
+	const marked =
+		deletion.markedCount === 0
+			? t("settings.deletion.markedNone")
+			: t("settings.deletion.marked", { count: deletion.markedCount });
+
+	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+		event.preventDefault();
+		const retentionDays = readPositiveInt(days);
+		if (retentionDays === null) {
+			setError(t("settings.invalidNumber"));
+			return;
+		}
+		setBusy(true);
+		setError("");
+		setNotice("");
+		void saveSettings({ deletion: { retentionDays } })
+			.then((next) => {
+				onSaved(next);
+			})
+			.catch((saveError: unknown) => {
+				setError(errorText(saveError));
+			})
+			.finally(() => {
+				setBusy(false);
+			});
+	};
+
+	const handlePurge = (): void => {
+		if (!confirm) {
+			return;
+		}
+		const scope = confirm;
+		setBusy(true);
+		setError("");
+		setNotice("");
+		void purgeDeleted(scope)
+			.then(async (result) => {
+				setConfirm(null);
+				setNotice(t("settings.deletion.removed", { count: result.removed }));
+				onSaved(await loadSettingsStatus());
+			})
+			.catch((purgeError: unknown) => {
+				setError(errorText(purgeError));
+			})
+			.finally(() => {
+				setBusy(false);
+			});
+	};
+
+	return (
+		<section className={classes.section} aria-labelledby="section-deletion">
+			<div>
+				<h2 id="section-deletion" className={classes.sectionTitle}>
+					{t("settings.deletion.title")}
+				</h2>
+				<p className={classes.sectionText}>
+					{t("settings.deletion.description")}
+				</p>
+			</div>
+			<form className={classes.form} onSubmit={handleSubmit}>
+				<Field
+					label={t("settings.deletion.retention")}
+					htmlFor="deletion-retention"
+					hint={t("settings.deletion.retentionNote")}
+				>
+					<TextInput
+						id="deletion-retention"
+						value={days}
+						onChange={(event) => {
+							setDays(event.currentTarget.value);
+						}}
+						inputMode="numeric"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<p className={classes.sectionText}>{marked}</p>
+				{notice ? <p className={classes.sectionText}>{notice}</p> : null}
+				{confirm ? (
+					<div className={classes.actions}>
+						<p className={classes.sectionText}>
+							{confirm === "all"
+								? t("settings.deletion.confirmAll")
+								: t("settings.deletion.confirmExpired")}
+						</p>
+						<button
+							className={classes.saveButton}
+							type="button"
+							disabled={busy}
+							onClick={handlePurge}
+						>
+							{confirm === "all"
+								? t("settings.deletion.purgeAll")
+								: t("settings.deletion.purgeExpired")}
+						</button>
+						<button
+							className={classes.saveButton}
+							type="button"
+							disabled={busy}
+							onClick={() => {
+								setConfirm(null);
+							}}
+						>
+							{t("settings.deletion.cancel")}
+						</button>
+					</div>
+				) : (
+					<div className={classes.actions}>
+						<button
+							className={classes.saveButton}
+							type="button"
+							disabled={busy}
+							onClick={() => {
+								setConfirm("expired");
+							}}
+						>
+							{t("settings.deletion.purgeExpired")}
+						</button>
+						<button
+							className={classes.saveButton}
+							type="button"
+							disabled={busy}
+							onClick={() => {
+								setConfirm("all");
+							}}
+						>
+							{t("settings.deletion.purgeAll")}
+						</button>
+					</div>
+				)}
 				<SaveRow busy={busy} error={error} />
 			</form>
 		</section>

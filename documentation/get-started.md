@@ -61,7 +61,7 @@ Modern pnpm forwards arguments directly. Do not put a `--` before the flags. A b
 | `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time, asks that scenario's questions, and stores the transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode <mode>` |
 | `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation provider saved in Settings and stores the scores. Details are in [evaluation.md](evaluation.md). | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | `backend/shell/import.ts` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Leaves documents that are already stored. | `--dry-run` |
-| `pnpm api` | `backend/shell/server.ts` | Serves settings, the stored model list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` reads MongoDB and does not call LM Studio. | none |
+| `pnpm api` | `backend/shell/server.ts` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` and `GET /api/scenarios` read MongoDB and do not call LM Studio. | none |
 
 `pnpm import` is pnpm's lockfile command. It does not run the import.
 
@@ -137,6 +137,12 @@ The mode is a field on the scenario document. `pnpm scenarios` keeps the mode al
 `pnpm benchmark --force-mode` overrides every scenario for that run. The stored mode stays as it is. `forceMode` in `backend/services/config.ts` does the same when it is set.
 
 A scenario is complete when every active model has a stored result for that scenario. Status is `none`, `partial`, or `complete`.
+
+## Marked for deletion
+
+Deleting a scenario sets `deleted_at` on every version and on its results, evaluations, scores, and scenario stats. The documents stay until purge. The Scenarios page lists only scenarios that are not marked, and it does not clear the mark. Reads that serve the app skip marked documents. `pnpm benchmark` skips a scenario whose catalog copies are all marked. A full `pnpm evaluate` does the same. Naming that scenario with `--scenario` skips it and prints the reason. `pnpm scenarios` copies `deleted_at` onto a new version, so a catalog refresh does not bring the scenario back.
+
+Settings stores `deletion.retentionDays`, seeded at 365. Purge expired removes marked documents older than that. Purge all removes every marked document. Purge also removes that scenario from the shared root stats, and it removes an inactive model when no remaining document references its key. When a scenario path has no documents left, the path is stored on the `purged_scenarios` meta document. `pnpm scenarios` does not insert that path again. The question files stay on disk.
 
 ## Question folders
 

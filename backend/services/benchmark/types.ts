@@ -6,7 +6,12 @@ export type { ScenarioVersionRef };
 
 export type RunOptions = {
 	dryRun?: boolean;
+	/** One scenario id. The shell flag. */
 	scenario?: string;
+	/** Scenario ids for this run. Omit to run every active scenario. */
+	scenarios?: string[];
+	/** Active model keys for this run. Omit to run every active model. */
+	models?: string[];
 	forceMode?: ScenarioMode;
 };
 

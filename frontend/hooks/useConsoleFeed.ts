@@ -293,21 +293,25 @@ const postEvent = async (message: ConsoleMessage): Promise<void> => {
 	if (message.level !== "error" && message.level !== "warn") {
 		return;
 	}
-	const response = await fetch("/api/events", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({
-			id: message.id,
-			level: message.level,
-			source: "frontend",
-			kind: message.kind,
-			summary: message.text,
-			body: message.body ?? null,
-			stack: message.stack ?? null,
-			keep: true,
-		}),
-	});
-	if (!response.ok) {
-		return;
+	try {
+		const response = await fetch("/api/events", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				id: message.id,
+				level: message.level,
+				source: "frontend",
+				kind: message.kind,
+				summary: message.text,
+				body: message.body ?? null,
+				stack: message.stack ?? null,
+				keep: true,
+			}),
+		});
+		if (!response.ok) {
+			return;
+		}
+	} catch {
+		// A failed report must not become another console error.
 	}
 };

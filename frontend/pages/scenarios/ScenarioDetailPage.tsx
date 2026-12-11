@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type { ScenarioDetail } from "shared/types";
 import { usePageChrome } from "../../code/pageChrome.tsx";
+import {
+	scenarioEditPath,
+	scenarioListPath,
+} from "../../code/scenarioPaths.ts";
 import { loadScenario, markScenarioDeleted } from "../../code/scenariosApi.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
 import { formatInference } from "./scenarioForm.ts";
@@ -10,6 +14,7 @@ import classes from "./scenarios.module.css";
 
 export const ScenarioDetailPage = () => {
 	const { id } = useParams();
+	const { pathname } = useLocation();
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const { setCrumbLabel } = usePageChrome();
@@ -77,7 +82,7 @@ export const ScenarioDetailPage = () => {
 		setActionError("");
 		void markScenarioDeleted(detail.scenario)
 			.then(() => {
-				navigate("/scenarios");
+				navigate(scenarioListPath(pathname));
 			})
 			.catch((reason: unknown) => {
 				setActionError(reason instanceof Error ? reason.message : "");
@@ -89,7 +94,7 @@ export const ScenarioDetailPage = () => {
 		if (!detail || running) {
 			return;
 		}
-		navigate(`/scenarios/${encodeURIComponent(detail.scenario)}/edit`);
+		navigate(scenarioEditPath(pathname, detail.scenario));
 	};
 
 	if (detail === undefined) {

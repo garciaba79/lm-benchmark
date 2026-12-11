@@ -30,6 +30,11 @@ export {
 	evaluationProviderIds,
 	settingsDocumentName,
 } from "./appSettings.js";
+export type {
+	BenchmarkCatalog,
+	BenchmarkModelRow,
+	BenchmarkScenarioRow,
+} from "./benchmarkView.js";
 export {
 	type ChatTurn,
 	type DocumentId,

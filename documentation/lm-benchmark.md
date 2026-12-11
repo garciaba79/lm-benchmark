@@ -23,7 +23,7 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 | `pnpm benchmark` | Loads one active model at a time, asks that scenario's questions in order, and stores that model's transcript and stats. | `--dry-run`, `--scenario <id>`, `--force-mode none\|update\|refresh` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation provider saved in Settings and stores a ranking. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | Inserts dated copies from `scenarios/`, `results/`, and `archive/`. Does not replace documents already stored. | `--dry-run` |
-| `pnpm api` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models` and `GET /api/scenarios` read MongoDB and do not call LM Studio. `GET` and `PUT /api/scenarios/:id` read and save one scenario. `GET /api/scenarios/inference-options` reads LM Studio when it is running and does not load a model. | none |
+| `pnpm api` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. `GET /api/settings/models` calls the selected provider. `GET /api/models`, `GET /api/scenarios`, and `GET /api/benchmark/catalog` read MongoDB and do not call LM Studio. `GET` and `PUT /api/scenarios/:id` read and save one scenario. `GET /api/scenarios/inference-options` reads LM Studio when it is running and does not load a model. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
 
@@ -36,6 +36,8 @@ pnpm benchmark --dry-run --scenario "bug/cam parsing"
 pnpm evaluate --scenario "function/fetch weather"
 pnpm import-data --dry-run
 ```
+
+The Benchmark page uses the same service. The run reads scenario documents marked as catalog rows. A missing `scenario_catalog` meta document does not hide them. `POST /api/jobs` with `type` `benchmark` accepts `dryRun`, `forceMode`, one `scenario` id or a `scenarios` array, and a `models` array of active model keys. Leave `scenarios` or `models` out to run every active scenario or every active model. An empty array is rejected. Sending both `scenario` and `scenarios` is rejected. A missing id fails the job. One named scenario is stored on the job. Several scenarios leave `scenario` null. `GET /api/benchmark/catalog` reads the current scenarios that are not marked for deletion and the active models. It does not call LM Studio. Each scenario row says whether the current copy has a result and gives the time of the newest matching result.
 
 `--dry-run` prints the plan. Models and scenarios do not call LM Studio and do not write records. Benchmark does not load models and does not write transcripts. Evaluate does not call the cloud API and does not write scores. Benchmark and evaluate still record a job document. Import writes nothing.
 
@@ -153,7 +155,7 @@ The console component is presentational. The app passes messages, status, and op
 
 A second list in the same panel holds short completion and failure notifications. The log and that list are never mixed. A real `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, or `pnpm evaluate` writes one row when the whole command finishes, is interrupted, or fails. A dry run does not. The rows stay until the user deletes them. An unseen count sits next to the Console label and clears when that list is opened.
 
-`POST /api/jobs` starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in the API process. A second start of the same type in that process returns that job. Any other live workflow, including one started from a shell whose process is still alive, returns 409. `POST /api/jobs/cancel` cancels a job running in that process. While a workflow is live, scenario saves, deletes, restores, purges, and changes to LM Studio, evaluation, summary, benchmark, and deletion settings are refused. Appearance, language, and the console stay available.
+`POST /api/jobs` starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in the API process. A benchmark body can include `scenarios`, `models`, and `forceMode`. A second start of the same type in that process returns that job. Any other live workflow, including one started from a shell whose process is still alive, returns 409. `POST /api/jobs/cancel` cancels a job running in that process. While a workflow is live, scenario saves, deletes, restores, purges, and changes to LM Studio, evaluation, summary, benchmark, and deletion settings are refused. Appearance, language, and the console stay available. The Benchmark page disables Run benchmark and Dry run while a workflow is live.
 
 ## Usual workflow
 

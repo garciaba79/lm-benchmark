@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026-12-10
+
+### Benchmark page
+
+The Benchmark page selects scenarios and active models, chooses Update or Refresh, and starts the benchmark service through `POST /api/jobs`. An empty selection runs every active scenario or every active model. Dry run records a job and writes no transcripts. Run benchmark and Dry run stay disabled while any workflow is running. Each scenario row and each model row opens the existing detail view. Scenario edit stays on the same versioning rules. The page does not delete results. The selection, search, and mode stay when a detail opens and when the user leaves the page.
+
+The benchmark service accepts `scenarios` and `models` in addition to one `scenario` id. The shell flags are unchanged. A missing id fails the job. One named scenario is stored on the job document. Several scenarios leave `scenario` null. `GET /api/benchmark/catalog` reads the current unmarked scenarios and the active models. It does not call LM Studio.
+
+A benchmark or evaluation reads the scenario documents marked as catalog rows. It does not require the `scenario_catalog` meta document. That marker is written when `pnpm scenarios` saves the catalog. Import and the scenario editor store catalog rows without it.
+
 ## 2026-12-09
 
 ### Running workflow and scenario versions

@@ -59,16 +59,20 @@ export async function readScenarioCatalog(): Promise<
 	Record<string, unknown>[] | null
 > {
 	const db = await getDb();
-	const marker = await db
-		.collection(collections.meta)
-		.findOne({ name: catalogMarker }, { projection: { _id: 1 } });
-	if (!marker) {
-		return null;
-	}
 	const documents = await db
 		.collection(collections.scenarios)
 		.find({ catalog: true })
 		.toArray();
+	// The marker records a pnpm scenarios save. Import and the editor
+	// store catalog documents without it, and those documents are the catalog.
+	if (documents.length === 0) {
+		const marker = await db
+			.collection(collections.meta)
+			.findOne({ name: catalogMarker }, { projection: { _id: 1 } });
+		if (!marker) {
+			return null;
+		}
+	}
 	const newest = pickNewestBy(documents, (document) => text(document.scenario));
 	newest.sort((left, right) => {
 		const leftPosition =
@@ -291,6 +295,14 @@ function surfaceChanged(
 		text(current.mode) !== next.mode ||
 		lastRun !== next.last_run
 	);
+}
+
+export function resultMatchesScenarioCopy(
+	result: Record<string, unknown>,
+	scenario: Record<string, unknown>,
+	scenarioId: string,
+): boolean {
+	return resultBelongsToScenario(result, scenario, scenarioId);
 }
 
 function resultBelongsToScenario(

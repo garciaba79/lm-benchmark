@@ -70,7 +70,7 @@ import type {
 	ScenarioWork,
 	UnitFile,
 } from "./types.js";
-import { filterScenarios } from "./work.js";
+import { normalizeScenarioId, pickScenarios } from "./work.js";
 
 export type { RunOptions };
 
@@ -88,6 +88,7 @@ export function cancel(handle: JobHandle): void {
 }
 
 export function run(options: RunOptions = {}): JobHandle {
+	const scenario = jobScenario(options);
 	return startJob(
 		async (log, control) => {
 			if (busy) {
@@ -126,10 +127,7 @@ export function run(options: RunOptions = {}): JobHandle {
 							level: "error",
 							title: messages.notifications.benchmarkFailed,
 							source: "benchmark",
-							body: notificationDetail(
-								options.scenario ?? null,
-								errorText(error),
-							),
+							body: notificationDetail(scenario ?? null, errorText(error)),
 						},
 						log,
 					);
@@ -143,7 +141,7 @@ export function run(options: RunOptions = {}): JobHandle {
 		{
 			type: JobType.Benchmark,
 			jobs: jobStore(),
-			scenario: options.scenario,
+			scenario,
 			dryRun: options.dryRun === true,
 		},
 	);
@@ -166,11 +164,14 @@ async function execute(
 	const settings = await activateSettings();
 	const defaultContextLength = settings.document.benchmark.defaultContextLength;
 
-	const models = keyedRecords(
+	const scenarioIds = requestedScenarioIds(options);
+	const modelKeys = requestedModelKeys(options);
+	const loadedModels = keyedRecords(
 		await readRequired(log, () => storage.loadActiveModels()),
 	);
+	const models = selectModels(loadedModels, modelKeys, log);
 	const scenarios = await readScenarioEntries(log);
-	const selected = selectScenarios(scenarios, options.scenario, log);
+	const selected = selectScenarios(scenarios, scenarioIds, log);
 	log(messages.run.modelsAvailable(models.length));
 	log(messages.run.scenarioCount(selected.length));
 	log(
@@ -352,7 +353,7 @@ async function execute(
 	return {
 		dry: dryRun,
 		saved,
-		scenario: options.scenario ?? null,
+		scenario: jobScenario(options) ?? null,
 	};
 }
 
@@ -416,18 +417,115 @@ async function readScenarioEntries(log: Log): Promise<ScenarioEntry[]> {
 
 function selectScenarios(
 	scenarios: ScenarioEntry[],
-	scenarioId: string | undefined,
+	scenarioIds: string[] | null,
 	log: Log,
 ): ScenarioEntry[] {
-	if (!scenarioId) {
+	if (!scenarioIds) {
 		return scenarios;
 	}
-	const selected = filterScenarios(scenarios, scenarioId);
-	if (!selected) {
-		log(messages.run.scenarioNotFound(scenarioId));
-		throw new Error(messages.run.scenarioNotFound(scenarioId));
+	const picked = pickScenarios(scenarios, scenarioIds);
+	if (picked.missing.length > 0) {
+		const target = picked.missing.join(", ");
+		log(messages.run.scenarioNotFound(target));
+		throw new Error(messages.run.scenarioNotFound(target));
+	}
+	return picked.selected;
+}
+
+function selectModels(
+	models: LooseRecord[],
+	modelKeys: string[] | null,
+	log: Log,
+): LooseRecord[] {
+	if (!modelKeys) {
+		return models;
+	}
+	const wanted = new Set(modelKeys);
+	const selected: LooseRecord[] = [];
+	const found = new Set<string>();
+	for (const model of models) {
+		const key = typeof model.key === "string" ? model.key : "";
+		if (!key || !wanted.has(key) || found.has(key)) {
+			continue;
+		}
+		found.add(key);
+		selected.push(model);
+	}
+	if (found.size !== wanted.size) {
+		const missing: string[] = [];
+		for (const key of wanted) {
+			if (!found.has(key)) {
+				missing.push(key);
+			}
+		}
+		const target = missing.join(", ");
+		log(messages.run.modelNotFound(target));
+		throw new Error(messages.run.modelNotFound(target));
 	}
 	return selected;
+}
+
+function requestedScenarioIds(options: RunOptions): string[] | null {
+	const ids = listedScenarioIds(options);
+	if (!ids) {
+		return null;
+	}
+	if (ids.length === 0) {
+		throw new Error(messages.run.scenarioOptionMissing);
+	}
+	return ids;
+}
+
+function requestedModelKeys(options: RunOptions): string[] | null {
+	if (!options.models) {
+		return null;
+	}
+	const seen = new Set<string>();
+	const keys: string[] = [];
+	for (const value of options.models) {
+		const key = value.trim();
+		if (!key || seen.has(key)) {
+			continue;
+		}
+		seen.add(key);
+		keys.push(key);
+	}
+	if (keys.length === 0) {
+		throw new Error(messages.run.modelOptionMissing);
+	}
+	return keys;
+}
+
+function listedScenarioIds(options: RunOptions): string[] | null {
+	if (options.scenarios) {
+		return normalizeIds(options.scenarios);
+	}
+	if (typeof options.scenario === "string") {
+		return normalizeIds([options.scenario]);
+	}
+	return null;
+}
+
+function normalizeIds(values: readonly string[]): string[] {
+	const seen = new Set<string>();
+	const ids: string[] = [];
+	for (const value of values) {
+		const id = normalizeScenarioId(value);
+		if (!id || seen.has(id)) {
+			continue;
+		}
+		seen.add(id);
+		ids.push(id);
+	}
+	return ids;
+}
+
+function jobScenario(options: RunOptions): string | undefined {
+	const ids = listedScenarioIds(options);
+	if (ids && ids.length === 1) {
+		return ids[0];
+	}
+	return undefined;
 }
 
 async function writePreparation(

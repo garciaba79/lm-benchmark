@@ -80,7 +80,8 @@ Info dismisses `info` and `debug`. Errors dismisses `warn` and `error`. All dism
 | `GET /api/models` | Stored models. `filter` is `active` (the default), `inactive`, or `all`. Includes overview counts and the last refresh time. Does not call LM Studio. |
 | `GET /api/models/:id` | One stored model by document `_id`. A missing id is 404. |
 | `GET /api/jobs/current` | The job running in this API process, or a stored job whose state is `running` and whose process is still alive, or `{ "job": null }`. A stored job with no process id does not count. |
-| `POST /api/jobs` | Starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in this process. Returns 202. The same type already running in this process returns that job. Any other live workflow returns 409. |
+| `GET /api/benchmark/catalog` | Current scenarios that are not marked for deletion, and the active models. Each scenario includes whether the current copy has a result and the newest matching result time. Does not call LM Studio. |
+| `POST /api/jobs` | Starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in this process. Returns 202. The same type already running in this process returns that job. Any other live workflow returns 409. A benchmark body may include `dryRun`, `forceMode`, `scenario`, `scenarios`, and `models`. An omitted list means every active scenario or model. An empty list is rejected. `scenario` and `scenarios` together are rejected. |
 | `POST /api/jobs/cancel` | Cancels a job in this process. An optional body is `{ "id": "..." }`. |
 | `GET /api/notifications` | The newest notification rows. `limit` defaults to 50 and stops at 200. Newest first. |
 | `POST /api/notifications/seen` | `{ "ids": ["..."] }` marks those rows seen. An empty body marks every unseen row. |

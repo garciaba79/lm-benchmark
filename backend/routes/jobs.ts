@@ -99,6 +99,8 @@ type StartRequest = {
 	type: JobType;
 	dryRun: boolean;
 	scenario?: string;
+	scenarios?: string[];
+	models?: string[];
 	forceMode?: ScenarioMode;
 	force?: boolean;
 	batchSize?: number;
@@ -115,6 +117,8 @@ function startRequested(request: StartRequest): JobHandle {
 		return runBenchmark({
 			dryRun: request.dryRun,
 			scenario: request.scenario,
+			scenarios: request.scenarios,
+			models: request.models,
 			forceMode: request.forceMode,
 		});
 	}
@@ -140,11 +144,28 @@ function parseStart(value: unknown): StartRequest | null {
 		type: value.type as JobType,
 		dryRun: value.dryRun === true,
 	};
+	if ("scenario" in value && "scenarios" in value) {
+		return null;
+	}
 	if ("scenario" in value) {
 		if (typeof value.scenario !== "string" || !value.scenario.trim()) {
 			return null;
 		}
 		request.scenario = value.scenario.trim();
+	}
+	if ("scenarios" in value) {
+		const scenarios = stringList(value.scenarios);
+		if (!scenarios) {
+			return null;
+		}
+		request.scenarios = scenarios;
+	}
+	if ("models" in value) {
+		const models = stringList(value.models);
+		if (!models) {
+			return null;
+		}
+		request.models = models;
 	}
 	if ("forceMode" in value) {
 		if (
@@ -194,6 +215,29 @@ async function readCancelId(c: Context): Promise<string | undefined> {
 	} catch {
 		return undefined;
 	}
+}
+
+function stringList(value: unknown): string[] | null {
+	if (!Array.isArray(value) || value.length === 0) {
+		return null;
+	}
+	const texts: string[] = [];
+	const seen = new Set<string>();
+	for (const item of value) {
+		if (typeof item !== "string") {
+			return null;
+		}
+		const text = item.trim();
+		if (!text || seen.has(text)) {
+			continue;
+		}
+		seen.add(text);
+		texts.push(text);
+	}
+	if (texts.length === 0) {
+		return null;
+	}
+	return texts;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

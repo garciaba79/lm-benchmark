@@ -27,9 +27,13 @@ export const BreadcrumbBar = () => {
 	const { crumbLabel } = usePageChrome();
 	const crumbs = getCrumbs(pathname);
 	const lastIndex = crumbs.length - 1;
-	const isModelDetail = Boolean(
+	const onModelsDetail = Boolean(
 		matchPath({ path: "/models/:id", end: true }, pathname),
 	);
+	const onBenchmarkModel = Boolean(
+		matchPath({ path: "/benchmark/models/:id", end: true }, pathname),
+	);
+	const isModelDetail = onModelsDetail || onBenchmarkModel;
 
 	return (
 		<header className={classes.bar}>
@@ -71,7 +75,7 @@ export const BreadcrumbBar = () => {
 					})}
 				</ol>
 			</nav>
-			{isModelDetail ? (
+			{onModelsDetail ? (
 				<Link className={classes.back} to="/models">
 					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
 					{t("pages.models.back")}

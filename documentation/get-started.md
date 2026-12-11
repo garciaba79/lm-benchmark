@@ -138,6 +138,8 @@ The mode is a field on the scenario document. `pnpm scenarios` keeps the mode al
 
 `pnpm benchmark --force-mode` overrides every scenario for that run. The stored mode stays as it is. `forceMode` in `backend/services/config.ts` does the same when it is set.
 
+The Benchmark page calls the same service through `POST /api/jobs`. It can send `scenarios` and `models`. An omitted list runs every active scenario or every active model. An empty list is rejected. A missing id fails the job. The page sends `forceMode` `update` or `refresh` for the whole run. It does not call the shell. The shell flags are unchanged. The run reads scenario documents marked as catalog rows. A missing `scenario_catalog` meta document does not hide them.
+
 A scenario is complete when every active model has a stored result for the current scenario version. A result counts when `scenario_version.created` matches that version. An imported result with no scenario version counts when its questions, system prompt, and inference match that version. Status is `none`, `partial`, or `complete`.
 
 ## Marked for deletion

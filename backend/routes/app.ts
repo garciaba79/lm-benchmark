@@ -9,6 +9,7 @@ import { SettingsError } from "../services/settings/document.js";
 import { listSettingsModels } from "../services/settings/modelList.js";
 import { updateSettings } from "../services/settings/save.js";
 import { getSettingsStatus } from "../services/settings/status.js";
+import { registerBenchmarkRoutes } from "./benchmark.js";
 import { registerEventRoutes } from "./events.js";
 import { registerJobRoutes } from "./jobs.js";
 import { registerModelRoutes } from "./models.js";
@@ -45,6 +46,7 @@ export function createApp(): Hono {
 	registerJobRoutes(app);
 	registerModelRoutes(app);
 	registerScenarioRoutes(app);
+	registerBenchmarkRoutes(app);
 	app.get("/api/settings/models", async (c) => {
 		try {
 			const provider = readProvider(c.req.query("provider") ?? "");

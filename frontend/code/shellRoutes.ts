@@ -92,9 +92,6 @@ export const stubPaths = [
 	"/results/:scenarioId/:modelKey",
 	"/evaluations",
 	"/evaluations/:scenarioId/:modelKey",
-	"/benchmark",
-	"/benchmark/scenarios/:id",
-	"/benchmark/scenarios/:id/edit",
 	"/evaluate",
 ] as const;
 
@@ -110,11 +107,22 @@ const actionsGroup: Crumb = {
 	to: "/update-models",
 };
 
+const encodedScenarioPath = (root: string, id: string | undefined): string => {
+	const raw = id ?? "";
+	let decoded = raw;
+	try {
+		decoded = decodeURIComponent(raw);
+	} catch {
+		decoded = raw;
+	}
+	return `${root}/${encodeURIComponent(decoded)}`;
+};
+
 const crumbPatterns: CrumbPattern[] = [
 	{
 		pattern: "/scenarios/:id/edit",
 		crumbs: (params) => {
-			const scenarioPath = `/scenarios/${params.id ?? ""}`;
+			const scenarioPath = encodedScenarioPath("/scenarios", params.id);
 			return [
 				dataGroup,
 				{ labelKey: "nav.scenarios", to: "/scenarios" },
@@ -188,9 +196,22 @@ const crumbPatterns: CrumbPattern[] = [
 		},
 	},
 	{
+		pattern: "/benchmark/models/:id",
+		crumbs: () => {
+			return [
+				actionsGroup,
+				{ labelKey: "nav.benchmark", to: "/benchmark" },
+				{ labelKey: "pages.models.detailTitle", to: null },
+			];
+		},
+	},
+	{
 		pattern: "/benchmark/scenarios/:id/edit",
 		crumbs: (params) => {
-			const scenarioPath = `/benchmark/scenarios/${params.id ?? ""}`;
+			const scenarioPath = encodedScenarioPath(
+				"/benchmark/scenarios",
+				params.id,
+			);
 			return [
 				actionsGroup,
 				{ labelKey: "nav.benchmark", to: "/benchmark" },

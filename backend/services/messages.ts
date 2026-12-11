@@ -134,6 +134,9 @@ export const messages = {
 	jobs: {
 		busy: "A workflow is running. Wait for it to finish.",
 	},
+	benchmark: {
+		unavailable: "Benchmark data is unavailable.",
+	},
 	events: {
 		invalidBody: "The console request was not recognized.",
 		notFound: "That console event is not available.",
@@ -150,6 +153,7 @@ export const messages = {
 		unloadInstanceFailed: (instanceId: string, error: string) =>
 			`  Warning: could not unload ${instanceId}: ${error}`,
 		scenariosJsonShape: "scenarios.json must be a list of scenario records",
+		scenarioCatalogMissing: "The scenario catalog is missing.",
 		modelsAvailable: (count: number) => `Models available: ${count}`,
 		scenarioCount: (count: number) => `Scenarios: ${count}`,
 		customInferenceOn: "Custom inference: on",
@@ -185,6 +189,8 @@ export const messages = {
 		cancelled: "Cancelled.",
 		scenarioNotFound: (target: string) => `Scenario not found: ${target}`,
 		scenarioOptionMissing: "Option --scenario needs a scenario id.",
+		modelNotFound: (target: string) => `Model not found: ${target}`,
+		modelOptionMissing: "The model list needs a model key.",
 		forceModeInvalid: (value: string) =>
 			`Option --force-mode must be none, update, or refresh. Received ${value}.`,
 		saveFailed: (error: string) => `Failed to write results: ${error}`,

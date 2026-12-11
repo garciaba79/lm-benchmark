@@ -130,7 +130,7 @@ export const mongoRunStorage: RunStorage = {
 	async loadScenarios() {
 		const catalog = await readScenarioCatalog();
 		if (!catalog) {
-			throw new Error(messages.run.scenariosJsonShape);
+			throw new Error(messages.run.scenarioCatalogMissing);
 		}
 		const marked = await markedScenarioIds();
 		return catalog.filter((record) => {

@@ -30,6 +30,36 @@ export function selectWork(
 	return work;
 }
 
+export function pickScenarios(
+	scenarios: readonly ScenarioEntry[],
+	ids: readonly string[],
+): { selected: ScenarioEntry[]; missing: string[] } {
+	const wanted = new Set<string>();
+	for (const id of ids) {
+		const normalized = normalizeScenarioId(id);
+		if (normalized) {
+			wanted.add(normalized);
+		}
+	}
+	const selected: ScenarioEntry[] = [];
+	const found = new Set<string>();
+	for (const scenario of scenarios) {
+		const id = normalizeScenarioId(scenario.scenario);
+		if (!wanted.has(id) || found.has(id)) {
+			continue;
+		}
+		found.add(id);
+		selected.push(scenario);
+	}
+	const missing: string[] = [];
+	for (const id of wanted) {
+		if (!found.has(id)) {
+			missing.push(id);
+		}
+	}
+	return { selected, missing };
+}
+
 export function filterScenarios(
 	scenarios: readonly ScenarioEntry[],
 	scenarioId: string,

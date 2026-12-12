@@ -7,7 +7,7 @@ import type { ScenarioRecord } from "./types.js";
 const helperTimeoutMs = 60_000;
 const helperMaxTokens = 600;
 
-// scenarios.py calls the v0 chat route. The model list uses v1.
+// The helper summary uses the v0 chat route. The model list uses v1.
 export function helperSummaryUrl(): string {
 	return `${requireSettings().lmStudio.baseUrl}/api/v0/chat/completions`;
 }

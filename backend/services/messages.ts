@@ -179,9 +179,7 @@ export const messages = {
 		generatingHelpers: "\nGenerating helper summaries...",
 		updatingScenarioStatus: "\nUpdating scenario status...",
 		scenariosRefreshFailed: (error: string) =>
-			`Warning: could not run scenarios.py: ${error}`,
-		scenariosScriptMissing:
-			"\nNote: scenarios.py not found, scenario status not refreshed.",
+			`Warning: could not refresh scenario status: ${error}`,
 		done: (duration: string) => `\nDone in ${duration}`,
 		unknownOption: (option: string) => `Unknown option: ${option}`,
 		alreadyRunning: "A run is already in progress.",

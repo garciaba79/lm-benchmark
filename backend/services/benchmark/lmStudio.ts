@@ -81,7 +81,7 @@ export async function unloadInstance(instanceId: string): Promise<void> {
 	);
 }
 
-// run.py chats on the v0 route. The model list uses v1.
+// Chat uses the v0 route. The model list uses v1.
 export async function chatCompletion(
 	modelKey: string,
 	messages: readonly ChatMessage[],

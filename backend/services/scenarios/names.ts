@@ -1,4 +1,4 @@
-// Same keep-set as benchmark/utils.py safe_filename. Other characters become "-".
+// Letters, digits, hyphen, underscore, space, and period stay. Other characters become "-".
 const safeNameKeep = /[a-zA-Z0-9\-_ .]/;
 
 export function safeFilename(name: string): string {

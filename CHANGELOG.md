@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-11
+
+### Python scripts removed
+
+The previous Python app under `benchmark/` is removed from this branch. The shells in `backend/shell/` remain the workflow. The Python app stays on `main` and in git history. `scenarios/`, `results/`, and `archive/` stay on disk for `pnpm import-data`.
+
+A failed scenario-status refresh after a benchmark logs that the refresh failed. It no longer names `scenarios.py`.
+
 ## 2026-12-10
 
 ### Benchmark page

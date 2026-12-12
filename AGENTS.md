@@ -4,7 +4,7 @@ Instructions for a coding agent. Run commands from the repo root.
 
 The working app is the TypeScript shells and services. A shell in `backend/shell/` parses arguments and calls a service `run(options)`. The service writes MongoDB through `backend/db/`. MongoDB is the source of truth. A missing document is missing. Question files stay on disk. `pnpm scenarios` copies them onto the newest scenario document.
 
-`benchmark/` is the previous Python app. Do not run it or document it as the workflow. The `main` branch keeps the Python docs. Shells are the source of truth — when a doc and a shell disagree, follow the shell and update the doc.
+Shells are the source of truth. When a doc and a shell disagree, follow the shell and update the doc. The previous Python app remains on the `main` branch and in git history.
 
 `documentation/lm-benchmark.md` is a briefing for models outside the repo. This file is how to change the code.
 
@@ -156,7 +156,7 @@ Match the file you are editing. Additional rules live in the skills listed under
 - Do not load or unload LM Studio models, and do not call the xAI, OpenAI, Gemini, or Anthropic APIs, unless the user asked for that run.
 - Do not treat `todo.md` as a backlog. It is local. Ask before starting an item from it.
 - Do not reformat unrelated code.
-- Do not run the Python scripts in `benchmark/`.
+- Do not restore the previous Python app on this branch. It remains on `main` and in git history.
 
 ## Commits
 

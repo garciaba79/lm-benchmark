@@ -43,7 +43,7 @@ See the test [results](results/code/fim%201/results.md)
 
 ## Get Started
 
-The app has two `package.json` files. The root package, `lm-benchmark`, covers the backend and the project. The package in `frontend/` covers the React app. Question folders stay in `scenarios/`. The shells in `backend/shell/` run the workflow, and the services store the answers in MongoDB. From the repository root:
+The app has two `package.json` files. The root package, `lm-benchmark`, covers the backend and the project. The package in `frontend/` covers the React app. The scenario document holds the questions. The shells in `backend/shell/` run the workflow, and the services store the answers in MongoDB. From the repository root:
 
 ```bash
 pnpm models
@@ -61,6 +61,8 @@ The settings page is in the React app. Start `pnpm api` from the root package, a
 | Document | Description |
 | --- | --- |
 | [Get Started](documentation/get-started.md) | How to run the shells, their options, and where the data is stored |
+| [Data and behavior](documentation/data-and-behavior.md) | Data shapes, keys, rules, and behavior |
+| [User interface](documentation/user-interface.md) | Layout, navigation, and behavior of each main view |
 | [Evaluation information](documentation/evaluation.md) | How to score stored transcripts with a cloud model |
 | [Evaluation instructions](documentation/instructions.md) | Instructions for the cloud model evaluation |
 | [Example scenario](documentation/example/examples.md) | An example of a question |

@@ -1,3 +1,5 @@
+This prompt is for the earlier file-based scenarios. The app contract is `documentation/data-and-behavior.md`.
+
 You are helping me create a new test scenario for the LM Benchmark project.
 
 First, read these two documents so you understand the project and the expected file format:

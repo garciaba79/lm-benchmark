@@ -94,14 +94,14 @@ docker compose exec mongodb mongosh lm_benchmark
 
 ## Import the file tree
 
-When `scenarios/`, `results/`, or `archive/` already hold a run you want in the database:
+When `scenarios/` or `results/` already hold a run you want in the database:
 
 ```bash
 pnpm import-data --dry-run
 pnpm import-data
 ```
 
-`--dry-run` prints the plan and writes nothing. A real run inserts dated copies. A document that is already stored is left as it is. The files stay on disk. `pnpm import` is pnpm's lockfile command and does not run this import.
+`--dry-run` prints the plan and writes nothing. A real run inserts documents from `scenarios/` and `results/`. It does not read `archive/`. A document that is already stored is left as it is. The files stay on disk. `pnpm import` is pnpm's lockfile command and does not run this import.
 
 Run the index script before the import.
 

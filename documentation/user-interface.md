@@ -1,239 +1,240 @@
 # LM Benchmark User Interface
 
-This document describes the user experience of the LM Benchmark application. It covers the overall layout, navigation, and the purpose and behavior of each main view.
+This document describes the layout, navigation, and behavior of each main view. Data rules are in [data-and-behavior.md](data-and-behavior.md).
 
-## Overall Layout
+## Overall layout
 
-The application has a consistent shell on every page.
+The shell is the same on every page. A collapsible left navigation panel sits on the left. A top bar contains the breadcrumb. The main content fills the remaining space. A bottom panel holds the console. The console is collapsed by default and can expand upward.
 
-A collapsible left navigation panel sits on the left. A top bar contains the breadcrumb. The main content area fills the remaining space. A bottom panel holds the console. The console is collapsed by default and can expand upward, shrinking the main content.
-
-The left navigation is divided into two groups.
+The left navigation has two groups.
 
 **Data**
+
 - Models
 - Scenarios
 - Results
 - Evaluations
 
 **Actions**
+
 - Update models
 - Benchmark
 - Evaluate
 - Inference settings
 
-Each item has an icon. Data items use quieter list or document icons. Action items use icons that suggest starting work. When collapsed, only the icons remain visible. The active page is highlighted.
+Each item has an icon. Data items use quieter list or document icons. Action items use icons that suggest starting work. When the panel is collapsed, only the icons remain. The active page is highlighted.
 
-The breadcrumb shows the readable path using names, not raw identifiers. All segments except the current page are clickable links. Browser back and forward work normally.
+The breadcrumb shows names, not raw ids. All segments except the current page are links. Browser back and forward work normally.
 
-The entire shell supports dark and light mode. The choice is remembered.
+The shell supports dark and light mode. The choice is remembered.
 
-Action buttons that start a long-running process are disabled while a global process lock is held. Short operations are not blocked.
+While a global process lock is held, the user can still open pages and read data. Buttons that start a long-running process are disabled. Controls that write scenarios, results, evaluations, inference overrides, or the settings a run reads are disabled.
 
-Inactive models and their data are hidden by default. Some views may later offer an option to show them.
+Views other than Models show active models and their data only. They do not use the word inactive. The Models page is the exception and has its own filter.
 
 ## Console
 
 The console is a full-width panel flush to the bottom of the window. It is closed by default.
 
-When collapsed, the header shows the label “Console”, a short preview of the newest message, a colored status indicator, and an expand control. Clicking the header opens the panel.
+When collapsed, the header shows the label "Console", a short preview of the newest message, a colored status indicator, and an expand control. Clicking the header opens the panel.
 
-When open, the same header stays at the top. A thin toolbar below it contains Clear, Copy, and a filter that switches between Info, Errors, and Both. The log area shows the newest lines at the bottom. It auto-scrolls to new messages unless the user has scrolled up.
+When open, the same header stays at the top. A thin toolbar contains Copy, Clear, Clear All, and a filter for Info, Errors, or Both. Clear hides the active section and is disabled while the filter is Both. Clear All hides both sections. The log shows the newest lines at the bottom. It auto-scrolls unless the user has scrolled up.
 
-Long messages and older groups of messages can be expanded or collapsed inline. Stack traces stay collapsed by default.
+Long messages and older groups can be expanded or collapsed inline. Stack traces stay collapsed by default.
 
-The console also supports a notifications view. A badge on the console label shows the number of unseen notifications. The user can switch the panel between the normal log and the notifications list. Notifications are persistent messages such as “Benchmark completed” or “Evaluation failed”. They remain until the user deletes them. Opening the notifications view marks them as seen and clears the badge.
+The console also has a notifications list. A badge on the console label shows the number of unseen notifications. The user can switch between the log and the notifications. Notifications are persistent messages such as "Benchmark completed" or "Evaluation failed". They remain until the user deletes them. Opening the notifications list marks them as seen and clears the badge.
 
 The console only displays information. It does not start work.
 
 ## Models (Data)
 
-The Models page shows all models known to the application.
+The page title is "Models". A search box and a filter sit above the table. The filter choices are Active (the default), Inactive, and All. This is the only view that lists inactive models.
 
-The page title is “Models”. A search box and a filter control appear above the table. The filter choices are Active (the default), Inactive, and All.
-
-The table columns, in order, are:
-
-- Display Name
-- Architecture
-- Params
-- Quant
-- Size
-- Publisher
-- Active (shows “Yes” only when the filter is set to All)
+The columns, in order, are Display Name, Architecture, Params, Quant, Size, Publisher, and Active. The Active column shows "Yes" only when the filter is All.
 
 The default sort is largest parameter size first, then display name.
 
-No buttons that start a long-running process appear on this page.
+No button on this page starts a long-running process.
 
 ## Update models (Action)
 
-The Update models page refreshes the model list from LM Studio and shows the active models.
+The page title is "Update models". A quiet line shows when the list was last refreshed. Two buttons sit below that: a primary "Refresh models" button and a secondary "Dry run" button.
 
-The page title is “Update models”. A quiet line under the title shows when the list was last refreshed. Two buttons sit below that: a primary “Refresh models” button and a secondary “Dry run” button.
+The table shows active models only. The columns, in order, are Display Name, Architecture, Params, Quant, Size, and Publisher.
 
-The table shows only active models. Columns, in order, are:
-
-- Display Name
-- Architecture
-- Params
-- Quant
-- Size
-- Publisher
-
-Refresh models reads the models currently available in LM Studio, marks those as active, marks any missing models as inactive, and records the refresh time. Nothing is deleted. Dry run shows what would happen without contacting LM Studio or writing any records.
+Refresh models reads LM Studio, marks listed models active, marks missing models inactive, and records the refresh time. It then deletes an inactive model that has no associated data. Dry run may call LM Studio so it can show what would change. It writes nothing.
 
 Both buttons are disabled while the global process lock is held.
 
 ## Scenarios
 
-Scenarios can be viewed, edited, and deleted. There is one live document per scenario id. Edits always update that document in place.
+There is one live document per scenario id. Edits update that document.
 
-### List view
+### List
 
-The list shows columns for Scenario (name or path), Description, Context size, and status indicators (for example whether results exist). Search and a filter (Active, Marked for deletion, or All) sit above the table.
+Columns are Scenario (name or path), Description, Context size, and whether any results exist. Search and a filter sit above the table. The filter choices are Active and Deleted. Active is the default and means not marked for deletion. The names of those choices can change later.
 
-Actions on a selected row include:
+Actions on a selected row:
 
-- Delete scenario (marks the scenario for deletion and hard-deletes its results and evaluations)
-- Restore (clears the soft-delete mark)
+- Delete scenario. This marks the scenario and hard-deletes its results, evaluations, scores, inference overrides, and pins.
+- Restore. This clears the mark. The associated data stays deleted.
 
-Delete actions respect the confirmation setting.
+Delete asks for confirmation.
 
-### Detail view
+### Detail
 
-The detail page is a simple readable layout with clear sections:
+A readable page with these sections:
 
 - Name and short description
-- System Prompt
-- Questions (numbered short previews)
-- Context size (the single override that applies to every model for this scenario)
-
-Page-level actions allow Delete this scenario. If the scenario is already marked for deletion, Restore is shown instead.
-
-### Edit view
-
-The edit page uses stacked sections with simple auto-save on navigation.
-
-Sections include:
-
-- Name and description
-- System Prompt
-- Questions (a short list that can be selected, edited, added, removed, or reordered)
+- System prompt
+- Questions, as numbered short previews
 - Context size
 
-Changing the questions or the system prompt hard-deletes every result and evaluation for the scenario. The page shows a clear warning before the save completes. The context size does not touch inference overrides.
+The page does not show general inference settings.
+
+Delete this scenario is the page action. If the scenario is already marked, Restore is shown instead.
+
+### Edit
+
+Stacked sections. The edit is saved when the user leaves the page.
+
+- Name and description
+- System prompt
+- Questions. The user can select, edit, add, remove, and reorder them.
+- Context size
+
+Changing the questions, the system prompt, or the context size hard-deletes every result, evaluation, score, scenario stats document, and pin for the scenario. Inference overrides stay. The page warns before that save. Changing the name or description does not.
+
+This pass does not add a create-scenario button or a copy-scenario action.
 
 ## Inference settings (Action)
 
-The Inference settings page lets the user manage per-scenario, per-model inference overrides. It is reached from the Benchmark page or from the left navigation.
+Reached from the left navigation or from the Benchmark page. This is the only place the user edits inference for a scenario and a model.
 
-Two searchable dropdowns appear at the top: Scenario and Model. Each shows a short list that narrows as the user types. Controls below are disabled until both are selected.
+Two searchable dropdowns sit at the top: Scenario and Model. Each shows a short list that narrows as the user types. Controls below are disabled until both are selected. Inactive models do not appear.
 
-The form shows one control per inference option. Each control displays the stored override if one exists, otherwise the live LM Studio value, otherwise blank. A refresh icon next to each control resets that value to the LM Studio value (or the app default). Changes auto-save. Creating, changing, or deleting an override hard-deletes the result and evaluation for that scenario + model.
+The form has one control per inference field returned by LM Studio for that model. The field list is dynamic. The view loads those live values into its own state, then loads the override document if one exists. Opening the form does not write a document.
 
-A list below the form shows existing overrides (scenario name, model name, short summary, Delete). Selecting a row loads that pair into the form. Inactive models do not appear.
+A control shows the stored override when the stored value differs from LM Studio. Otherwise it shows the LM Studio value. A reset icon appears when the value is overridden. The icon sets that one control back to the LM Studio value and removes the field from the document. When the user changes a value, the view saves. The document stores only values that differ from LM Studio. When none remain, the document is deleted.
+
+A note on the page says that adding, changing, or removing an override deletes the result for that scenario and model and clears that model's evaluation. There is no confirmation dialog.
+
+A list below the form shows existing overrides: scenario name, model name, a short summary, and Delete. Selecting a row loads that pair. Delete removes the override and clears the result and that model's evaluation coverage.
+
+If LM Studio is not running, the form cannot load live values. The view shows the stored overrides and does not invent fields.
 
 ## Benchmark (Action)
 
-The Benchmark page lets the user choose scenarios and models and run benchmarks.
+The user chooses scenarios and models, then runs a benchmark.
 
-A mode control offers All, Selection, Modified, or Missing. A Dry-run button and a primary “Run benchmark” button sit near the top. An “Inference settings” button navigates to the Inference settings page. Two selectable areas appear below: a scenarios table and a list of active models. Search sits above each list, along with Select all and Unselect all controls. A quiet status line shows how many scenarios and models are selected.
+Two selectable areas sit on the page: a scenarios table and a list of active models. Search sits above each list, with Select all and Unselect all. A quiet line shows how many scenarios and models are selected. Nothing selected means all scenarios that are not marked for deletion, and all active models.
 
-The scenarios table columns are Scenario name, Status (Has result / Missing / Modified), Description, and Last run. Model rows show the same status badges.
+The scenario columns are Scenario name, Status, Description, and Last run. Status is "Has result" or "Missing". Model rows use the same status words for the current selection. A scenario row is "Missing" when any selected model has no result for it, and "Has result" when every selected model has one. With no models selected, the row is about all active models.
 
-The mode is a filter:
+Three buttons sit near the top:
 
-- All runs every active model on the chosen scenarios (or every non-deleted scenario if none are checked).
-- Selection runs exactly the checked pairs.
-- Modified runs only pairs whose inference override differs from the settings stored on the last result.
-- Missing runs only pairs that have no result.
+- **Dry run** may call LM Studio and writes no results.
+- **Run** benchmarks only the selected pairs that have no result.
+- **Update** benchmarks every selected pair and replaces any result already stored.
 
-The service loads one model at a time and replaces the result for each selected pair. Previous results and their evaluations are hard-deleted.
+An "Inference settings" button navigates to the Inference settings page.
 
-Selecting a scenario row enables a “View details” action. That opens the same scenario detail and edit views used elsewhere.
+Run and Update are disabled while the global process lock is held. Dry run is disabled too.
 
-Both run buttons are disabled while the global process lock is held.
+Selecting a scenario row opens the same scenario detail used elsewhere.
+
+The service loads one model at a time. A successful pair replaces that result and clears that model's evaluation coverage. A failed pair keeps the previous result.
 
 ## Results (Data)
 
-The Results page lets the user select a scenario and model, then read the turn-based transcript for that pair. Pins support quick comparison.
+The user selects a scenario and a model and reads the transcript. Pins support jumping between a few transcripts.
 
-Two dropdowns appear at the top: Scenario, then Model. A quiet stats header under the dropdowns shows total time, average tokens per second, context used, and the other metrics stored on the result.
+Two dropdowns sit at the top: Scenario, then Model. The model list is active models that have a result for the scenario. A quiet stats header shows the numbers stored for that result: total time, average tokens per second, and context used, plus the rest of that result's stats line.
 
-A pin bar appears when the user pins the current selection. Pins store the scenario id and model key. Clicking a pin loads that transcript and restores its scroll position. Pins can be cleared individually or all at once. A pin is removed automatically if the underlying result is deleted.
+The transcript is a normal scrolling page. Each message is shown in turn. The page itself scrolls.
 
-The main content is the transcript rendered as a normal scrolling page. Each message is shown in turn. The page itself scrolls; the transcript is not placed inside a nested scroll box.
+Pins store the scenario id and model key, and the scroll position. The bar holds up to eight result pins. Clicking a pin loads that transcript and restores the scroll position. Pins can be cleared one at a time or all at once. A pin whose result is gone is removed.
 
-If the selected result has a linked evaluation, a simple “View evaluation” action appears. That opens the evaluation for the same scenario.
+If an evaluation exists for the scenario, a "View evaluation" action opens the Evaluations page for that scenario. It opens the evaluation model selected in Settings. When more than one evaluation model has a table, that Settings choice is the one that opens.
 
-Actions allow Delete this result or Delete all results for this scenario. Both hard-delete the chosen data and respect the confirmation setting.
+Actions: Delete this result, or Delete all results for this scenario. Both hard-delete the chosen results and clear the matching evaluation coverage. Both ask for confirmation.
 
 ## Evaluations (Data)
 
-The Evaluations page lets the user read stored evaluations. Pins support quick comparison.
+The user reads a stored evaluation. Pins support jumping between a few evaluations.
 
-Dropdowns appear at the top: Scenario and Judge. A quiet header under the dropdowns shows the score summary. A pin bar stores the scenario id and judge. The main content is the evaluation rendered as a normal scrolling page.
+Dropdowns: Scenario and Evaluation model. A quiet header shows the score summary from the score table. The main content is the evaluation rendered as a normal scrolling page.
 
-Simple links allow the user to “View result” or “View scenario” for the same data.
+Pins store the scenario id, provider, and evaluation model id. The same pin behavior as Results applies, with a cap of eight.
 
-Actions allow Delete this evaluation or Delete all evaluations for this scenario. Both hard-delete the chosen data and respect the confirmation setting.
+Links: "View result" for a model in the table, and "View scenario".
 
-No buttons that start a long-running process appear on this page.
+Actions: Delete this evaluation, or Delete all evaluations for this scenario. Both hard-delete the evaluation and its score table. Results stay. Both ask for confirmation.
+
+No button on this page starts a long-running process.
 
 ## Evaluate (Action)
 
-The Evaluate page lets the user select scenarios and models, choose a cloud judge, and run evaluations.
+The user selects scenarios and models, chooses an evaluation model, and runs an evaluation.
 
-Selectable lists of scenarios and local models appear, along with a cloud judge model dropdown (defaulting to the value from Settings). A Dry-run button, a primary “Run evaluation” button, and a “Re-evaluate all” button sit near the top. A quiet status line shows how many scenarios and models are selected and which models will be skipped because they have no result.
+The lists match Benchmark. A dropdown chooses the evaluation provider and model. It defaults to the value in Settings. The provider can be a cloud provider or LM Studio. A quiet line shows how many scenarios and models are selected and which selected models have no result and will be skipped.
 
-If no scenarios are selected, the run covers every active scenario that has results. If no local models are selected, it covers every active model that has results for the chosen scenarios.
+Nothing selected means every scenario that is not marked for deletion and every active model that has a result for those scenarios.
 
-“Run evaluation” is incremental: it keeps previously scored models and only sends missing or changed results. “Re-evaluate all” discards the previous evaluation for the selected scenarios and judge and starts a fresh one.
+Three buttons:
 
-Both run buttons are disabled while the global process lock is held.
+- **Dry run** writes no scores and does not call the evaluation model.
+- **Run** scores only selected models that have a result and are not already covered. Covered models stay.
+- **Update** discards the evaluation and score table for the selected scenarios and the chosen evaluation model, then scores the selection from scratch.
+
+Run, Update, and Dry run are disabled while the global process lock is held.
 
 ## Settings
 
-The Settings page is a quiet place for user preferences. It uses stacked sections with clear space between them.
+The Settings page is a quiet stack of sections. Changes are saved immediately. While the global lock is held, appearance, language, and the console can still be saved. LM Studio, evaluation, summary, benchmark, and deletion settings cannot.
 
 ### Appearance
 
-A theme selector offers Light, Dark, and System. The choice is applied immediately and remembered.
+Light, Dark, and System. Applied immediately.
 
 ### Language
 
-A language selector is present. The first version lists only English. Changing the language updates the visible strings.
-
-### Evaluations
-
-A default cloud judge model selector is shown. The options come from the configured backends. The selected value is used as the default when the user starts an evaluation run. The choice is remembered.
-
-### API Keys
-
-A simple status is shown for each cloud provider: Configured or Not configured. Full key values are never displayed. This section is read-only.
-
-### Deleted data
-
-- Toggle: Require confirmation for destructive actions (default on).
-- Button: Purge expired deletions. Permanently removes soft-deleted scenarios that are past the retention period. Always confirms.
-- Button: Purge all deleted data. Permanently removes every soft-deleted scenario. Always confirms.
-- Quiet status line that shows how many scenarios are currently marked for deletion.
+The first version lists English only.
 
 ### Console
 
-A Console section exposes options that control the bottom panel, such as how many recent messages stay open, when long messages collapse, title truncation, timestamps, font size, auto-scroll, error display, and default filter.
+Theme, height, how many recent lines stay open, when long lines fold, title length, timestamps, font size, auto-scroll, error display, stacks, the default filter, and source toggles. The console theme is independent of the app theme and defaults to dark.
 
-All changes on the Settings page are saved immediately.
+### LM Studio
+
+Address and optional token used by benchmarks, summaries, and LM Studio evaluation.
+
+### Evaluation
+
+Provider, model, batch size, timeout, and max tokens. The provider list includes the configured cloud providers and LM Studio. The model chosen here is the default on the Evaluate page. API keys are entered here. A saved key is never shown again. The row shows Configured or Not configured.
+
+### Summary
+
+The local model that writes helper text. It uses the LM Studio connection.
+
+### Benchmark
+
+Chat timeout, default context length, installed RAM, installed VRAM, and the RAM spill threshold. The default context length is used when the scenario and the pair override do not set one.
+
+### Deleted data
+
+Retention, in whole days. Empty means deleted scenarios are kept until the user runs Purge all. Purge expired does nothing while retention is empty. When a number is set, Purge expired removes soft-deleted scenarios older than that many days. Purge all removes every soft-deleted scenario. Both purge buttons always ask for confirmation. A quiet line shows how many scenarios are marked.
+
+### MongoDB
+
+Shows the host and database name from the environment. The page does not edit them.
 
 ## Delete and marked for deletion
 
-Scenarios are either active or marked for deletion.
-
-- A delete action on a scenario marks it with `deleted_at` and hard-deletes its results and evaluations.
-- Marked scenarios are retained for the period saved in Settings (seeded at 365 days) or until the user runs a purge action.
-- Normal views hide marked scenarios unless a filter explicitly includes them.
-- Restore clears the marked state.
-- Results and evaluations are always hard-deleted. There is no soft-delete or restore for them.
-- Models are never marked for deletion. They use the active/inactive flag.
-- Confirmation is required for delete actions when the Settings toggle is on. Purge actions always confirm.
+- Deleting a scenario marks it and hard-deletes its associated data.
+- Marked scenarios stay until purge. An empty retention disables automatic removal and disables Purge expired.
+- Normal scenario lists hide marked scenarios unless the filter includes them.
+- Restore clears the mark only.
+- Results and evaluations are hard-deleted. There is no restore for them.
+- Models are never marked for deletion. They use active and inactive. Only the Models page shows inactive models.
+- Delete actions ask for confirmation. Inference edits do not. Purge always asks.

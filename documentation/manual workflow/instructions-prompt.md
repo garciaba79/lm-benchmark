@@ -1,6 +1,8 @@
+This page is the earlier hand-scoring prompt. The app sends [instructions.md](../instructions.md) itself.
+
 ## Manual Evaluation
 
-The scoring rules and the JSON shape are in [instructions.md](instructions.md). Paste that file at the start of the conversation.
+The scoring rules and the JSON shape are in [instructions.md](../instructions.md). Paste that file at the start of the conversation.
 
 ## Each batch
 

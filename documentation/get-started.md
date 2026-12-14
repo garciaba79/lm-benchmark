@@ -41,22 +41,22 @@ Modern pnpm forwards arguments directly. Do not put a `--` before the flags. Quo
 | `pnpm models` | `backend/shell/models.ts` | Reads `GET /api/v1/models` and stores the installed LLMs. Listed models are active. Models that are no longer listed stay stored and are marked inactive. | `--dry-run` |
 | `pnpm scenarios` | `backend/shell/scenarios.ts` | Reads the question folders and updates the single live scenario document for each id. | `--dry-run` |
 | `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time, asks that scenario's questions, and replaces the result for each selected scenario + model pair. | `--dry-run`, `--scenario <id>` |
-| `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation provider. Incremental by default. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
-| `pnpm import-data` | `backend/shell/import.ts` | Inserts copies from `scenarios/`, `results/`, and `archive/`. Leaves documents that are already stored. | `--dry-run` |
+| `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation model. The default Run is incremental. `--force` is Update. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
+| `pnpm import-data` | `backend/shell/import.ts` | Inserts copies from `scenarios/` and `results/`. Does not read `archive/`. Leaves documents that are already stored. | `--dry-run` |
 | `pnpm api` | `backend/shell/server.ts` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. | none |
 
 `pnpm import` is pnpm's lockfile command. It does not run the import.
 
-## Modes
+## Run and Update
 
-Modes exist only in the UI as filters (All, Selection, Modified, Missing). They are not stored on documents and are not shell flags. The service receives the resolved lists of scenario ids and model keys and replaces the matching results.
+Benchmark and Evaluate use two actions. They are not stored on documents and they are not a list of modes. An empty selection means all eligible rows. Run fills missing results, or scores results that are not already covered. Update replaces the selected results, or starts a fresh evaluation for the selection. `--force` on `pnpm evaluate` is Update.
 
 ## What is stored
 
-A result is one document per scenario id + model key. It records the model snapshot, the exact inference settings used, the questions, the system prompt, the transcript, and the metrics. Re-running the pair replaces the document.
+A result is one document per scenario id + model key. It records the model snapshot, the inference settings that were sent, the questions, the system prompt, and the transcript. Update replaces that document and clears that model's evaluation coverage.
 
-An evaluation is one document per scenario id + judge. It is incremental by default and stores the list of result keys it scored.
+An evaluation is one conversation per scenario id + evaluation model. The score table is a separate document for the same identity. Run keeps models whose result link still matches. The link is scenario id, model key, and the result's `created` time.
 
-Inference overrides are one document per scenario id + model key. The scenario document holds only a context-size override.
+Inference overrides are one document per scenario id + model key, and only when the user set a value that differs from LM Studio. The scenario document holds a context size and no other inference fields.
 
 See [data-and-behavior.md](data-and-behavior.md) for the full rules and [user-interface.md](user-interface.md) for the pages.

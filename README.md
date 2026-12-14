@@ -67,8 +67,8 @@ The settings page is in the React app. Start `pnpm api` from the root package, a
 | [Evaluation instructions](documentation/instructions.md) | Instructions for the cloud model evaluation |
 | [Example scenario](documentation/example/examples.md) | An example of a question |
 | [Project briefing](documentation/lm-benchmark.md) | The full description for a model that cannot open the repo |
-| [Manual evaluation](documentation/workflow.md) | The same test done by hand in LM Studio |
-| [Manual evaluation instructions](documentation/instructions-prompt.md) | The prompt to paste if you score a batch yourself |
+| [Manual evaluation](documentation/manual%20workflow/workflow.md) | The same test done by hand in LM Studio |
+| [Manual evaluation instructions](documentation/manual%20workflow/instructions-prompt.md) | The prompt to paste if you score a batch yourself |
 | [MongoDB](documentation/mongodb.md) | Collections, indexes, and document shapes |
 | [Console](documentation/console.md) | The pure console panel: messages, options, and folding |
 | [Event system](documentation/event-system.md) | The reusable event feed: publish, keep versus live, and the stream |

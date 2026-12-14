@@ -1,30 +1,30 @@
 # Evaluation
 
-How the app scores stored transcripts with a cloud model. Data rules are in [data-and-behavior.md](data-and-behavior.md).
+How the app scores stored transcripts. The model that scores them is the evaluation model. It can be a cloud model or a model in LM Studio. Data rules are in [data-and-behavior.md](data-and-behavior.md).
 
 ## Setup
 
-Open Settings and choose the provider and model. A new settings document selects Grok. The model list is fetched when the model field is used.
+Open Settings and choose the provider and model. A new settings document selects Grok. The model list is fetched when the model field is used. LM Studio is one of the providers.
 
 ## Running an evaluation
 
-The Evaluate page lets the user select scenarios and models and choose a judge. “Run evaluation” is incremental: it keeps previously scored models and only sends missing or changed results to the judge. “Re-evaluate all” discards the previous evaluation for the selected scenarios and judge and starts a fresh one.
+The Evaluate page uses the same two actions as Benchmark.
 
-The service skips any selected model that has no live result. The evaluation document stores the exact list of result keys it scored.
+**Run** is incremental. For the selection, it scores models that have a result and are not already covered. A model is covered when the score table's result link matches that result's scenario id, model key, and `created` time. Covered models stay as they are.
 
-Different judges are allowed. Each judge has its own evaluation document per scenario.
+**Update** discards the evaluation and the score table for the selected scenarios and the chosen evaluation model, then scores the selection from scratch.
+
+Nothing selected means every scenario that is not marked for deletion, and every active model that has a result for those scenarios. A model with no result is skipped.
+
+Each evaluation model has its own evaluation document and its own score table per scenario.
 
 ## What is stored
 
-An evaluation document holds:
+The evaluation document holds the scenario id, the provider, the evaluation model id, the conversation, token usage, and the result links that are covered.
 
-- scenario id
-- judge model id and provider
-- the list of result identities that were scored
-- the scores, ranks, and the judge conversation
-- the number of models scored
+The score table holds the summary, takeaways, practical, notes, and one row per model. The row fields are the model key, `avg_tps`, the six scores, pros, cons, and notes. The shape sent to the evaluation model is in [instructions.md](instructions.md).
 
-A batch is written only after it succeeds.
+A batch is written only after it succeeds. The score table stores the same result links as the evaluation.
 
 ## Shell
 
@@ -33,6 +33,6 @@ pnpm evaluate --scenario "function/fetch weather"
 pnpm evaluate --force --scenario "function/fetch weather"
 ```
 
-`--force` starts a fresh evaluation. The UI “Re-evaluate all” button does the same.
+The default is Run. `--force` is Update. The Evaluate page uses those same two actions.
 
 See [user-interface.md](user-interface.md) for the page layout.

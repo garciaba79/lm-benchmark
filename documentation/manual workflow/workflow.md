@@ -1,6 +1,6 @@
 ## Local Model Testing Workflow
 
-This document is the manual process for testing local models in LM Studio. The same steps are what `pnpm benchmark` and `pnpm evaluate` run. Use this page when you run a test by hand. Use the shells for the normal path. Setup and shell options are in [get-started.md](get-started.md).
+This page is the earlier hand process. It is not the contract for the Node app. The app rules are in [data-and-behavior.md](../data-and-behavior.md). Setup and shell options are in [get-started.md](../get-started.md).
 
 ### Overview
 
@@ -20,7 +20,7 @@ Each test uses the same prompts and questions for every model. After the convers
 - Load each model in LM Studio.
 - Run the full conversation with the same prompts and questions.
 - Let the model finish every turn before you move to the next model.
-- `pnpm benchmark` does this load, chat, and unload loop. `update` runs a model when the newest stored result is a different snapshot. `refresh` runs every active model again. `none` skips the scenario.
+- `pnpm benchmark` does this load, chat, and unload loop. Run fills pairs that have no result. Update replaces the selected pairs.
 
 #### Capture performance metrics
 
@@ -31,7 +31,7 @@ Record these for each reply:
 - time spent responding (seconds, then minutes or hours for a long run)
 - context used so far, as a percent
 
-The percent is how full the context window is after that reply: tokens used so far divided by the context length the model was loaded with. It is not a separate score. When LM Studio reports the loaded context, use that number. Otherwise use the context in `inference.json`. If neither is set, use 16K, which is the usual window in this project. Some models are loaded at 8K.
+The percent is how full the context window is after that reply: tokens used so far divided by the context length the model was loaded with. It is not a separate score. When LM Studio reports the loaded context, use that number. The app's context order is in [data-and-behavior.md](../data-and-behavior.md).
 
 #### Export the results
 
@@ -49,7 +49,7 @@ The percent is how full the context window is after that reply: tokens used so f
 
 - Share the collected transcripts and test information with a large cloud model.
 - Ask it to review the results, compare the models, and rank them on the test.
-- By hand, keep the JSON score table the judge returns. The shape is in [instructions.md](instructions.md). The paste prompt is in [instructions-prompt.md](instructions-prompt.md).
+- By hand, keep the JSON score table the evaluation model returns. The shape is in [instructions.md](../instructions.md). The paste prompt is in [instructions-prompt.md](instructions-prompt.md).
 - `pnpm evaluate` sends the stored transcripts in batches and writes the score documents. The default cloud backend is the Grok API.
 
 ### Consistency rules
@@ -61,4 +61,4 @@ The percent is how full the context window is after that reply: tokens used so f
 
 ### Note
 
-The standard path is `pnpm benchmark` for the conversations and `pnpm evaluate` for the ranking. A full project briefing for a cloud model is [lm-benchmark.md](lm-benchmark.md).
+The standard path is `pnpm benchmark` for the conversations and `pnpm evaluate` for the ranking. A full project briefing is [lm-benchmark.md](../lm-benchmark.md).

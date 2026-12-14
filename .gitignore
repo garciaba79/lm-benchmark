@@ -32,6 +32,9 @@ ENV/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.stitch.json
+.stitch/
+.agents/skills/stitch/
 
 # OS
 .DS_Store

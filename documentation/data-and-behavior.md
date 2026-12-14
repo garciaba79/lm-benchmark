@@ -1,189 +1,153 @@
 # Data and Behavior
 
-This document describes the data shapes, keys, rules, and behavior of the LM Benchmark application. It is the source of truth for how the app stores and uses data.
+This document is the source of truth for how LM Benchmark stores and uses data. The UI is described in [user-interface.md](user-interface.md). Collection names and indexes are in [mongodb.md](mongodb.md).
 
-The app tests local models in LM Studio. A scenario is a set of questions plus optional settings. The user runs a benchmark to produce a result for a scenario and model. The user can then run an evaluation that scores those results with a cloud judge. The goal is to compare models on the same scenario and capture useful metrics.
+The app tests local models in LM Studio. A scenario is a set of questions plus optional settings. A benchmark produces one result for a scenario and a model. An evaluation scores results with an evaluation model. That model can be a cloud model or a model in LM Studio. The goal is to compare models on the same scenario.
+
+Benchmark and evaluation are different actions. A benchmark writes results. An evaluation writes scores. One action does not follow the other action's rules.
 
 ## Keys and identity
 
-- **Scenario id**: The relative folder path under `scenarios/` with forward slashes (for example `function/fetch weather`). This is the category path. It is the stable business key for a scenario. The app keeps one live document per scenario id.
-- **Model key**: The unique string LM Studio uses for a model. It is the business key for a model.
-- **Result identity**: Scenario id + model key. There is at most one live result for each pair.
-- **Evaluation identity**: Scenario id + judge model id (and provider). There is at most one live evaluation for each pair. An evaluation stores the list of result keys it scored.
-- **Inference override identity**: Scenario id + model key. There is at most one override document for each pair.
+- **Scenario id**: The relative folder path under `scenarios/` with forward slashes, such as `function/fetch weather`. One live document per id.
+- **Model key**: The unique string LM Studio uses for a model.
+- **Result**: Scenario id + model key. One live document. The document's `created` time identifies that run.
+- **Evaluation**: Scenario id + evaluation provider + evaluation model id. One live conversation.
+- **Score table**: The same identity as the evaluation. One live table, stored in its own collection. It is not a second copy of the conversation.
+- **Inference override**: Scenario id + model key. One document. It stores only values that differ from the current LM Studio values. No document exists until the user sets one.
+- **Pin**: A kind plus the business keys for that kind. Pins do not store document `_id` values.
 
-Document `_id` values are UUIDs used for internal lookup. Business keys above are what the app and UI use to find the current live data.
+Document `_id` values are UUIDs. The app finds live data by the business keys above.
 
-## Collections and documents
+A score or evaluation covers a model only when its result link matches that result's scenario id, model key, and `created` time. A replaced result has a new `created` time, so it is no longer covered.
+
+## Collections
 
 ### Scenarios
 
-One document per scenario id. The document holds:
+One document per scenario id. It holds the id, name, description, questions, system prompt, an optional context size, and `deleted_at` when the user deletes it. It does not hold general inference settings.
 
-- scenario id (category path)
-- name and description
-- questions (array of strings)
-- system prompt (or a flag that there is none)
-- context size override (optional integer; applies to every model for this scenario unless a per-model inference override sets a different context length)
-- status fields the UI needs (for example whether results exist)
-- created and updated timestamps
-- soft-delete mark (`deleted_at`) when the user deletes the scenario
-
-The scenario document is the source of truth for the questions, name, description, system prompt, and context size. Question files on disk are only used by the one-time import. The running app reads and writes the scenario document.
+The running app reads and writes this document. `pnpm scenarios` updates it from the question folders. Import inserts it when the id is missing. The editor updates it in place. Whichever of those the user runs last is the stored document. Import does not replace an id that is already stored.
 
 ### Models
 
-One document per model key. Fields include the key, display name, architecture, parameter count, quant, size, publisher, and an `active` flag. The models collection is not versioned. A model that leaves LM Studio is marked inactive. Nothing is deleted until a purge finds that no result, evaluation, or stats row still references the key. An active model stays.
+One document per model key. The collection is not versioned. A model LM Studio lists is `active: true`. A model that leaves is `active: false`. Inactive models stay while any associated data still references the key. A models refresh deletes an inactive model that has no results, score rows, evaluation links, stats rows, inference overrides, or pins.
 
 ### Results
 
-One live document per scenario id + model key. The document is a snapshot of one benchmark run. It always stores:
+One live document per scenario id + model key. It stores the model snapshot, the inference settings that were actually sent, the questions, the system prompt, the transcript, and the time the run finished. Each turn keeps the stats line the benchmark already records: tokens per second, completion tokens, seconds, and context percent.
 
-- scenario id
-- model key and the model snapshot (name, context length used, etc.)
-- the exact inference settings that were used
-- the questions that were asked
-- the system prompt that was used
-- the transcript (turns)
-- metrics (tokens per second overall and per question, total elapsed time, prompt tokens, completion tokens, context length used, time to first token when available, peak RAM, RAM spill flag)
-- created timestamp
+A successful re-run replaces that document. The previous document is removed only after the new one is stored. A failed unit keeps the previous result and does not change the evaluation or the score table.
 
-Re-running the benchmark for the same pair replaces this document. The previous evaluation that pointed at it is deleted.
+### Evaluations and scores
 
-### Evaluations
+The evaluation collection stores the conversation with the evaluation model, token usage for that conversation, and the result links it scored.
 
-One live document per scenario id + judge. The document stores:
+The scores collection stores the score table: summary, takeaways, practical, notes, and one row per model. A row has the model key, `avg_tps`, correctness, quality, task understanding, instruction following, usefulness, faithfulness, pros, cons, and notes. `avg_tps` is taken from the stored result stats after the reply. The table does not store a separate rank.
 
-- scenario id
-- judge model id and provider
-- the list of result identities (scenario + model key) that were scored
-- the scores, ranks, and judge conversation
-- metrics (number of models scored)
-- created / updated timestamps
+These two collections stay separate. A benchmark does not merge them.
 
-The evaluation is incremental by default. It keeps previously scored models and only sends missing or changed results to the judge. A “re-evaluate all” action starts a completely fresh evaluation for that scenario and judge.
+### Stats
+
+Stats stay in the stats collection. A scenario stats document holds each model's `avg_tps`, total seconds, question times, and context. A root stats document holds each model's `avg_tps`, total seconds, peak RAM, and whether the model spilled to system RAM. The app reads the newest document for a scope. This pass does not add metric fields and does not add a new stats collection.
 
 ### Inference overrides
 
-A separate collection keyed by scenario id + model key. Each document stores the override values the user set for that pair. If no document exists, the app uses the live LM Studio settings for the model (or the app-wide defaults when LM Studio does not provide values).
+A separate collection keyed by scenario id + model key. The document holds only the fields the user set to a value different from LM Studio. The field names come from LM Studio for that model. They are not a fixed list.
 
-Changing or deleting an override hard-deletes the result and evaluation for that scenario + model pair.
+### Pins
+
+One collection. Each document is one pin: a kind (`result`, `evaluation`, `model`, or `scenario`), the business keys for that kind, an optional scroll position, and an order. The app keeps at most eight pins of each kind.
 
 ### Other collections
 
-Jobs are ephemeral status records for live runs. Events and notifications support the console. Meta holds small application facts such as the last models refresh time. Settings holds appearance, language, console options, evaluation provider and limits, API keys, LM Studio address, the app-wide default inference values, and the retention period for soft-deleted scenarios.
+Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, console options, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length), the summary model, and the retention period for deleted scenarios.
 
 ## Behavior rules
 
 ### Scenarios
 
-- There is exactly one live document per scenario id. Edits always update that document in place.
-- Changing the questions or the system prompt hard-deletes every result and evaluation for that scenario.
-- The context size on the scenario applies to every model for that scenario unless a per-model inference override sets a different context length. The two settings are independent.
-- Deleting a scenario marks it with `deleted_at`. Results and evaluations for that scenario are hard-deleted immediately. A later purge (or the remove-all-marked action in Settings) permanently removes the soft-deleted scenario.
-- The user can create a similar scenario under a different id if they want to keep both. There is no copy-scenario action.
+- Edits update the one live document.
+- Changing the questions, the system prompt, or the context size hard-deletes every result, evaluation, score, scenario stats document, and pin for that scenario, and drops that scenario from the root stats. Inference overrides stay. Name and description changes do not.
+- Deleting a scenario sets `deleted_at` and hard-deletes every associated document: results, evaluations, scores, scenario stats, inference overrides, and pins. This includes data for inactive models. Restore clears `deleted_at` and does not bring the associated data back.
+- There is no copy-scenario action. This pass does not add a create-scenario button. New ids come from `pnpm scenarios` or import.
 
 ### Benchmark
 
-- The UI offers four modes that act as filters: All, Selection, Modified, Missing.
-- The service receives the resolved list of scenario ids and model keys. It does not interpret modes.
-- For each selected scenario + model pair the service loads the model, applies the inference settings (override if present, otherwise LM Studio or defaults), asks the questions, and replaces any existing result for that pair.
-- The result document records the exact inference settings that were used.
-- If the scenario has a context size and the model override does not set one, the scenario context size is used.
-- A failed unit leaves the previous result in place.
-- Empty scenario selection means every scenario that is not marked for deletion. Empty model selection means every active model.
-- A long-running process (models refresh, benchmark, evaluate) acquires a global lock. While the lock is held, no other long-running process can start. The lock is released when the process finishes, fails, or is cancelled. Scenario saves, deletes, and the settings a run reads are refused until it finishes. Appearance, language, and the console stay available.
+The Benchmark page has two actions. Neither is stored on a document.
+
+- **Run** fills missing results for the selection. A pair that already has a result is skipped.
+- **Update** replaces the result for every selected pair, including pairs that already have a result.
+
+An empty scenario list means every scenario that is not marked for deletion. An empty model list means every active model. The service receives those lists and the action. It does not interpret a mode name.
+
+For each pair the service loads the model, resolves inference, asks the questions, and on success replaces the result. It then clears that model from the scenario's evaluation and score table. Other models in that evaluation stay. The next evaluation Run sends this model again.
+
+A failed unit keeps the previous result, the evaluation, and the score table. Results already stored for earlier pairs in the same run stay stored.
 
 ### Evaluation
 
-- The user selects scenarios and optionally models. The service evaluates every live result for the selected scenarios (or for the checked models).
-- Evaluation is incremental. Previously scored models are kept. Only missing or changed results are sent to the judge.
-- The evaluation document stores the exact list of result keys it scored.
-- A “re-evaluate all” action discards the previous evaluation for that scenario + judge and starts a fresh one.
-- Different judges are allowed. Each judge has its own evaluation document per scenario.
-- A model with no result for the scenario is skipped.
-- A batch is written only after it succeeds. The score table carries the same result links.
+The Evaluate page uses the same two action names.
 
-### Inference settings
+- **Run** is incremental. For the selection, it scores models that have a live result and are not already covered. Covered models stay as they are.
+- **Update** discards the evaluation and the score table for the selected scenarios and the chosen evaluation model, then scores the selection from scratch.
 
-- Inference overrides are per scenario + model and live in their own collection.
-- The dedicated Inference settings view lets the user search for a scenario and a model, edit the values, and see a list of existing overrides.
-- Values are auto-saved.
-- Each control shows the stored override (if any) and the current LM Studio value. A refresh icon resets one value to the LM Studio value (or the app default).
-- Changing or deleting an override hard-deletes the result and evaluation for that scenario + model.
-- The scenario detail and edit views do not show general inference settings. They only show the scenario-level context size.
+An empty selection means every scenario that is not marked for deletion, and every active model that has a result for those scenarios. A model with no result is skipped. A batch is written only after it succeeds. The score table stores the same result links as the evaluation.
+
+Each evaluation model has its own evaluation and score table per scenario. The provider can be a cloud provider or LM Studio.
+
+The shell default is Run. `--force` is Update.
+
+### Inference
+
+The Inference settings page is the only place that edits per-model overrides. The scenario page edits only the scenario context size.
+
+When the form opens it loads the live LM Studio values into view state and loads the override document if one exists. It does not write a document on open. A field with no stored value, or a stored value equal to LM Studio, is not overridden. A stored value that differs is overridden, and that control shows a reset icon.
+
+The user edits a value and the view saves. The document stores only overridden fields. Resetting a field removes that field. When no overridden fields remain, the document is deleted. There is no confirmation dialog. The page states that adding, changing, or removing an override hard-deletes the result for that pair and clears that model's evaluation coverage.
+
+On a benchmark turn the app sends only overridden inference fields. LM Studio uses its own values for the rest.
+
+Context length is chosen in this order:
+
+1. The scenario + model override, when it sets context length.
+2. The scenario context size, when it is set.
+3. The default context length in Settings, when it is set.
+4. Otherwise the app does not send a context length, and LM Studio uses the value set there.
+
+The scenario context size applies to every model for that scenario until a pair override sets a different context length. Editing one does not change the other document.
 
 ### Models
 
-- Updating models from LM Studio marks listed models active and missing models inactive.
-- Inactive models and their data are hidden by default in the UI. Some views may later offer an option to show them.
-- An inactive model is permanently removed only when no result, evaluation, or stats row still references its key.
+Views other than Models show active models and their data only. The Models page can show inactive models. That filter is part of this design. Other views do not grow an inactive filter in this pass.
 
-### Deletion
+Inactive models are not removed by the deletion purge. A models refresh removes an inactive model only when nothing still references its key.
 
-- Results and evaluations are always hard-deleted. There is no soft-delete for them.
-- Changing questions, the system prompt, or an inference override hard-deletes the affected results and evaluations.
-- Manually deleting a result hard-deletes that result and its evaluation.
-- Manually deleting an evaluation hard-deletes only the evaluation.
-- Scenarios use soft-delete (`deleted_at`) so the user can later restore them. The Settings page has an action that permanently removes all soft-deleted scenarios. Soft-deleted scenarios are retained for the period saved in Settings (seeded at 365 days) or until the user runs a purge.
+### Deletion and retention
 
-### Status and UI support
+Results, evaluations, and scores are hard-deleted. They do not use `deleted_at`.
 
-Services return enough status for the UI to show badges and drive the mode filters:
+Scenarios use `deleted_at` until purge. Settings stores the retention in days. An empty retention means deleted scenarios are kept. Nothing deletes them on a timer, and Purge expired does nothing. Purge all still removes every soft-deleted scenario. When a retention is set, Purge expired removes scenarios whose `deleted_at` is older than that many days.
 
-- whether a scenario + model has a result
-- whether a scenario has an evaluation
-- whether an inference override exists and differs from the last result (Modified)
-- last benchmark time and last evaluation time
-- counts (models with results, models with evaluations)
+### Lock
 
-### Metrics
-
-Every result stores:
-
-- overall tokens per second and per-question tokens per second
-- total elapsed time
-- prompt tokens and completion tokens
-- context length used
-- time to first token (when available)
-- peak RAM and whether the model spilled to system RAM
-
-Every evaluation stores:
-
-- correctness and quality scores
-- rank within the scenario
-- judge model and provider
-- number of models scored
-
-Scenario or small stats documents store:
-
-- last benchmark time
-- last evaluation time
-- count of models with results
-- count of models with evaluations
-
-These numbers let the UI show status, badges, and simple insights.
-
-### Pins
-
-Pins store business keys (scenario id + model key, or scenario id + judge). They do not store document ids. A pin is removed if the underlying result or evaluation is deleted.
+Models refresh, scenario sync, benchmark, evaluation, and import take the global lock. While it is held, another long-running process cannot start. Pages can still be read. Controls that write scenarios, results, evaluations, scores, inference overrides, or the settings a run reads are disabled, and the services refuse those writes. The lock is released when the process finishes, fails, or is cancelled.
 
 ### Import
 
-The import command copies records from the `scenarios/`, `results/`, and `archive/` folders into MongoDB. It does not replace existing documents. After import, the running app uses only the database. The folders remain on disk as a backup.
+`pnpm import-data` inserts documents from `scenarios/` and `results/`. It does not read `archive/`. It does not replace a document that is already stored. The folders stay on disk as a backup. `results/` has one result per scenario and model.
 
-## Summary of the data flow
+## Summary
 
 ```
-scenario (one document per id)
+scenario (one document per id, context size only)
     │
-    ├── inference override (optional, per model)
+    ├── inference override (optional, per model, overridden fields only)
     │
-    ├── result (scenario + model)          ← replaced on re-benchmark
-    │       │
-    │       └── evaluation (scenario + judge)  ← incremental; stores result keys
+    ├── result (scenario + model)              ← replaced on Update or on a missing Run
     │
-    └── context size (on scenario, applies unless overridden)
+    ├── evaluation (scenario + evaluation model)  ← Run updates uncovered models
+    │
+    └── score table (same identity as the evaluation)
 ```
 
-Changing questions or the system prompt clears every result and evaluation for the scenario. Changing an inference override clears only the result and evaluation for that model. Re-running a benchmark or evaluation replaces only the selected pairs. Everything else stays.
+Changing questions, the system prompt, or the scenario context size clears every result, evaluation, score, scenario stats document, and pin for the scenario. Inference overrides stay. Changing an inference override clears the result and that model's evaluation coverage. A successful benchmark clears that model's evaluation coverage and leaves the other models in place. Evaluation Run updates the selected uncovered models. Evaluation Update starts a new evaluation for the selection.

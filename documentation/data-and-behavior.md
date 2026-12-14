@@ -26,7 +26,7 @@ A score or evaluation covers a model only when its result link matches that resu
 
 One document per scenario id. It holds the id, name, description, questions, system prompt, an optional context size, and `deleted_at` when the user deletes it. It does not hold general inference settings.
 
-The running app reads and writes this document. `pnpm scenarios` updates it from the question folders. Import inserts it when the id is missing. The editor updates it in place. Whichever of those the user runs last is the stored document. Import does not replace an id that is already stored.
+The running app reads and writes this document. It does not write the question folder. `pnpm scenarios` updates the document from the question folders. Import inserts the document when the id is missing. The editor updates the document in place. Whichever of those the user runs last is the stored document. Import does not replace an id that is already stored.
 
 ### Models
 
@@ -60,7 +60,7 @@ One collection. Each document is one pin: a kind (`result`, `evaluation`, `model
 
 ### Other collections
 
-Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, console options, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length), the summary model, and the retention period for deleted scenarios.
+Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length), the summary model, and the retention period for deleted scenarios. Console options live in the `console_settings` collection.
 
 ## Behavior rules
 
@@ -83,6 +83,8 @@ An empty scenario list means every scenario that is not marked for deletion. An 
 For each pair the service loads the model, resolves inference, asks the questions, and on success replaces the result. It then clears that model from the scenario's evaluation and score table. Other models in that evaluation stay. The next evaluation Run sends this model again.
 
 A failed unit keeps the previous result, the evaluation, and the score table. Results already stored for earlier pairs in the same run stay stored.
+
+A run with nothing to ask says so in one line. It does not call LM Studio, and it does not scan `scenarios/` or rewrite the catalog. The benchmark stores a result in MongoDB. It does not write `results/`.
 
 ### Evaluation
 
@@ -135,6 +137,8 @@ Models refresh, scenario sync, benchmark, evaluation, and import take the global
 ### Import
 
 `pnpm import-data` inserts documents from `scenarios/` and `results/`. It does not read `archive/`. It does not replace a document that is already stored. The folders stay on disk as a backup. `results/` has one result per scenario and model.
+
+The running app does not write `scenarios/` or `results/`. `pnpm scenarios` and `pnpm import-data` are the commands that read those folders. A shell may still write a file. An action started from the page writes MongoDB.
 
 ## Summary
 

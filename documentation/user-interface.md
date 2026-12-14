@@ -42,9 +42,30 @@ When open, the same header stays at the top. A thin toolbar contains Copy, Clear
 
 Long messages and older groups can be expanded or collapsed inline. Stack traces stay collapsed by default.
 
-The console also has a notifications list. A badge on the console label shows the number of unseen notifications. The user can switch between the log and the notifications. Notifications are persistent messages such as "Benchmark completed" or "Evaluation failed". They remain until the user deletes them. Opening the notifications list marks them as seen and clears the badge.
+The console also has a notifications list. A badge on the console label shows the number of unseen notifications. The user can switch between the log and the notifications. Notifications are persistent messages such as "Benchmark completed" or "Evaluation failed". They remain until the user deletes them. While the notifications list is showing, unseen rows are marked seen and the badge clears. A running process may use the same blue as the busy status, on a log line and on a notification.
 
 The console only displays information. It does not start work.
+
+Clearing the error log, clearing all logs, or clearing notifications returns a finished Error or Warning header to Ready. A Busy header stays while a job is running. Clearing Info does not change an error header.
+
+A view reports a failed action through one console notification. It does not paint that failure as a red line on the page.
+
+## Service status
+
+The shell checks the data server before it opens the event stream or the notification poll. While that check fails, both stay stopped and the shell tries again every 20 seconds. When the check succeeds, the stream and the poll start. The browser does not record each refused connection.
+
+`GET /api/health` returns 200 while the API process is up. The body reports the API and MongoDB. It reports LM Studio only when the request asks for it.
+
+The shell keeps one warning notification per problem, and it does not send that notification again while it is still in the list. The user can delete it. The next failed check sends it again. A check that recovers removes its notification.
+
+- “The data server is not running.” The request to the API failed.
+- “MongoDB connection is unknown.” The API is down, so the page cannot see MongoDB.
+- “MongoDB is not running.” The API is up and reports MongoDB down.
+- “LM Studio is not running.” The API reports LM Studio down, or the page reached the saved address directly and the connection was refused.
+
+The page remembers the LM Studio address after a successful settings load. While the API is down, the page may use that saved address. A direct check that does not clearly refuse the connection stays unknown and sends no notification. A view that does not need LM Studio does not check it.
+
+Results and Evaluations need the data server and MongoDB. Update models and Benchmark also need LM Studio. Evaluate needs LM Studio only when the saved provider is LM Studio. A data page that cannot load shows one line in the muted text color, such as “The model list is unavailable.” An action page shows no failure sentence. Its buttons stay disabled while a required service is down or unknown, and while the global lock is held.
 
 ## Models (Data)
 
@@ -64,7 +85,7 @@ The table shows active models only. The columns, in order, are Display Name, Arc
 
 Refresh models reads LM Studio, marks listed models active, marks missing models inactive, and records the refresh time. It then deletes an inactive model that has no associated data. Dry run may call LM Studio so it can show what would change. It writes nothing.
 
-Both buttons are disabled while the global process lock is held.
+Both buttons are disabled while the global process lock is held, or while the data server, MongoDB, or LM Studio is not ready.
 
 ## Scenarios
 
@@ -139,7 +160,7 @@ Three buttons sit near the top:
 
 An "Inference settings" button navigates to the Inference settings page.
 
-Run and Update are disabled while the global process lock is held. Dry run is disabled too.
+Run, Update, and Dry run are disabled while the global process lock is held, or while the data server, MongoDB, or LM Studio is not ready.
 
 Selecting a scenario row opens the same scenario detail used elsewhere.
 
@@ -187,7 +208,7 @@ Three buttons:
 - **Run** scores only selected models that have a result and are not already covered. Covered models stay.
 - **Update** discards the evaluation and score table for the selected scenarios and the chosen evaluation model, then scores the selection from scratch.
 
-Run, Update, and Dry run are disabled while the global process lock is held.
+Run, Update, and Dry run are disabled while the global process lock is held, or while the data server or MongoDB is not ready. They are also disabled while LM Studio is not ready and the saved evaluation provider is LM Studio.
 
 ## Settings
 
@@ -203,7 +224,7 @@ The first version lists English only.
 
 ### Console
 
-Theme, height, how many recent lines stay open, when long lines fold, title length, timestamps, font size, auto-scroll, error display, stacks, the default filter, and source toggles. The console theme is independent of the app theme and defaults to dark.
+The page renders the console settings component. That component owns the fields and stores them in the console settings document, separate from the application settings. The fields are theme, height, how many recent lines stay open, when long lines fold, title length, timestamps, font size, auto-scroll, error display, stacks, the default filter, and source toggles. The console theme is independent of the app theme and defaults to dark. The page does not fix this block to one position in the stack.
 
 ### LM Studio
 

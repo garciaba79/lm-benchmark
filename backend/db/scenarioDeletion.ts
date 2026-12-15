@@ -1,12 +1,12 @@
 /**
  * Mark, restore, and purge scenario documents.
  *
- * A delete records `deleted_at` on the scenario and on the results,
- * evaluations, scores, and scenario stats that share its id.
- * It does not remove those documents. Reads that serve the app use
- * `liveFilter` and skip a document that already has the mark.
- * Question files stay on disk. A purged scenario path is remembered
- * so `pnpm scenarios` does not insert it again.
+ * Marking sets `deleted_at` on the scenario document and hard-deletes
+ * its results, evaluations, scores, scenario stats, inference overrides,
+ * and pins. Restore clears `deleted_at` and does not bring that data back.
+ * The questions are fields on the scenario document. This module does not
+ * change folders under `scenarios/` or `results/`. A purged id is remembered
+ * so `pnpm scenarios` does not insert that folder again.
  */
 
 import { MetaName } from "../../shared/types/meta.js";
@@ -33,14 +33,8 @@ export function liveFilter(
 }
 
 const purgedName = MetaName.PurgedScenarios;
-
-const markedCollections = [
-	collections.scenarios,
-	collections.results,
-	collections.evaluations,
-	collections.scores,
-	collections.stats,
-] as const;
+const inferenceOverrides = "inference_overrides";
+const pins = "pins";
 
 export async function retentionDays(): Promise<number> {
 	const settings = await ensureSettingsDocument();
@@ -49,12 +43,7 @@ export async function retentionDays(): Promise<number> {
 
 export async function countMarkedDocuments(): Promise<number> {
 	const db = await getDb();
-	let count = 0;
-	for (const name of markedCollections) {
-		const marked = await db.collection(name).countDocuments(markedQuery());
-		count += marked;
-	}
-	return count;
+	return db.collection(collections.scenarios).countDocuments(markedQuery());
 }
 
 export async function scenarioMarkedForDeletion(
@@ -104,11 +93,11 @@ export async function markScenario(scenarioId: string): Promise<boolean> {
 		return false;
 	}
 	const stamp = new Date().toISOString();
-	for (const name of markedCollections) {
-		await db.collection(name).updateMany(unmarkedQuery(scenarioId), {
-			$set: { deleted_at: stamp },
-		});
-	}
+	await scenarios.updateMany(unmarkedQuery(scenarioId), {
+		$set: { deleted_at: stamp },
+	});
+	await deleteScenarioData(db, scenarioId);
+	await detachRootStats(db, new Set([scenarioId]));
 	return true;
 }
 
@@ -123,33 +112,27 @@ export async function restoreScenario(scenarioId: string): Promise<boolean> {
 	if (!existing) {
 		return false;
 	}
-	for (const name of markedCollections) {
-		await db.collection(name).updateMany(markedScenarioQuery(scenarioId), {
-			$unset: { deleted_at: "" },
-		});
-	}
+	await scenarios.updateMany(markedScenarioQuery(scenarioId), {
+		$unset: { deleted_at: "" },
+	});
 	return true;
 }
 
 export async function purgeMarked(
 	scope: PurgeScope,
 ): Promise<{ removed: number }> {
+	const days = await retentionDays();
+	// 0 keeps every marked scenario. The user can still remove them all.
+	if (scope === "expired" && (!Number.isInteger(days) || days <= 0)) {
+		return { removed: 0 };
+	}
 	await assertWorkflowIdle();
 	const db = await getDb();
-	const days = await retentionDays();
 	const filter = purgeFilter(scope, days);
 	const scenarioIds = stringIds(
 		await db.collection(collections.scenarios).distinct("scenario", filter),
 	);
-	const keysByScenario = new Map<string, Set<string>>();
-	for (const id of scenarioIds) {
-		keysByScenario.set(id, await modelKeysOnScenario(db, id, filter));
-	}
-	let removed = 0;
-	for (const name of markedCollections) {
-		const result = await db.collection(name).deleteMany(filter);
-		removed += result.deletedCount;
-	}
+	const result = await db.collection(collections.scenarios).deleteMany(filter);
 	const purged = await loadPurgedScenarioIds();
 	const finished: string[] = [];
 	let changed = false;
@@ -160,6 +143,7 @@ export async function purgeMarked(
 		if (left !== 0) {
 			continue;
 		}
+		await deleteScenarioData(db, id);
 		finished.push(id);
 		if (!purged.has(id)) {
 			purged.add(id);
@@ -171,19 +155,8 @@ export async function purgeMarked(
 	}
 	if (finished.length > 0) {
 		await detachRootStats(db, new Set(finished));
-		const keys = new Set<string>();
-		for (const id of finished) {
-			const found = keysByScenario.get(id);
-			if (!found) {
-				continue;
-			}
-			for (const key of found) {
-				keys.add(key);
-			}
-		}
-		removed += await removeOrphanInactiveModels(db, keys);
 	}
-	return { removed };
+	return { removed: result.deletedCount };
 }
 
 export async function loadPurgedScenarioIds(): Promise<Set<string>> {
@@ -269,54 +242,27 @@ function stringIds(values: readonly unknown[]): string[] {
 	return ids;
 }
 
-async function modelKeysOnScenario(
+async function deleteScenarioData(
 	db: Database,
 	scenarioId: string,
-	filter: Record<string, unknown>,
-): Promise<Set<string>> {
-	const keys = new Set<string>();
-	const scoped = { $and: [{ scenario: scenarioId }, filter] };
-	const results = await db
-		.collection(collections.results)
-		.find(scoped, { projection: { key: 1 } })
-		.toArray();
-	for (const document of results) {
-		addKey(keys, document.key);
+): Promise<void> {
+	const filter = { scenario: scenarioId };
+	const names = [
+		collections.results,
+		collections.evaluations,
+		collections.scores,
+		inferenceOverrides,
+	];
+	for (const name of names) {
+		await db.collection(name).deleteMany(filter);
 	}
-	const scores = await db
-		.collection(collections.scores)
-		.find(scoped, { projection: { models: 1 } })
-		.toArray();
-	for (const document of scores) {
-		addModelKeys(keys, document.models);
-	}
-	const evaluations = await db
-		.collection(collections.evaluations)
-		.find(scoped, { projection: { evaluated_keys: 1, results: 1 } })
-		.toArray();
-	for (const document of evaluations) {
-		if (Array.isArray(document.evaluated_keys)) {
-			for (const key of document.evaluated_keys) {
-				addKey(keys, key);
-			}
-		}
-		addResultKeys(keys, document.results);
-	}
-	const scenarios = await db
-		.collection(collections.scenarios)
-		.find(scoped, { projection: { historic_models: 1 } })
-		.toArray();
-	for (const document of scenarios) {
-		addModelKeys(keys, document.historic_models);
-	}
-	const stats = await db
-		.collection(collections.stats)
-		.find(scoped, { projection: { models: 1 } })
-		.toArray();
-	for (const document of stats) {
-		addModelKeys(keys, document.models);
-	}
-	return keys;
+	await db.collection(collections.stats).deleteMany({
+		scenario: scenarioId,
+		scope: { $ne: "root" },
+	});
+	await db.collection(pins).deleteMany({
+		$or: [{ scenario: scenarioId }, { "ref.scenario": scenarioId }],
+	});
 }
 
 async function detachRootStats(db: Database, ids: Set<string>): Promise<void> {
@@ -353,71 +299,5 @@ async function detachRootStats(db: Database, ids: Set<string>): Promise<void> {
 				.collection(collections.stats)
 				.updateOne({ _id: document._id }, { $set: { models } });
 		}
-	}
-}
-
-async function removeOrphanInactiveModels(
-	db: Database,
-	keys: Set<string>,
-): Promise<number> {
-	let removed = 0;
-	for (const key of keys) {
-		if (await modelKeyStillUsed(db, key)) {
-			continue;
-		}
-		const result = await db
-			.collection(collections.models)
-			.deleteOne({ key, active: false });
-		removed += result.deletedCount;
-	}
-	return removed;
-}
-
-async function modelKeyStillUsed(db: Database, key: string): Promise<boolean> {
-	const projection = { projection: { _id: 1 } };
-	const found = await Promise.all([
-		db.collection(collections.results).findOne({ key }, projection),
-		db
-			.collection(collections.scores)
-			.findOne({ "models.key": key }, projection),
-		db.collection(collections.evaluations).findOne(
-			{
-				$or: [{ evaluated_keys: key }, { "results.key": key }],
-			},
-			projection,
-		),
-		db
-			.collection(collections.scenarios)
-			.findOne({ "historic_models.key": key }, projection),
-		db.collection(collections.stats).findOne({ "models.key": key }, projection),
-	]);
-	return found.some((document) => document !== null);
-}
-
-function addModelKeys(keys: Set<string>, models: unknown): void {
-	if (!Array.isArray(models)) {
-		return;
-	}
-	for (const row of models) {
-		if (row && typeof row === "object" && "key" in row) {
-			addKey(keys, row.key);
-		}
-	}
-}
-
-function addResultKeys(keys: Set<string>, results: unknown): void {
-	if (!Array.isArray(results)) {
-		return;
-	}
-	for (const ref of results) {
-		if (ref && typeof ref === "object" && "key" in ref) {
-			addKey(keys, ref.key);
-		}
-	}
-}
-
-function addKey(keys: Set<string>, value: unknown): void {
-	if (typeof value === "string" && value) {
-		keys.add(value);
 	}
 }

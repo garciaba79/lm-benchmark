@@ -30,7 +30,7 @@ The running app reads and writes this document. It does not write the question f
 
 ### Models
 
-One document per model key. The collection is not versioned. A model LM Studio lists is `active: true`. A model that leaves is `active: false`. Inactive models stay while any associated data still references the key. A models refresh deletes an inactive model that has no results, score rows, evaluation links, stats rows, inference overrides, or pins.
+One document per model key. The collection is not versioned. A model LM Studio lists is `active: true`. A model that leaves is `active: false`. Inactive models stay while any associated data still references the key. The cleanup pass removes an inactive model that has no results, score rows, evaluation links, stats rows, inference overrides, or pins. A models refresh only marks models active or inactive.
 
 ### Results
 
@@ -122,13 +122,13 @@ The scenario context size applies to every model for that scenario until a pair 
 
 Views other than Models show active models and their data only. The Models page can show inactive models. That filter is part of this design. Other views do not grow an inactive filter in this pass. The Inference settings override list is the exception: it shows every stored override, including one whose model is no longer active, so the user can delete it.
 
-Inactive models are not removed by the deletion purge. A models refresh removes an inactive model only when nothing still references its key.
+Inactive models are not removed when a scenario is removed. The cleanup pass, and the Remove inactive models action on Settings, remove an inactive model only when nothing still references its key.
 
 ### Deletion and retention
 
 Results, evaluations, and scores are hard-deleted. They do not use `deleted_at`.
 
-Scenarios use `deleted_at` until purge. Settings stores the retention in days. An empty retention means deleted scenarios are kept. Nothing deletes them on a timer, and Purge expired does nothing. Purge all still removes every soft-deleted scenario. When a retention is set, Purge expired removes scenarios whose `deleted_at` is older than that many days.
+Scenarios use `deleted_at` until they are removed. Settings stores the retention in whole days. `0` keeps deleted scenarios until the user removes them. A positive number is the age after which the cleanup pass removes those scenarios. The pass starts once, five minutes after the API process starts. It does not repeat until the API starts again. The Settings page can remove every marked scenario. It does not have a separate button for expired scenarios only. Deleting a result removes that result's evaluation coverage and stats. Deleting an evaluation leaves the results.
 
 ### Lock
 

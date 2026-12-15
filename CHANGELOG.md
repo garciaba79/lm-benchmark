@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026-12-15
+
+### Cleanup and settings
+
+The API schedules one cleanup pass five minutes after it starts listening. The delay is `maintenanceDelayMs` in `backend/services/config.ts`. The pass waits until no workflow is running, then removes deleted scenarios older than the retention and inactive models that nothing references. Retention `0` skips the scenario removal. A count of zero is quiet. A failure is written to the console and the pass does not repeat until the API starts again. A models refresh no longer deletes inactive models.
+
+Marking a scenario sets `deleted_at` on that document and hard-deletes its results, evaluations, scores, scenario stats, inference overrides, and pins. Restore clears the mark and does not bring that data back.
+
+Settings saves each control when it changes or when a valid field blurs. The Save button is gone. The deletion section is named Data. Its actions are Remove deleted scenarios and Remove inactive models, stacked. There is no button that removes only expired scenarios.
+
 ## 2026-12-14
 
 ### Selected rows

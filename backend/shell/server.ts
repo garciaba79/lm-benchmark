@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server";
 import { ensureIndexes } from "../db/setup-indexes.js";
 import { createApp } from "../routes/app.js";
 import { config } from "../services/config.js";
+import { scheduleMaintenance } from "../services/maintenance/run.js";
 import { messages } from "../services/messages.js";
 import { errorText } from "../services/utils.js";
 
@@ -27,5 +28,6 @@ serve(
 	},
 	() => {
 		console.log(messages.settings.listening(port));
+		scheduleMaintenance({ delayMs: config.maintenanceDelayMs });
 	},
 );

@@ -7,7 +7,6 @@ import {
 import { Monitor, Moon, Sun } from "lucide-react";
 import {
 	type ChangeEvent,
-	type FormEvent,
 	type ReactNode,
 	useEffect,
 	useRef,
@@ -16,11 +15,11 @@ import {
 import { useTranslation } from "react-i18next";
 import type {
 	EvaluationProviderId,
-	PurgeScope,
 	SettingsModelList,
 	SettingsPresence,
 	SettingsStatus,
 } from "shared/types";
+import { removeInactiveModels } from "../code/modelsApi.ts";
 import { purgeDeleted } from "../code/scenariosApi.ts";
 import {
 	loadSettingsModels,
@@ -78,6 +77,35 @@ const readPositiveInt = (value: string): number | null => {
 		return null;
 	}
 	return parsed;
+};
+
+const readRetentionDays = (value: string): number | null => {
+	const trimmed = value.trim();
+	if (!trimmed) {
+		return 0;
+	}
+	const parsed = Number(trimmed);
+	if (!Number.isInteger(parsed) || parsed < 0) {
+		return null;
+	}
+	return parsed;
+};
+
+const reportSave = (
+	work: Promise<SettingsStatus>,
+	onSaved: (next: SettingsStatus) => void,
+	setError: (value: string) => void,
+	after?: (next: SettingsStatus) => void,
+): void => {
+	setError("");
+	void work
+		.then((next) => {
+			after?.(next);
+			onSaved(next);
+		})
+		.catch((saveError: unknown) => {
+			setError(errorText(saveError));
+		});
 };
 
 const readPercent = (value: string): number | null => {
@@ -287,40 +315,59 @@ const LmStudioForm = ({
 	const [url, setUrl] = useState(status.lmStudio.url);
 	const [token, setToken] = useState("");
 	const [clearToken, setClearToken] = useState(false);
-	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const tokenSet = status.lmStudio.tokenPresence === "configured";
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-		event.preventDefault();
+	const saveUrl = (): void => {
 		if (locked) {
 			return;
 		}
-		const body: {
-			baseUrl: string;
-			apiToken?: string;
-			clearApiToken?: boolean;
-		} = { baseUrl: url.trim() };
-		if (clearToken) {
-			body.clearApiToken = true;
+		const next = url.trim();
+		if (next === status.lmStudio.url) {
+			return;
 		}
-		if (token.trim()) {
-			body.apiToken = token.trim();
+		reportSave(
+			saveSettings({ lmStudio: { baseUrl: next } }),
+			onSaved,
+			setError,
+		);
+	};
+
+	const saveToken = (): void => {
+		if (locked) {
+			return;
 		}
-		setBusy(true);
-		setError("");
-		void saveSettings({ lmStudio: body })
-			.then((next) => {
+		const next = token.trim();
+		if (!next) {
+			return;
+		}
+		reportSave(
+			saveSettings({ lmStudio: { apiToken: next } }),
+			onSaved,
+			setError,
+			() => {
 				setToken("");
 				setClearToken(false);
-				onSaved(next);
-			})
-			.catch((saveError: unknown) => {
-				setError(errorText(saveError));
-			})
-			.finally(() => {
-				setBusy(false);
-			});
+			},
+		);
+	};
+
+	const handleClearToken = (checked: boolean): void => {
+		setClearToken(checked);
+		if (checked) {
+			setToken("");
+		}
+		if (!checked || locked) {
+			return;
+		}
+		reportSave(
+			saveSettings({ lmStudio: { clearApiToken: true } }),
+			onSaved,
+			setError,
+			() => {
+				setClearToken(false);
+			},
+		);
 	};
 
 	return (
@@ -333,7 +380,11 @@ const LmStudioForm = ({
 					{t("settings.lmStudio.description")}
 				</p>
 			</div>
-			<form onSubmit={handleSubmit}>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+				}}
+			>
 				<fieldset
 					className={`${classes.form} ${classes.formFields}`}
 					disabled={locked}
@@ -345,6 +396,7 @@ const LmStudioForm = ({
 							onChange={(event) => {
 								setUrl(event.currentTarget.value);
 							}}
+							onBlur={saveUrl}
 							spellCheck={false}
 							radius={4}
 							classNames={inputNames}
@@ -370,6 +422,7 @@ const LmStudioForm = ({
 								setToken(event.currentTarget.value);
 								setClearToken(false);
 							}}
+							onBlur={saveToken}
 							placeholder={
 								tokenSet ? t("settings.leaveBlank") : t("settings.missing")
 							}
@@ -389,17 +442,14 @@ const LmStudioForm = ({
 									type="checkbox"
 									checked={clearToken}
 									onChange={(event) => {
-										setClearToken(event.currentTarget.checked);
-										if (event.currentTarget.checked) {
-											setToken("");
-										}
+										handleClearToken(event.currentTarget.checked);
 									}}
 								/>
 								{t("settings.clear")}
 							</label>
 						) : null}
 					</Field>
-					<SaveRow busy={busy} error={error} />
+					{error ? <span className={classes.formError}>{error}</span> : null}
 				</fieldset>
 			</form>
 		</section>
@@ -429,7 +479,6 @@ const EvaluationForm = ({
 	);
 	const [apiKey, setApiKey] = useState("");
 	const [clearKey, setClearKey] = useState(false);
-	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const selected = status.providers.find((item) => item.id === provider);
 	const cloud = provider !== "lm_studio";
@@ -437,7 +486,7 @@ const EvaluationForm = ({
 
 	const handleProvider = (event: ChangeEvent<HTMLSelectElement>): void => {
 		const next = event.currentTarget.value;
-		if (!isProvider(next)) {
+		if (!isProvider(next) || locked) {
 			return;
 		}
 		const row = status.providers.find((item) => item.id === next);
@@ -445,54 +494,100 @@ const EvaluationForm = ({
 		setModel(row?.model ?? "");
 		setApiKey("");
 		setClearKey(false);
-		setError("");
+		reportSave(
+			saveSettings({ evaluation: { provider: next } }),
+			onSaved,
+			setError,
+		);
 	};
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-		event.preventDefault();
+	const saveModel = (value: string): void => {
 		if (locked) {
 			return;
 		}
-		const batch = readPositiveInt(batchSize);
-		const timeout = readPositive(timeoutSeconds);
-		const tokens = readPositiveInt(maxTokens);
-		if (batch === null || timeout === null || tokens === null) {
+		const trimmed = value.trim();
+		if (provider === "lm_studio") {
+			if (trimmed === status.lmStudio.evaluationModel) {
+				return;
+			}
+			reportSave(
+				saveSettings({ lmStudio: { evaluationModel: trimmed } }),
+				onSaved,
+				setError,
+			);
+			return;
+		}
+		const stored = selected?.model ?? "";
+		if (trimmed === stored) {
+			return;
+		}
+		reportSave(
+			saveSettings({ providers: { [provider]: { model: trimmed } } }),
+			onSaved,
+			setError,
+		);
+	};
+
+	const saveKey = (): void => {
+		if (locked || provider === "lm_studio") {
+			return;
+		}
+		const next = apiKey.trim();
+		if (!next) {
+			return;
+		}
+		reportSave(
+			saveSettings({ providers: { [provider]: { apiKey: next } } }),
+			onSaved,
+			setError,
+			() => {
+				setApiKey("");
+				setClearKey(false);
+			},
+		);
+	};
+
+	const handleClearKey = (checked: boolean): void => {
+		setClearKey(checked);
+		if (checked) {
+			setApiKey("");
+		}
+		if (!checked || locked || provider === "lm_studio") {
+			return;
+		}
+		reportSave(
+			saveSettings({ providers: { [provider]: { clearApiKey: true } } }),
+			onSaved,
+			setError,
+			() => {
+				setClearKey(false);
+			},
+		);
+	};
+
+	const saveNumber = (
+		raw: string,
+		current: number,
+		read: (value: string) => number | null,
+		field: "batchSize" | "timeoutSeconds" | "maxTokens",
+	): void => {
+		if (locked) {
+			return;
+		}
+		const parsed = read(raw);
+		if (parsed === null) {
 			setError(t("settings.invalidNumber"));
 			return;
 		}
-		const evaluation = {
-			provider,
-			batchSize: batch,
-			timeoutSeconds: timeout,
-			maxTokens: tokens,
-		};
-		const body: Record<string, unknown> = { evaluation };
-		if (provider === "lm_studio") {
-			body.lmStudio = { evaluationModel: model.trim() };
-		} else {
-			const change: Record<string, unknown> = { model: model.trim() };
-			if (clearKey) {
-				change.clearApiKey = true;
-			}
-			if (apiKey.trim()) {
-				change.apiKey = apiKey.trim();
-			}
-			body.providers = { [provider]: change };
+		if (parsed === current) {
+			setError("");
+			return;
 		}
-		setBusy(true);
-		setError("");
-		void saveSettings(body)
-			.then((next) => {
-				setApiKey("");
-				setClearKey(false);
-				onSaved(next);
-			})
-			.catch((saveError: unknown) => {
-				setError(errorText(saveError));
-			})
-			.finally(() => {
-				setBusy(false);
-			});
+		reportSave(
+			saveSettings({ evaluation: { [field]: parsed } }),
+			onSaved,
+			setError,
+		);
 	};
 
 	return (
@@ -505,7 +600,11 @@ const EvaluationForm = ({
 					{t("settings.evaluation.description")}
 				</p>
 			</div>
-			<form onSubmit={handleSubmit}>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+				}}
+			>
 				<fieldset
 					className={`${classes.form} ${classes.formFields}`}
 					disabled={locked}
@@ -534,6 +633,7 @@ const EvaluationForm = ({
 						modelRole="evaluation"
 						value={model}
 						onChange={setModel}
+						onCommit={saveModel}
 					/>
 					{cloud ? (
 						<Field
@@ -547,6 +647,7 @@ const EvaluationForm = ({
 									setApiKey(event.currentTarget.value);
 									setClearKey(false);
 								}}
+								onBlur={saveKey}
 								placeholder={
 									keySet ? t("settings.leaveBlank") : t("settings.missing")
 								}
@@ -566,10 +667,7 @@ const EvaluationForm = ({
 										type="checkbox"
 										checked={clearKey}
 										onChange={(event) => {
-											setClearKey(event.currentTarget.checked);
-											if (event.currentTarget.checked) {
-												setApiKey("");
-											}
+											handleClearKey(event.currentTarget.checked);
 										}}
 									/>
 									{t("settings.clear")}
@@ -591,6 +689,14 @@ const EvaluationForm = ({
 							onChange={(event) => {
 								setBatchSize(event.currentTarget.value);
 							}}
+							onBlur={() => {
+								saveNumber(
+									batchSize,
+									status.evaluation.batchSize,
+									readPositiveInt,
+									"batchSize",
+								);
+							}}
 							inputMode="numeric"
 							radius={4}
 							classNames={inputNames}
@@ -606,6 +712,14 @@ const EvaluationForm = ({
 							value={timeoutSeconds}
 							onChange={(event) => {
 								setTimeoutSeconds(event.currentTarget.value);
+							}}
+							onBlur={() => {
+								saveNumber(
+									timeoutSeconds,
+									status.evaluation.timeoutSeconds,
+									readPositive,
+									"timeoutSeconds",
+								);
 							}}
 							inputMode="decimal"
 							radius={4}
@@ -623,6 +737,14 @@ const EvaluationForm = ({
 							onChange={(event) => {
 								setMaxTokens(event.currentTarget.value);
 							}}
+							onBlur={() => {
+								saveNumber(
+									maxTokens,
+									status.evaluation.maxTokens,
+									readPositiveInt,
+									"maxTokens",
+								);
+							}}
 							inputMode="numeric"
 							radius={4}
 							classNames={inputNames}
@@ -631,7 +753,7 @@ const EvaluationForm = ({
 					<Field label={t("settings.evaluation.endpoint")}>
 						<span className={classes.mono}>{selected?.endpoint ?? ""}</span>
 					</Field>
-					<SaveRow busy={busy} error={error} />
+					{error ? <span className={classes.formError}>{error}</span> : null}
 				</fieldset>
 			</form>
 		</section>
@@ -649,26 +771,21 @@ const SummaryForm = ({
 }) => {
 	const { t } = useTranslation();
 	const [model, setModel] = useState(status.lmStudio.summaryModel);
-	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-		event.preventDefault();
+	const saveModel = (value: string): void => {
 		if (locked) {
 			return;
 		}
-		setBusy(true);
-		setError("");
-		void saveSettings({ lmStudio: { summaryModel: model.trim() } })
-			.then((next) => {
-				onSaved(next);
-			})
-			.catch((saveError: unknown) => {
-				setError(errorText(saveError));
-			})
-			.finally(() => {
-				setBusy(false);
-			});
+		const trimmed = value.trim();
+		if (trimmed === status.lmStudio.summaryModel) {
+			return;
+		}
+		reportSave(
+			saveSettings({ lmStudio: { summaryModel: trimmed } }),
+			onSaved,
+			setError,
+		);
 	};
 
 	return (
@@ -681,7 +798,11 @@ const SummaryForm = ({
 					{t("settings.summary.description")}
 				</p>
 			</div>
-			<form onSubmit={handleSubmit}>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+				}}
+			>
 				<fieldset
 					className={`${classes.form} ${classes.formFields}`}
 					disabled={locked}
@@ -694,8 +815,9 @@ const SummaryForm = ({
 						modelRole="summary"
 						value={model}
 						onChange={setModel}
+						onCommit={saveModel}
 					/>
-					<SaveRow busy={busy} error={error} />
+					{error ? <span className={classes.formError}>{error}</span> : null}
 				</fieldset>
 			</form>
 		</section>
@@ -724,49 +846,36 @@ const BenchmarkForm = ({
 	const [spill, setSpill] = useState(
 		String(benchmark.ramSpillThresholdPercent),
 	);
-	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-		event.preventDefault();
+	const saveBenchmark = (
+		raw: string,
+		current: number,
+		read: (value: string) => number | null,
+		field:
+			| "chatTimeoutSeconds"
+			| "defaultContextLength"
+			| "installedRamGb"
+			| "installedVramGb"
+			| "ramSpillThresholdPercent",
+	): void => {
 		if (locked) {
 			return;
 		}
-		const chatTimeoutSeconds = readPositive(chatTimeout);
-		const defaultContextLength = readPositiveInt(contextLength);
-		const installedRamGb = readPositive(ram);
-		const installedVramGb = readPositive(vram);
-		const ramSpillThresholdPercent = readPercent(spill);
-		if (
-			chatTimeoutSeconds === null ||
-			defaultContextLength === null ||
-			installedRamGb === null ||
-			installedVramGb === null ||
-			ramSpillThresholdPercent === null
-		) {
+		const parsed = read(raw);
+		if (parsed === null) {
 			setError(t("settings.invalidNumber"));
 			return;
 		}
-		setBusy(true);
-		setError("");
-		void saveSettings({
-			benchmark: {
-				chatTimeoutSeconds,
-				defaultContextLength,
-				installedRamGb,
-				installedVramGb,
-				ramSpillThresholdPercent,
-			},
-		})
-			.then((next) => {
-				onSaved(next);
-			})
-			.catch((saveError: unknown) => {
-				setError(errorText(saveError));
-			})
-			.finally(() => {
-				setBusy(false);
-			});
+		if (parsed === current) {
+			setError("");
+			return;
+		}
+		reportSave(
+			saveSettings({ benchmark: { [field]: parsed } }),
+			onSaved,
+			setError,
+		);
 	};
 
 	return (
@@ -779,7 +888,11 @@ const BenchmarkForm = ({
 					{t("settings.benchmark.description")}
 				</p>
 			</div>
-			<form onSubmit={handleSubmit}>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+				}}
+			>
 				<fieldset
 					className={`${classes.form} ${classes.formFields}`}
 					disabled={locked}
@@ -794,6 +907,14 @@ const BenchmarkForm = ({
 							value={chatTimeout}
 							onChange={(event) => {
 								setChatTimeout(event.currentTarget.value);
+							}}
+							onBlur={() => {
+								saveBenchmark(
+									chatTimeout,
+									benchmark.chatTimeoutSeconds,
+									readPositive,
+									"chatTimeoutSeconds",
+								);
 							}}
 							inputMode="decimal"
 							radius={4}
@@ -810,6 +931,14 @@ const BenchmarkForm = ({
 							onChange={(event) => {
 								setContextLength(event.currentTarget.value);
 							}}
+							onBlur={() => {
+								saveBenchmark(
+									contextLength,
+									benchmark.defaultContextLength,
+									readPositiveInt,
+									"defaultContextLength",
+								);
+							}}
 							inputMode="numeric"
 							radius={4}
 							classNames={inputNames}
@@ -822,6 +951,14 @@ const BenchmarkForm = ({
 							onChange={(event) => {
 								setRam(event.currentTarget.value);
 							}}
+							onBlur={() => {
+								saveBenchmark(
+									ram,
+									benchmark.installedRamGb,
+									readPositive,
+									"installedRamGb",
+								);
+							}}
 							inputMode="decimal"
 							radius={4}
 							classNames={inputNames}
@@ -833,6 +970,14 @@ const BenchmarkForm = ({
 							value={vram}
 							onChange={(event) => {
 								setVram(event.currentTarget.value);
+							}}
+							onBlur={() => {
+								saveBenchmark(
+									vram,
+									benchmark.installedVramGb,
+									readPositive,
+									"installedVramGb",
+								);
 							}}
 							inputMode="decimal"
 							radius={4}
@@ -850,12 +995,20 @@ const BenchmarkForm = ({
 							onChange={(event) => {
 								setSpill(event.currentTarget.value);
 							}}
+							onBlur={() => {
+								saveBenchmark(
+									spill,
+									benchmark.ramSpillThresholdPercent,
+									readPercent,
+									"ramSpillThresholdPercent",
+								);
+							}}
 							inputMode="decimal"
 							radius={4}
 							classNames={inputNames}
 						/>
 					</Field>
-					<SaveRow busy={busy} error={error} />
+					{error ? <span className={classes.formError}>{error}</span> : null}
 				</fieldset>
 			</form>
 		</section>
@@ -877,53 +1030,56 @@ const DeletionForm = ({
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [notice, setNotice] = useState("");
-	const [confirm, setConfirm] = useState<PurgeScope | null>(null);
+	const [confirm, setConfirm] = useState<"scenarios" | "models" | null>(null);
 	const marked =
 		deletion.markedCount === 0
 			? t("settings.deletion.markedNone")
 			: t("settings.deletion.marked", { count: deletion.markedCount });
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-		event.preventDefault();
+	const saveDays = (): void => {
 		if (locked) {
 			return;
 		}
-		const retentionDays = readPositiveInt(days);
+		const retentionDays = readRetentionDays(days);
 		if (retentionDays === null) {
-			setError(t("settings.invalidNumber"));
+			setError(t("settings.invalidDays"));
 			return;
 		}
-		setBusy(true);
-		setError("");
-		setNotice("");
-		void saveSettings({ deletion: { retentionDays } })
-			.then((next) => {
-				onSaved(next);
-			})
-			.catch((saveError: unknown) => {
-				setError(errorText(saveError));
-			})
-			.finally(() => {
-				setBusy(false);
-			});
+		if (retentionDays === deletion.retentionDays) {
+			setError("");
+			return;
+		}
+		reportSave(
+			saveSettings({ deletion: { retentionDays } }),
+			onSaved,
+			setError,
+		);
 	};
 
-	const handlePurge = (): void => {
+	const handleRemove = (): void => {
 		if (!confirm || locked) {
 			return;
 		}
-		const scope = confirm;
+		const action = confirm;
 		setBusy(true);
 		setError("");
 		setNotice("");
-		void purgeDeleted(scope)
+		const request =
+			action === "scenarios" ? purgeDeleted("all") : removeInactiveModels();
+		void request
 			.then(async (result) => {
 				setConfirm(null);
-				setNotice(t("settings.deletion.removed", { count: result.removed }));
+				const label =
+					action === "scenarios"
+						? t("settings.deletion.removedScenarios", {
+								count: result.removed,
+							})
+						: t("settings.deletion.removedModels", { count: result.removed });
+				setNotice(label);
 				onSaved(await loadSettingsStatus());
 			})
-			.catch((purgeError: unknown) => {
-				setError(errorText(purgeError));
+			.catch((removeError: unknown) => {
+				setError(errorText(removeError));
 			})
 			.finally(() => {
 				setBusy(false);
@@ -940,10 +1096,14 @@ const DeletionForm = ({
 					{t("settings.deletion.description")}
 				</p>
 			</div>
-			<form onSubmit={handleSubmit}>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+				}}
+			>
 				<fieldset
 					className={`${classes.form} ${classes.formFields}`}
-					disabled={locked}
+					disabled={locked || busy}
 				>
 					<Field
 						label={t("settings.deletion.retention")}
@@ -956,6 +1116,7 @@ const DeletionForm = ({
 							onChange={(event) => {
 								setDays(event.currentTarget.value);
 							}}
+							onBlur={saveDays}
 							inputMode="numeric"
 							radius={4}
 							classNames={inputNames}
@@ -964,21 +1125,21 @@ const DeletionForm = ({
 					<p className={classes.sectionText}>{marked}</p>
 					{notice ? <p className={classes.sectionText}>{notice}</p> : null}
 					{confirm ? (
-						<div className={classes.actions}>
+						<div className={classes.stack}>
 							<p className={classes.sectionText}>
-								{confirm === "all"
-									? t("settings.deletion.confirmAll")
-									: t("settings.deletion.confirmExpired")}
+								{confirm === "scenarios"
+									? t("settings.deletion.confirmScenarios")
+									: t("settings.deletion.confirmModels")}
 							</p>
 							<button
 								className={classes.saveButton}
 								type="button"
 								disabled={busy || locked}
-								onClick={handlePurge}
+								onClick={handleRemove}
 							>
-								{confirm === "all"
-									? t("settings.deletion.purgeAll")
-									: t("settings.deletion.purgeExpired")}
+								{confirm === "scenarios"
+									? t("settings.deletion.removeScenarios")
+									: t("settings.deletion.removeModels")}
 							</button>
 							<button
 								className={classes.saveButton}
@@ -992,30 +1153,30 @@ const DeletionForm = ({
 							</button>
 						</div>
 					) : (
-						<div className={classes.actions}>
+						<div className={classes.stack}>
 							<button
 								className={classes.saveButton}
 								type="button"
 								disabled={busy || locked}
 								onClick={() => {
-									setConfirm("expired");
+									setConfirm("scenarios");
 								}}
 							>
-								{t("settings.deletion.purgeExpired")}
+								{t("settings.deletion.removeScenarios")}
 							</button>
 							<button
 								className={classes.saveButton}
 								type="button"
 								disabled={busy || locked}
 								onClick={() => {
-									setConfirm("all");
+									setConfirm("models");
 								}}
 							>
-								{t("settings.deletion.purgeAll")}
+								{t("settings.deletion.removeModels")}
 							</button>
 						</div>
 					)}
-					<SaveRow busy={busy} error={error} />
+					{error ? <span className={classes.formError}>{error}</span> : null}
 				</fieldset>
 			</form>
 		</section>
@@ -1070,6 +1231,7 @@ const ModelField = ({
 	modelRole,
 	value,
 	onChange,
+	onCommit,
 }: {
 	id: string;
 	label: string;
@@ -1077,6 +1239,7 @@ const ModelField = ({
 	modelRole: "evaluation" | "summary";
 	value: string;
 	onChange: (value: string) => void;
+	onCommit?: (value: string) => void;
 }) => {
 	const { t } = useTranslation();
 	const [list, setList] = useState<SettingsModelList | null>(null);
@@ -1139,7 +1302,9 @@ const ModelField = ({
 					value={value}
 					onFocus={load}
 					onChange={(event) => {
-						onChange(event.currentTarget.value);
+						const next = event.currentTarget.value;
+						onChange(next);
+						onCommit?.(next);
 					}}
 					radius={4}
 					data={choices.map((item) => ({ value: item, label: item }))}
@@ -1152,6 +1317,9 @@ const ModelField = ({
 					onFocus={load}
 					onChange={(event) => {
 						onChange(event.currentTarget.value);
+					}}
+					onBlur={() => {
+						onCommit?.(value);
 					}}
 					spellCheck={false}
 					radius={4}
@@ -1194,18 +1362,6 @@ const Field = ({
 			)}
 			{children}
 			{hint ? <span className={classes.hint}>{hint}</span> : null}
-		</div>
-	);
-};
-
-const SaveRow = ({ busy, error }: { busy: boolean; error: string }) => {
-	const { t } = useTranslation();
-	return (
-		<div className={classes.actions}>
-			<button className={classes.saveButton} type="submit" disabled={busy}>
-				{busy ? t("settings.saving") : t("settings.save")}
-			</button>
-			{error ? <span className={classes.formError}>{error}</span> : null}
 		</div>
 	);
 };

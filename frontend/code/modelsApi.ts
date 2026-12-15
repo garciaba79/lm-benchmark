@@ -25,6 +25,21 @@ export const loadModelList = async (
 	return body;
 };
 
+export const removeInactiveModels = async (): Promise<{ removed: number }> => {
+	const response = await fetch("/api/models/remove-inactive", {
+		method: "POST",
+	});
+	const body = await readBody(response);
+	if (!response.ok || !isRemovedCount(body)) {
+		const message = errorMessage(body);
+		throw new ModelsRequestError(
+			message || "The inactive models could not be removed.",
+			response.status,
+		);
+	}
+	return body;
+};
+
 export const loadModel = async (id: string): Promise<ModelView | null> => {
 	const response = await fetch(`/api/models/${encodeURIComponent(id)}`);
 	const body = await readBody(response);
@@ -128,6 +143,13 @@ const isJobPayload = (body: unknown): body is { job: CurrentJob | null } => {
 		return false;
 	}
 	return typeof (job as { id?: unknown }).id === "string";
+};
+
+const isRemovedCount = (body: unknown): body is { removed: number } => {
+	if (!body || typeof body !== "object") {
+		return false;
+	}
+	return typeof (body as { removed?: unknown }).removed === "number";
 };
 
 const isStartedJob = (body: unknown): body is { id: string } => {

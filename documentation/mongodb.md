@@ -47,7 +47,7 @@ The index script loads `.env` from the repository root when `MONGODB_URI` is not
 
 Every document stores its UUID in `_id`. Replacing a result, evaluation, or score removes the previous document for that identity and inserts a new one.
 
-- **models.** `key` is the business key. `active` is true while LM Studio lists that model. An inactive model stays until a models refresh finds no results, score rows, evaluation links, stats rows, inference overrides, or pins for that key.
+- **models.** `key` is the business key. `active` is true while LM Studio lists that model. An inactive model stays until the cleanup pass finds no results, score rows, evaluation links, stats rows, inference overrides, or pins for that key. A models refresh does not delete it.
 - **scenarios.** One document per scenario id. Holds name, description, questions, system prompt, an optional context size, and `deleted_at` when the user deletes it. It does not hold general inference settings. Question files are read by `pnpm scenarios` and by import.
 - **results.** One live document per scenario id + model key. Stores the model snapshot, the inference settings that were sent, the questions, the system prompt, the transcript, and each turn's stats line. `created` is the time of that run. A result link stores `scenario`, `key`, and `created`.
 - **evaluations.** One live conversation per scenario id + provider + evaluation model id. Stores the messages, token usage, and the result links that are covered.
@@ -57,7 +57,7 @@ Every document stores its UUID in `_id`. Replacing a result, evaluation, or scor
 - **stats.** Unchanged. Scenario documents hold `avg_tps`, total seconds, question times, and context. Root documents hold `avg_tps`, total seconds, `peak_ram_gb`, and `used_ram`.
 - **notifications.** One row when a real command finishes, is interrupted, or fails. `level` includes `running` for a process that is still going. `seen` starts false. The row stays until the user deletes it.
 - **console_settings.** One document named `console`. Stores the console theme, height, fold lengths, filter, and source toggles. It is not part of the application settings document.
-- **settings.** One document named `app`. Stores appearance, language, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers including `defaultContextLength`, the summary model, and `deletion.retentionDays`. An empty retention means deleted scenarios are kept.
+- **settings.** One document named `app`. Stores appearance, language, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers including `defaultContextLength`, the summary model, and `deletion.retentionDays`. `0` means deleted scenarios are kept until the user removes them.
 
 Readers use the business keys above. Soft-deleted scenarios are skipped by normal reads. Results, evaluations, and scores are hard-deleted. They do not use `deleted_at`.
 

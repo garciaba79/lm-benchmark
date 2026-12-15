@@ -97,6 +97,18 @@ export const messages = {
 		invalidConsole: "Console settings were not recognized.",
 		expectedRange: (name: string, min: number, max: number) =>
 			`${name} must be from ${min} to ${max}.`,
+		expectedNonNegativeInt: (name: string) =>
+			`${name} must be a whole number, 0 or greater.`,
+	},
+	maintenance: {
+		scenariosRemoved: (count: number) =>
+			`Removed ${count} deleted ${count === 1 ? "scenario" : "scenarios"}.`,
+		modelsRemoved: (count: number) =>
+			`Removed ${count} inactive ${count === 1 ? "model" : "models"}.`,
+		scenariosFailed: (error: string) =>
+			`Expired scenario cleanup failed: ${error}`,
+		modelsFailed: (error: string) => `Inactive model cleanup failed: ${error}`,
+		failed: (error: string) => `Cleanup failed: ${error}`,
 	},
 	notifications: {
 		modelsUpdated: (count: number) =>

@@ -1,10 +1,7 @@
 import { NativeSelect, TextInput } from "@mantine/core";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-	SettingsStatus,
-	ConsoleSettings as StoredConsole,
-} from "shared/types";
+import type { SettingsStatus } from "shared/types";
 import { saveSettings } from "../code/settingsStatus.ts";
 import classes from "./SettingsPage.module.css";
 
@@ -39,34 +36,11 @@ export const ConsoleSettingsForm = ({
 	const [frontend, setFrontend] = useState(stored.sources.frontend);
 	const [backend, setBackend] = useState(stored.sources.backend);
 	const [process, setProcess] = useState(stored.sources.process);
-	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
-		event.preventDefault();
-		const consoleSettings = readForm({
-			theme,
-			height,
-			keepLast,
-			maxLength,
-			titleLength,
-			fontSize,
-			filter,
-			showTimestamps,
-			autoScroll,
-			showErrors,
-			showStacks,
-			frontend,
-			backend,
-			process,
-		});
-		if (!consoleSettings) {
-			setError(t("settings.console.invalid"));
-			return;
-		}
-		setBusy(true);
+	const save = (patch: Record<string, unknown>): void => {
 		setError("");
-		void saveSettings({ console: consoleSettings })
+		void saveSettings({ console: patch })
 			.then((next) => {
 				onSaved(next);
 			})
@@ -74,10 +48,25 @@ export const ConsoleSettingsForm = ({
 				setError(
 					saveError instanceof Error ? saveError.message : String(saveError),
 				);
-			})
-			.finally(() => {
-				setBusy(false);
 			});
+	};
+
+	const saveNumber = (
+		raw: string,
+		current: number,
+		read: (value: string) => number | null,
+		field: "heightPx" | "keepLast" | "maxLength" | "titleLength" | "fontSize",
+	): void => {
+		const parsed = read(raw);
+		if (parsed === null) {
+			setError(t("settings.console.invalid"));
+			return;
+		}
+		if (parsed === current) {
+			setError("");
+			return;
+		}
+		save({ [field]: parsed });
 	};
 
 	return (
@@ -90,7 +79,12 @@ export const ConsoleSettingsForm = ({
 					{t("settings.console.description")}
 				</p>
 			</div>
-			<form className={classes.form} onSubmit={handleSubmit}>
+			<form
+				className={classes.form}
+				onSubmit={(event) => {
+					event.preventDefault();
+				}}
+			>
 				<Field label={t("settings.console.theme")} htmlFor="console-theme">
 					<NativeSelect
 						id="console-theme"
@@ -99,6 +93,7 @@ export const ConsoleSettingsForm = ({
 							const value = event.currentTarget.value;
 							if (value === "dark" || value === "light" || value === "match") {
 								setTheme(value);
+								save({ theme: value });
 							}
 						}}
 						radius={4}
@@ -120,6 +115,16 @@ export const ConsoleSettingsForm = ({
 						onChange={(event) => {
 							setHeight(event.currentTarget.value);
 						}}
+						onBlur={() => {
+							saveNumber(
+								height,
+								stored.heightPx,
+								(value) => {
+									return whole(value, 160, 640);
+								},
+								"heightPx",
+							);
+						}}
 						inputMode="numeric"
 						radius={4}
 						classNames={inputNames}
@@ -132,6 +137,16 @@ export const ConsoleSettingsForm = ({
 						onChange={(event) => {
 							setKeepLast(event.currentTarget.value);
 						}}
+						onBlur={() => {
+							saveNumber(
+								keepLast,
+								stored.keepLast,
+								(value) => {
+									return whole(value, 1, 200);
+								},
+								"keepLast",
+							);
+						}}
 						inputMode="numeric"
 						radius={4}
 						classNames={inputNames}
@@ -143,6 +158,16 @@ export const ConsoleSettingsForm = ({
 						value={maxLength}
 						onChange={(event) => {
 							setMaxLength(event.currentTarget.value);
+						}}
+						onBlur={() => {
+							saveNumber(
+								maxLength,
+								stored.maxLength,
+								(value) => {
+									return whole(value, 40, 4000);
+								},
+								"maxLength",
+							);
 						}}
 						inputMode="numeric"
 						radius={4}
@@ -159,6 +184,16 @@ export const ConsoleSettingsForm = ({
 						onChange={(event) => {
 							setTitleLength(event.currentTarget.value);
 						}}
+						onBlur={() => {
+							saveNumber(
+								titleLength,
+								stored.titleLength,
+								(value) => {
+									return whole(value, 16, 240);
+								},
+								"titleLength",
+							);
+						}}
 						inputMode="numeric"
 						radius={4}
 						classNames={inputNames}
@@ -170,6 +205,16 @@ export const ConsoleSettingsForm = ({
 						value={fontSize}
 						onChange={(event) => {
 							setFontSize(event.currentTarget.value);
+						}}
+						onBlur={() => {
+							saveNumber(
+								fontSize,
+								stored.fontSize,
+								(value) => {
+									return numberIn(value, 10, 18);
+								},
+								"fontSize",
+							);
 						}}
 						inputMode="decimal"
 						radius={4}
@@ -184,6 +229,7 @@ export const ConsoleSettingsForm = ({
 							const value = event.currentTarget.value;
 							if (value === "both" || value === "info" || value === "errors") {
 								setFilter(value);
+								save({ filter: value });
 							}
 						}}
 						radius={4}
@@ -197,44 +243,60 @@ export const ConsoleSettingsForm = ({
 				<Check
 					label={t("settings.console.timestamps")}
 					checked={showTimestamps}
-					onChange={setShowTimestamps}
+					onChange={(value) => {
+						setShowTimestamps(value);
+						save({ showTimestamps: value });
+					}}
 				/>
 				<Check
 					label={t("settings.console.autoScroll")}
 					checked={autoScroll}
-					onChange={setAutoScroll}
+					onChange={(value) => {
+						setAutoScroll(value);
+						save({ autoScroll: value });
+					}}
 				/>
 				<Check
 					label={t("settings.console.showErrors")}
 					checked={showErrors}
-					onChange={setShowErrors}
+					onChange={(value) => {
+						setShowErrors(value);
+						save({ showErrors: value });
+					}}
 				/>
 				<Check
 					label={t("settings.console.showStacks")}
 					checked={showStacks}
-					onChange={setShowStacks}
+					onChange={(value) => {
+						setShowStacks(value);
+						save({ showStacks: value });
+					}}
 				/>
 				<Check
 					label={t("settings.console.sourceFrontend")}
 					checked={frontend}
-					onChange={setFrontend}
+					onChange={(value) => {
+						setFrontend(value);
+						save({ sources: { frontend: value } });
+					}}
 				/>
 				<Check
 					label={t("settings.console.sourceBackend")}
 					checked={backend}
-					onChange={setBackend}
+					onChange={(value) => {
+						setBackend(value);
+						save({ sources: { backend: value } });
+					}}
 				/>
 				<Check
 					label={t("settings.console.sourceProcess")}
 					checked={process}
-					onChange={setProcess}
+					onChange={(value) => {
+						setProcess(value);
+						save({ sources: { process: value } });
+					}}
 				/>
-				<div className={classes.actions}>
-					<button className={classes.saveButton} type="submit" disabled={busy}>
-						{busy ? t("settings.saving") : t("settings.save")}
-					</button>
-					{error ? <span className={classes.formError}>{error}</span> : null}
-				</div>
+				{error ? <span className={classes.formError}>{error}</span> : null}
 			</form>
 		</section>
 	);
@@ -283,56 +345,6 @@ const Check = ({
 			{label}
 		</label>
 	);
-};
-
-const readForm = (input: {
-	theme: StoredConsole["theme"];
-	height: string;
-	keepLast: string;
-	maxLength: string;
-	titleLength: string;
-	fontSize: string;
-	filter: StoredConsole["filter"];
-	showTimestamps: boolean;
-	autoScroll: boolean;
-	showErrors: boolean;
-	showStacks: boolean;
-	frontend: boolean;
-	backend: boolean;
-	process: boolean;
-}): StoredConsole | null => {
-	const heightPx = whole(input.height, 160, 640);
-	const keepLast = whole(input.keepLast, 1, 200);
-	const maxLength = whole(input.maxLength, 40, 4000);
-	const titleLength = whole(input.titleLength, 16, 240);
-	const fontSize = numberIn(input.fontSize, 10, 18);
-	if (
-		heightPx === null ||
-		keepLast === null ||
-		maxLength === null ||
-		titleLength === null ||
-		fontSize === null
-	) {
-		return null;
-	}
-	return {
-		theme: input.theme,
-		heightPx,
-		keepLast,
-		maxLength,
-		titleLength,
-		fontSize,
-		filter: input.filter,
-		showTimestamps: input.showTimestamps,
-		autoScroll: input.autoScroll,
-		showErrors: input.showErrors,
-		showStacks: input.showStacks,
-		sources: {
-			frontend: input.frontend,
-			backend: input.backend,
-			process: input.process,
-		},
-	};
 };
 
 const whole = (value: string, min: number, max: number): number | null => {

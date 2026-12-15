@@ -192,7 +192,7 @@ export function parseStoredSettings(value: unknown): AppSettingsDocument {
 			),
 		},
 		deletion: {
-			retentionDays: positiveInt(
+			retentionDays: nonNegativeInt(
 				deletion.retentionDays,
 				seed.deletion.retentionDays,
 			),
@@ -394,7 +394,10 @@ function parseDeletionPatch(value: unknown): SettingsPatch["deletion"] {
 	}
 	const patch: NonNullable<SettingsPatch["deletion"]> = {};
 	if ("retentionDays" in value) {
-		patch.retentionDays = requirePositiveInt("Retention", value.retentionDays);
+		patch.retentionDays = requireNonNegativeInt(
+			"Retention",
+			value.retentionDays,
+		);
 	}
 	return patch;
 }
@@ -474,6 +477,13 @@ function requirePositive(name: string, value: unknown): number {
 function requirePositiveInt(name: string, value: unknown): number {
 	if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
 		throw new SettingsError(messages.settings.expectedPositiveInt(name));
+	}
+	return value;
+}
+
+function requireNonNegativeInt(name: string, value: unknown): number {
+	if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+		throw new SettingsError(messages.settings.expectedNonNegativeInt(name));
 	}
 	return value;
 }
@@ -689,6 +699,12 @@ function cleanModel(value: unknown, fallback: string): string {
 
 function positiveInt(value: unknown, fallback: number): number {
 	return typeof value === "number" && Number.isInteger(value) && value > 0
+		? value
+		: fallback;
+}
+
+function nonNegativeInt(value: unknown, fallback: number): number {
+	return typeof value === "number" && Number.isInteger(value) && value >= 0
 		? value
 		: fallback;
 }

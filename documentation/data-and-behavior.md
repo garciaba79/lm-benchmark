@@ -56,7 +56,7 @@ A separate collection keyed by scenario id + model key. The document holds only 
 
 ### Pins
 
-One collection. Each document is one pin: a kind (`result`, `evaluation`, `model`, or `scenario`), the business keys for that kind, an optional scroll position, and an order. The app keeps at most eight pins of each kind.
+One collection. Each document is one pin: a kind (`result`, `evaluation`, `model`, or `scenario`), the business keys for that kind, an optional scroll position, and an order. The app keeps at most ten pins of each kind. The bar and the hook are shared. The view supplies the keys, the label, and what a click does. Data views keep pins. Action views do not, unless one is given pins later. Detail views do not pin. The Models data view pins models. A pin opens the detail for that item. For a model pin, the choice between the detail page and the side panel is left open.
 
 ### Other collections
 
@@ -120,7 +120,7 @@ The scenario context size applies to every model for that scenario until a pair 
 
 ### Models
 
-Views other than Models show active models and their data only. The Models page can show inactive models. That filter is part of this design. Other views do not grow an inactive filter in this pass.
+Views other than Models show active models and their data only. The Models page can show inactive models. That filter is part of this design. Other views do not grow an inactive filter in this pass. The Inference settings override list is the exception: it shows every stored override, including one whose model is no longer active, so the user can delete it.
 
 Inactive models are not removed by the deletion purge. A models refresh removes an inactive model only when nothing still references its key.
 

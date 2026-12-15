@@ -34,7 +34,7 @@ The index script loads `.env` from the repository root when `MONGODB_URI` is not
 | `evaluations` | One conversation per scenario + evaluation model | `scenario_model_unique` on `scenario`, `model`, and `provider` (unique) |
 | `scores` | One score table per scenario + evaluation model | `scenario_model_unique` on `scenario`, `judge_model`, and `provider` (unique) |
 | `inference_overrides` | Overridden inference fields for one scenario + model | `scenario_model_unique` on `scenario` and `key` (unique) |
-| `pins` | One pin. At most eight per kind | `ref_unique` on `refKey` (unique), `kind` on `kind` |
+| `pins` | One pin. At most ten per kind | `ref_unique` on `refKey` (unique), `kind` on `kind` |
 | `stats` | Scenario and root stat snapshots. The newest `run_time` is current | `scope_scenario_unique` on `scope`, `scenario`, and `run_time` (unique) |
 | `jobs` | One workflow run | `state_created` on `state` and `created` |
 | `events` | Console lines worth keeping | `time_id` on `time` and `_id` |

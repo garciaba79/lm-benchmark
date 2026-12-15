@@ -305,8 +305,9 @@
 	background: var(--app-surface-hover);
 }
 
-.selected {
-	background: var(--app-nav-active-bg);
+.selected,
+.row.selected:hover {
+	background: var(--app-row-selected);
 }
 
 .selected .name {
@@ -373,7 +374,7 @@
 
 .modelRow.selected,
 .modelRow.selected:hover {
-	background: var(--app-nav-active-bg);
+	background: var(--app-row-selected);
 }
 
 .modelLabel {

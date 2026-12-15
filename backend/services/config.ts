@@ -54,6 +54,8 @@ export const config = {
 		"Here is the current results JSON. Score the new transcripts. Return the full JSON object, including every model already in the JSON and every new model.",
 	evalDryRun: false,
 	apiPort: 8787,
+	// The cleanup pass waits this long after the API is listening.
+	maintenanceDelayMs: 5 * 60 * 1000,
 };
 
 function requirePositiveInt(name: string, value: number): void {
@@ -113,6 +115,7 @@ function validateConfig(): void {
 		throw new Error(messages.config.expectedNonEmpty("evalBatchPrompt"));
 	}
 	requirePositiveInt("apiPort", config.apiPort);
+	requirePositiveInt("maintenanceDelayMs", config.maintenanceDelayMs);
 }
 
 function freeze(value: object): void {

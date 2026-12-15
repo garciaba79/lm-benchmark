@@ -98,7 +98,7 @@ The page title is "Update models". A quiet line shows when the list was last ref
 
 The table shows active models only. The columns, in order, are Display Name, Architecture, Params, Quant, Size, and Publisher. The list starts at the largest parameter size, then display name. Show Keys works as on the Models page. This table has no side panel and no Details column.
 
-Refresh models reads LM Studio, marks listed models active, marks missing models inactive, and records the refresh time. It then deletes an inactive model that has no associated data. Dry run may call LM Studio so it can show what would change. It writes nothing.
+Refresh models reads LM Studio, marks listed models active, marks missing models inactive, and records the refresh time. It does not delete models. Dry run may call LM Studio so it can show what would change. It writes nothing.
 
 Both buttons are disabled while the global process lock is held, or while the data server, MongoDB, or LM Studio is not ready.
 
@@ -271,7 +271,7 @@ Run evaluation and Dry run are disabled while the global process lock is held, o
 
 ## Settings
 
-The Settings page is a quiet stack of sections. Changes are saved immediately. While the global lock is held, appearance, language, and the console can still be saved. LM Studio, evaluation, summary, benchmark, and deletion settings cannot.
+The Settings page is a quiet stack of sections. Changes are saved immediately. A choice or checkbox saves on change. A text or number field saves on blur when the value is valid. There is no Save button. While the global lock is held, appearance, language, and the console can still be saved. LM Studio, evaluation, summary, benchmark, and data settings cannot.
 
 ### Appearance
 
@@ -301,9 +301,11 @@ The local model that writes helper text. It uses the LM Studio connection.
 
 Chat timeout, default context length, installed RAM, installed VRAM, the RAM spill threshold, and Show dry run. Show dry run defaults to off. While it is off, the Dry run button is absent on Update models, Benchmark, and Evaluate. The default context length is used when the scenario and the pair override do not set one.
 
-### Deleted data
+### Data
 
-Retention, in whole days. Empty means deleted scenarios are kept until the user runs Purge all. Purge expired does nothing while retention is empty. When a number is set, Purge expired removes soft-deleted scenarios older than that many days. Purge all removes every soft-deleted scenario. Both purge buttons always ask for confirmation. A quiet line shows how many scenarios are marked.
+Deleted scenario's retention, in whole days. `0` keeps marked scenarios until the user removes them. A positive number is the age after which the cleanup pass removes them. The pass starts once, five minutes after the API process starts, and it also removes inactive models that nothing references.
+
+The action buttons are stacked. Remove deleted scenarios asks, then removes every marked scenario. Remove inactive models asks, then removes inactive models that nothing references. There is no button that removes only expired scenarios. A quiet line shows how many scenarios are marked.
 
 ### MongoDB
 
@@ -312,9 +314,9 @@ Shows the host and database name from the environment. The page does not edit th
 ## Delete and marked for deletion
 
 - Deleting a scenario marks it and hard-deletes its associated data.
-- Marked scenarios stay until purge. An empty retention disables automatic removal and disables Purge expired.
+- Marked scenarios stay until the retention age passes or the user removes them. `0` disables the automatic removal.
 - Normal scenario lists hide marked scenarios unless the filter includes them.
 - Restore clears the mark only.
 - Results and evaluations are hard-deleted. There is no restore for them.
-- Models are never marked for deletion. They use active and inactive. Only the Models page shows inactive models.
-- Delete actions ask for confirmation. Inference edits do not. Purge always asks.
+- Models are never marked for deletion. They use active and inactive. Only the Models page shows inactive models. The cleanup pass and Remove inactive models delete an inactive model when nothing references it.
+- Delete actions ask for confirmation. Inference edits do not. Removing deleted scenarios or inactive models always asks.

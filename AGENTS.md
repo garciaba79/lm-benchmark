@@ -104,7 +104,7 @@ Edit these:
 
 See `documentation/data-and-behavior.md`.
 
-- `models` collection is the current list. `active: true` means LM Studio listed it on the last `pnpm models` run. Inactive models stay while any data references them. A models refresh removes an inactive model that nothing references.
+- `models` collection is the current list. `active: true` means LM Studio listed it on the last `pnpm models` run. Inactive models stay while any data references them. The API cleanup pass removes an inactive model that nothing references. A models refresh does not delete models.
 - A scenario is any folder under `scenarios/` that contains `test.json`. Id = relative path with forward slashes. There is one live document per id.
 - Benchmark and Evaluate use Run and Update. An empty selection means all eligible rows. Run fills missing results or scores uncovered models. Update replaces the selection. There is no Modified mode.
 - Changing questions, the system prompt, or the scenario context size hard-deletes every result, evaluation, score, scenario stats document, and pin for that scenario. Inference overrides stay.

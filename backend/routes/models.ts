@@ -5,7 +5,9 @@
 import type { Context, Hono } from "hono";
 import type { ModelFilter } from "../../shared/types/modelView.js";
 import { getModelView, listModelViews } from "../db/modelViews.js";
+import { removeInactiveModels } from "../services/maintenance/run.js";
 import { messages } from "../services/messages.js";
+import { WorkflowBusyError } from "../services/process/busy.js";
 
 export function registerModelRoutes(app: Hono): void {
 	app.get("/api/models", async (c) => {
@@ -16,6 +18,16 @@ export function registerModelRoutes(app: Hono): void {
 		try {
 			return c.json(await listModelViews(filter));
 		} catch (error) {
+			return unavailable(c, error);
+		}
+	});
+	app.post("/api/models/remove-inactive", async (c) => {
+		try {
+			return c.json({ removed: await removeInactiveModels() });
+		} catch (error) {
+			if (error instanceof WorkflowBusyError) {
+				return c.json({ error: error.message }, 409);
+			}
 			return unavailable(c, error);
 		}
 	});

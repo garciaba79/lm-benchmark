@@ -18,7 +18,7 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 
 | Command | What it does | Options |
 | --- | --- | --- |
-| `pnpm models` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), including `publisher`, sorted by parameter size, then name, then file size. Listed models are active. Models that leave LM Studio stay stored and are marked inactive. An inactive model with no remaining data is removed. A successful save records `last_models_refresh`. | `--dry-run` |
+| `pnpm models` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), including `publisher`, sorted by parameter size, then name, then file size. Listed models are active. Models that leave LM Studio stay stored and are marked inactive. A models refresh does not delete them. A successful save records `last_models_refresh`. | `--dry-run` |
 | `pnpm scenarios` | Scans `scenarios/` for folders that contain `test.json`. Updates the single live scenario document for each id. | `--dry-run` |
 | `pnpm benchmark` | Loads one active model at a time, asks that scenario's questions in order, and replaces the result for each selected scenario + model pair. | `--dry-run`, `--scenario <id>` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation model saved in Settings. Run is incremental. `--force` starts a fresh evaluation. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
@@ -65,7 +65,7 @@ Benchmark and Evaluate each have two actions. They are not stored on documents. 
 | Run | Fill pairs that have no result. | Score models that have a result and are not already covered. |
 | Update | Replace every selected pair. | Discard the evaluation and score table for the selection, then score it again. |
 
-A scenario marked for deletion is skipped by benchmark and evaluate. `deleted_at` records the time on the scenario. Deleting a scenario hard-deletes its results, evaluations, scores, scenario stats, inference overrides, and pins. Reads that serve the app skip soft-deleted scenarios. When Settings has a retention period, purge removes marked scenarios older than that period. An empty retention keeps them until Purge all. Purge also drops the scenario from the shared root stats. Inactive models are removed only by a models refresh, and only when nothing still references the key.
+A scenario marked for deletion is skipped by benchmark and evaluate. `deleted_at` records the time on the scenario. Deleting a scenario hard-deletes its results, evaluations, scores, scenario stats, inference overrides, and pins, and drops that scenario from the shared root stats. Reads that serve the app skip soft-deleted scenarios. The questions are fields on the scenario document. `scenarios/` and `results/` stay on disk and are not changed by a delete. Settings stores retention in whole days. `0` keeps marked scenarios until the user removes them. A positive number is the age after which the API cleanup pass removes them. That pass also removes an inactive model when nothing still references its key. It starts once, five minutes after the API process starts.
 
 ## What one successful test stores
 

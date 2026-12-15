@@ -2,37 +2,30 @@
  * MongoDB scenario catalog.
  *
  * Question files stay in scenarios/. `pnpm scenarios` still scans those
- * files. A change to the questions, test, system prompt, or inference
- * inserts a new dated scenario document. That copy keeps the helper
- * summary and deleted_at, and it starts with no run of its own.
- * The newest date is current.
- * Category is the parent folder. An unchanged definition updates that
- * newest copy and leaves older copies in place. Markdown is not stored.
- * A missing catalog document is missing.
+ * files and updates the one live document for each id. A change to the
+ * questions, the system prompt, or the context size clears that scenario's
+ * results and the records that depend on them. The scenario document stays.
+ * Markdown is not stored. A missing catalog document is missing.
  */
 
 import { MetaName } from "../../shared/types/meta.js";
-import {
-	asScenarioMode,
-	asScenarioStatus,
-	ScenarioStatus,
-} from "../../shared/types/scenario.js";
+import { asScenarioStatus } from "../../shared/types/scenario.js";
 import { fileRunStorage } from "../services/storage/runFiles.js";
 import {
 	type CatalogWrite,
 	fileScenarioStorage,
 } from "../services/storage/scenarioFiles.js";
+import { wipeScenarioContent } from "./associated.js";
 import { getDb } from "./connection.js";
 import { findNewest, pickNewestBy, versionMillis } from "./current.js";
 import { insertNewDocument, replaceNamed } from "./documentId.js";
 import { isRecord, parseJson } from "./documents.js";
+import { contextSizeFrom, storedContextSize } from "./inferenceOverrides.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
 import { liveFilter, loadPurgedScenarioIds } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
 import {
-	definitionFrom,
 	resultCountsForScenario,
-	sameScenarioDefinition,
 	scenarioLabels,
 	stringList,
 } from "./snapshot.js";
@@ -45,14 +38,13 @@ type CatalogFields = {
 	description: string;
 	ready: boolean;
 	status: string;
-	mode: string;
 	last_run: string | null;
 	catalog: true;
 	position: number;
 	questions: string[];
 	test: unknown;
 	system_prompt: string | null;
-	inference: unknown;
+	context_size: number | null;
 };
 
 export async function readScenarioCatalog(): Promise<
@@ -156,6 +148,9 @@ export const mongoScenarioStorage = {
 		let changed = 0;
 		for (const [position, record] of records.entries()) {
 			const inputs = await fileRunStorage.loadInputs(record.scenario);
+			const contextSize = contextSizeFrom(
+				isRecord(inputs.inference) ? inputs.inference.context_length : null,
+			);
 			const replacement: CatalogFields = {
 				...record,
 				catalog: true,
@@ -163,9 +158,8 @@ export const mongoScenarioStorage = {
 				questions: inputs.questions,
 				test: inputs.testInfo,
 				system_prompt: inputs.systemText,
-				inference: inputs.inference,
+				context_size: contextSize,
 			};
-			const definition = definitionFrom(replacement);
 			const current = await findNewest(scenarios, {
 				scenario: record.scenario,
 			});
@@ -173,35 +167,32 @@ export const mongoScenarioStorage = {
 				continue;
 			}
 			const labels = scenarioLabels(record.scenario);
-			const stored = current
-				? definitionFrom({
-						questions: current.questions,
-						test: current.test,
-						system_prompt: current.system_prompt,
-						inference: current.inference,
-					})
-				: null;
-			if (!current || !stored || !sameScenarioDefinition(stored, definition)) {
-				if (current) {
-					changed += 1;
-				} else {
-					added += 1;
-				}
+			const content = {
+				questions: inputs.questions,
+				systemPrompt: inputs.systemText,
+				contextSize,
+			};
+			if (!current) {
+				added += 1;
 				await insertNewDocument(scenarios, {
-					...carriedFields(current),
 					...replacement,
 					...labels,
-					...(current ? { status: ScenarioStatus.None, last_run: null } : {}),
-					created: versionCreated(current?.created),
+					created: new Date().toISOString(),
 				});
 				continue;
 			}
-			if (surfaceChanged(current, replacement)) {
+			if (!sameContent(current, content)) {
+				changed += 1;
+				await wipeScenarioContent(record.scenario);
+			} else if (surfaceChanged(current, replacement)) {
 				changed += 1;
 			}
 			await scenarios.updateOne(
 				{ _id: current._id },
-				{ $set: { ...replacement, ...labels } },
+				{
+					$set: { ...replacement, ...labels },
+					$unset: { inference: "", mode: "" },
+				},
 			);
 		}
 		const ids = records.map((record) => record.scenario);
@@ -228,7 +219,12 @@ function catalogRecords(
 	json: string,
 ): Omit<
 	CatalogFields,
-	"catalog" | "position" | "questions" | "test" | "system_prompt" | "inference"
+	| "catalog"
+	| "position"
+	| "questions"
+	| "test"
+	| "system_prompt"
+	| "context_size"
 >[] {
 	const parsed = parseJson(json);
 	if (!Array.isArray(parsed)) {
@@ -249,7 +245,6 @@ function catalogRecords(
 			description: text(item.description),
 			ready: item.ready === true,
 			status: asScenarioStatus(item.status),
-			mode: asScenarioMode(item.mode),
 			last_run:
 				typeof item.last_run === "string" && item.last_run
 					? item.last_run
@@ -259,27 +254,27 @@ function catalogRecords(
 	return records;
 }
 
-function carriedFields(
-	document: Record<string, unknown> | null,
-): Record<string, unknown> {
-	if (!document) {
-		return {};
+function sameContent(
+	current: Record<string, unknown>,
+	next: {
+		questions: string[];
+		systemPrompt: string | null;
+		contextSize: number | null;
+	},
+): boolean {
+	const questions = stringList(current.questions) ?? [];
+	if (
+		questions.length !== next.questions.length ||
+		questions.some((question, index) => question !== next.questions[index])
+	) {
+		return false;
 	}
-	const carried: Record<string, unknown> = {};
-	for (const field of ["helper_summary", "deleted_at"] as const) {
-		if (field in document) {
-			carried[field] = document[field];
-		}
+	const prompt =
+		typeof current.system_prompt === "string" ? current.system_prompt : null;
+	if (prompt !== next.systemPrompt) {
+		return false;
 	}
-	return carried;
-}
-
-function versionCreated(current: unknown): string {
-	const created = new Date().toISOString();
-	if (typeof current === "string" && current === created) {
-		return new Date(Date.parse(created) + 1).toISOString();
-	}
-	return created;
+	return storedContextSize(current) === next.contextSize;
 }
 
 function surfaceChanged(
@@ -292,7 +287,6 @@ function surfaceChanged(
 		text(current.description) !== next.description ||
 		(current.ready === true) !== next.ready ||
 		(text(current.status) || "none") !== next.status ||
-		text(current.mode) !== next.mode ||
 		lastRun !== next.last_run
 	);
 }

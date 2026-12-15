@@ -227,7 +227,8 @@ export const BenchmarkPage = () => {
 		try {
 			const started = await startBenchmarkJob({
 				dryRun,
-				forceMode: mode,
+				// Page Update is service Run. Page Refresh is service Update.
+				action: mode === "refresh" ? "update" : "run",
 				scenarios: scenarioIds.length > 0 ? scenarioIds : undefined,
 				models: modelKeys.length > 0 ? modelKeys : undefined,
 			});

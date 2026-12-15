@@ -11,7 +11,7 @@ export class BenchmarkRequestError extends Error {
 
 export interface BenchmarkRunRequest {
 	dryRun: boolean;
-	forceMode: "update" | "refresh";
+	action: "run" | "update";
 	scenarios?: string[];
 	models?: string[];
 }
@@ -31,7 +31,7 @@ export const startBenchmarkJob = async (
 	const payload: Record<string, unknown> = {
 		type: "benchmark",
 		dryRun: request.dryRun,
-		forceMode: request.forceMode,
+		action: request.action,
 	};
 	if (request.scenarios && request.scenarios.length > 0) {
 		payload.scenarios = request.scenarios;

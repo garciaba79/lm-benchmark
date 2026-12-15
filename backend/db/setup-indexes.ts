@@ -5,33 +5,30 @@
  *   npx tsx backend/db/setup-indexes.ts
  *
  * Shapes follow the JSON the services already write. This script does not
- * read or migrate scenarios/ or results/.
+ * read or migrate scenarios/ or results/. It does not copy values from one
+ * collection onto another.
  *
- * results keeps every transcript. The unique key is scenario, model key,
- * and created. A new run inserts a document. evaluations keeps every
- * judge conversation. The unique key is scenario, judge model, and
- * updated. A service write stores result links and inserts a document.
- * scenarios, scores, and stats keep every dated copy. The newest date is
- * the current copy. Readers choose it. This script does not import the files.
- * Questions, test, system_prompt, inference, and per-scenario
- * helper_summary are fields on the scenario document. The catalog helper
- * and the latest hardware snapshot are meta documents named
- * scenarios_helper and hardware. Historic model lists are stored with the
- * scenario, not in a separate collection. Benchmark and evaluate write one
- * job document per run. Job indexes use state, type, and created.
- * settings stores one document named app. The unique key is name.
- * events stores console lines worth keeping. Live ticks are not written.
- * A dismissed event stays in the collection and is hidden from the console.
- * notifications stores one completion or failure row per real command.
- * A dry run does not write one. The user deletes a row.
- * Every document stores its UUID in `_id`. MongoDB's built-in `_id` index
- * is the unique lookup. A new insert sets `_id`. A replace keeps it.
+ * Each identity has one live document. Before a unique index is created,
+ * older documents for that identity are deleted and the latest date is kept.
+ * A result, evaluation, or score that is only a soft-deleted copy is removed.
+ * A scenario that is only soft-deleted stays, and the latest deleted copy is
+ * kept. Stats keep every dated copy. The unique key is scope, scenario, and
+ * run_time.
+ *
+ * Questions, the system prompt, and the context size live on the scenario
+ * document. The catalog helper and the latest hardware snapshot are meta
+ * documents named scenarios_helper and hardware. Benchmark and evaluate
+ * write one job document per run. settings stores one document named app.
+ * events stores console lines worth keeping. notifications stores one
+ * completion or failure row per real command.
+ * Every document stores its UUID in `_id`.
  */
 
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import type { Collection, IndexDescription } from "mongodb";
+import type { Collection, Document, IndexDescription } from "mongodb";
 import { config } from "../services/config.js";
+import { versionMillis } from "../services/import/dates.js";
 import { closeDb, getDb } from "./connection.js";
 
 export const collections = {
@@ -46,6 +43,8 @@ export const collections = {
 	notifications: "notifications",
 	meta: "meta",
 	settings: "settings",
+	inferenceOverrides: "inference_overrides",
+	pins: "pins",
 } as const;
 
 const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
@@ -60,12 +59,10 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 		name: collections.scenarios,
 		indexes: [
 			{
-				key: { scenario: 1, created: 1 },
+				key: { scenario: 1 },
 				unique: true,
 				name: "scenario_unique",
 			},
-			{ key: { scenario: 1 }, name: "scenario" },
-			{ key: { mode: 1 }, name: "mode" },
 			{ key: { status: 1 }, name: "status" },
 		],
 	},
@@ -73,7 +70,7 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 		name: collections.results,
 		indexes: [
 			{
-				key: { scenario: 1, key: 1, created: 1 },
+				key: { scenario: 1, key: 1 },
 				unique: true,
 				name: "scenario_model_unique",
 			},
@@ -95,9 +92,9 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 		name: collections.scores,
 		indexes: [
 			{
-				key: { scenario: 1, created: 1 },
+				key: { scenario: 1, judge_model: 1, provider: 1 },
 				unique: true,
-				name: "scenario_unique",
+				name: "scenario_model_unique",
 			},
 			{ key: { "models.key": 1 }, name: "model_key" },
 		],
@@ -106,10 +103,27 @@ const collectionIndexes: { name: string; indexes: IndexDescription[] }[] = [
 		name: collections.evaluations,
 		indexes: [
 			{
-				key: { scenario: 1, model: 1, updated: 1 },
+				key: { scenario: 1, model: 1, provider: 1 },
 				unique: true,
-				name: "scenario_judge_unique",
+				name: "scenario_model_unique",
 			},
+		],
+	},
+	{
+		name: collections.inferenceOverrides,
+		indexes: [
+			{
+				key: { scenario: 1, key: 1 },
+				unique: true,
+				name: "scenario_model_unique",
+			},
+		],
+	},
+	{
+		name: collections.pins,
+		indexes: [
+			{ key: { refKey: 1 }, unique: true, name: "ref_unique" },
+			{ key: { kind: 1 }, name: "kind" },
 		],
 	},
 	{
@@ -151,10 +165,39 @@ type ListedIndex = {
 	unique?: boolean;
 };
 
+const identityCollapse: {
+	name: string;
+	fields: string[];
+	/** Soft-deleted copies are not a live document. Drop the group when every copy is marked. */
+	dropMarked: boolean;
+}[] = [
+	{ name: collections.scenarios, fields: ["scenario"], dropMarked: false },
+	{ name: collections.results, fields: ["scenario", "key"], dropMarked: true },
+	{
+		name: collections.evaluations,
+		fields: ["scenario", "model", "provider"],
+		dropMarked: true,
+	},
+	{
+		name: collections.scores,
+		fields: ["scenario", "judge_model", "provider"],
+		dropMarked: true,
+	},
+];
+
 export async function ensureIndexes(): Promise<void> {
 	const db = await getDb();
 	for (const spec of collectionIndexes) {
 		await ensureCollection(spec.name);
+	}
+	for (const spec of identityCollapse) {
+		await collapseIdentity(
+			db.collection(spec.name),
+			spec.fields,
+			spec.dropMarked,
+		);
+	}
+	for (const spec of collectionIndexes) {
 		await syncIndexes(db.collection(spec.name), spec.indexes);
 	}
 }
@@ -211,6 +254,81 @@ function sameIndex(index: ListedIndex, spec: IndexDescription): boolean {
 		JSON.stringify(index.key ?? null) === JSON.stringify(specKey) &&
 		Boolean(index.unique) === Boolean(spec.unique)
 	);
+}
+
+async function collapseIdentity(
+	collection: Collection,
+	fields: readonly string[],
+	dropMarked: boolean,
+): Promise<void> {
+	const documents = await collection.find({}).toArray();
+	const groups = new Map<string, Document[]>();
+	for (const document of documents) {
+		const id = fields.map((field) => String(document[field] ?? "")).join("\0");
+		const group = groups.get(id) ?? [];
+		group.push(document);
+		groups.set(id, group);
+	}
+	const remove: Document["_id"][] = [];
+	for (const group of groups.values()) {
+		if (group.length < 2) {
+			continue;
+		}
+		if (dropMarked && group.every((document) => markedDeleted(document))) {
+			for (const document of group) {
+				remove.push(document._id);
+			}
+			continue;
+		}
+		const ranked = group
+			.filter((document) => !dropMarked || !markedDeleted(document))
+			.sort(compareKeep);
+		const keeper = ranked[ranked.length - 1];
+		if (!keeper) {
+			continue;
+		}
+		for (const document of group) {
+			if (document._id !== keeper._id) {
+				remove.push(document._id);
+			}
+		}
+	}
+	if (remove.length > 0) {
+		await collection.deleteMany({ _id: { $in: remove } });
+	}
+}
+
+function compareKeep(left: Document, right: Document): number {
+	const leftRank = keepRank(left);
+	const rightRank = keepRank(right);
+	for (let index = 0; index < leftRank.length; index += 1) {
+		const a = leftRank[index] ?? 0;
+		const b = rightRank[index] ?? 0;
+		if (a < b) {
+			return -1;
+		}
+		if (a > b) {
+			return 1;
+		}
+	}
+	const leftId = String(left._id ?? "");
+	const rightId = String(right._id ?? "");
+	if (leftId < rightId) {
+		return -1;
+	}
+	if (leftId > rightId) {
+		return 1;
+	}
+	return 0;
+}
+
+function keepRank(document: Document): number[] {
+	const authored = document.source === "file" ? 0 : 1;
+	return [versionMillis(document), authored];
+}
+
+function markedDeleted(document: Document): boolean {
+	return typeof document.deleted_at === "string" && document.deleted_at !== "";
 }
 
 function loadLocalEnv(): void {

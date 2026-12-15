@@ -61,6 +61,10 @@ export {
 	eventLevels,
 	eventSources,
 } from "./event.js";
+export type {
+	InferenceOverrideDocument,
+	InferenceValue,
+} from "./inferenceOverride.js";
 export {
 	type CancelReason,
 	cancelReasons,
@@ -95,6 +99,8 @@ export type {
 	NotificationLevel,
 } from "./notification.js";
 export { notificationLevels } from "./notification.js";
+export type { PinDocument, PinKind, PinRef } from "./pin.js";
+export { pinKinds, pinRefKey } from "./pin.js";
 export type {
 	ResultDocument,
 	TranscriptMessage,

@@ -2,7 +2,7 @@
 
 Collections and indexes are created by `backend/db/setup-indexes.ts`. The connection helper is `backend/db/connection.ts`. Data rules are in [data-and-behavior.md](data-and-behavior.md).
 
-The index script is updated with the app. Until that change lands, the script still allows dated copies. The table below is the target.
+The index script matches the table below.
 
 ## Connection
 

@@ -12,6 +12,7 @@
 import { MetaName } from "../../shared/types/meta.js";
 import type { PurgeScope } from "../../shared/types/scenarioView.js";
 import { assertWorkflowIdle } from "../services/process/busy.js";
+import { detachRootStats, removeScenarioData } from "./associated.js";
 import { getDb } from "./connection.js";
 import { replaceNamed } from "./documentId.js";
 import { ensureSettingsDocument } from "./settings/store.js";
@@ -33,8 +34,6 @@ export function liveFilter(
 }
 
 const purgedName = MetaName.PurgedScenarios;
-const inferenceOverrides = "inference_overrides";
-const pins = "pins";
 
 export async function retentionDays(): Promise<number> {
 	const settings = await ensureSettingsDocument();
@@ -96,7 +95,7 @@ export async function markScenario(scenarioId: string): Promise<boolean> {
 	await scenarios.updateMany(unmarkedQuery(scenarioId), {
 		$set: { deleted_at: stamp },
 	});
-	await deleteScenarioData(db, scenarioId);
+	await removeScenarioData(scenarioId, true);
 	await detachRootStats(db, new Set([scenarioId]));
 	return true;
 }
@@ -143,7 +142,7 @@ export async function purgeMarked(
 		if (left !== 0) {
 			continue;
 		}
-		await deleteScenarioData(db, id);
+		await removeScenarioData(id, true);
 		finished.push(id);
 		if (!purged.has(id)) {
 			purged.add(id);
@@ -230,8 +229,6 @@ function compareText(left: string, right: string): number {
 	return 0;
 }
 
-type Database = Awaited<ReturnType<typeof getDb>>;
-
 function stringIds(values: readonly unknown[]): string[] {
 	const ids: string[] = [];
 	for (const value of values) {
@@ -240,64 +237,4 @@ function stringIds(values: readonly unknown[]): string[] {
 		}
 	}
 	return ids;
-}
-
-async function deleteScenarioData(
-	db: Database,
-	scenarioId: string,
-): Promise<void> {
-	const filter = { scenario: scenarioId };
-	const names = [
-		collections.results,
-		collections.evaluations,
-		collections.scores,
-		inferenceOverrides,
-	];
-	for (const name of names) {
-		await db.collection(name).deleteMany(filter);
-	}
-	await db.collection(collections.stats).deleteMany({
-		scenario: scenarioId,
-		scope: { $ne: "root" },
-	});
-	await db.collection(pins).deleteMany({
-		$or: [{ scenario: scenarioId }, { "ref.scenario": scenarioId }],
-	});
-}
-
-async function detachRootStats(db: Database, ids: Set<string>): Promise<void> {
-	const documents = await db
-		.collection(collections.stats)
-		.find({ scope: "root" })
-		.toArray();
-	for (const document of documents) {
-		if (!Array.isArray(document.models)) {
-			continue;
-		}
-		let changed = false;
-		const models = [];
-		for (const row of document.models) {
-			if (!row || typeof row !== "object" || !Array.isArray(row.scenarios)) {
-				models.push(row);
-				continue;
-			}
-			const scenarios = row.scenarios.filter(
-				(id: unknown) => typeof id !== "string" || !ids.has(id),
-			);
-			if (scenarios.length === row.scenarios.length) {
-				models.push(row);
-				continue;
-			}
-			changed = true;
-			if (scenarios.length === 0) {
-				continue;
-			}
-			models.push({ ...row, scenarios });
-		}
-		if (changed) {
-			await db
-				.collection(collections.stats)
-				.updateOne({ _id: document._id }, { $set: { models } });
-		}
-	}
 }

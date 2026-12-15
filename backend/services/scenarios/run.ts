@@ -78,7 +78,6 @@ export async function execute(
 	);
 	log(messages.scenarios.wroteJson(records.length));
 	await writeHelperSummary(records, log);
-	log(messages.scenarios.defaultMode(config.defaultMode));
 	return written;
 }
 

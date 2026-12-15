@@ -4,7 +4,7 @@ Instructions for a coding agent. Run commands from the repo root.
 
 The working app is the TypeScript shells and services. A shell in `backend/shell/` parses arguments and calls a service `run(options)`. The service writes MongoDB through `backend/db/`. MongoDB is the source of truth. A missing document is missing. The scenario document holds the questions. `pnpm scenarios` updates the single live document for each scenario id. Import inserts a missing scenario and does not replace one that is already stored.
 
-`documentation/data-and-behavior.md` is the target behavior. The shells still contain the older versioned writes until `plan/design/view-changes-agent.md` is implemented. Follow that data document for the change. After the shells match it, a disagreement means the shell wins and the doc is updated. The previous Python app remains on the `main` branch and in git history.
+`documentation/data-and-behavior.md` is the data and behavior contract. The shells follow it. When a shell and that document disagree, the shell wins and the document is updated. The previous Python app remains on the `main` branch and in git history.
 
 `documentation/lm-benchmark.md` is a briefing for models outside the repo. `documentation/data-and-behavior.md` is the data and behavior contract. This file is how to change the code.
 
@@ -67,8 +67,8 @@ Root scripts (run from repository root). Frontend scripts are `dev`, `build`, an
 | --- | --- |
 | `pnpm models` | Stores LLMs currently in LM Studio (`type` `llm` only). Listed = `active: true`. Models that leave stay with `active: false`. `--dry-run` writes nothing. |
 | `pnpm scenarios` | Reads question files and updates the single live scenario document for each id. `--dry-run` writes nothing. |
-| `pnpm benchmark` | Loads one model at a time and asks the questions. Run fills missing results. Update replaces the selected pairs. Flags: `--dry-run`, `--scenario`. |
-| `pnpm evaluate` | Sends transcripts to the evaluation model saved in Settings. Run is incremental. `--force` is Update. Flags: `--scenario`, `--force`, `--dry-run`, `--batch-size`. |
+| `pnpm benchmark` | Loads one model at a time and asks the questions. Run fills missing results. Update replaces the selected pairs. Flags: `--dry-run`, `--update`, `--scenario`, `--model`. |
+| `pnpm evaluate` | Sends transcripts to the evaluation model saved in Settings. Run is incremental. `--force` is Update. Flags: `--scenario`, `--model`, `--force`, `--dry-run`, `--batch-size`. |
 | `pnpm import-data` | Inserts copies from `scenarios/` and `results/`. Does not read `archive/`. Does not replace existing documents. `--dry-run` writes nothing. |
 | `pnpm api` | Serves settings, `GET /api/events/stream`, and job start/cancel on `127.0.0.1:8787`. Public settings snapshot only (no keys). |
 

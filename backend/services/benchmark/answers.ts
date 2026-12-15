@@ -20,7 +20,7 @@ export async function answerQuestions(
 	questions: readonly string[],
 	systemPrompt: string | null,
 	inference: LooseRecord,
-	contextLength: number,
+	contextLength: number | null,
 	peakRamGb: number | null,
 ): Promise<AnswerResult> {
 	const messages: ChatMessage[] = [];
@@ -86,7 +86,7 @@ type ParsedReply = {
 function parseReply(
 	response: unknown,
 	elapsed: number,
-	contextLength: number,
+	contextLength: number | null,
 ): ParsedReply {
 	const record = isRecord(response) ? response : {};
 	const choice = Array.isArray(record.choices) ? record.choices[0] : undefined;

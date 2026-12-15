@@ -2,6 +2,14 @@
 
 ## 2026-12-15
 
+### One document per run
+
+Benchmark and Evaluate use Run and Update. Run fills a missing result, or scores a model whose result link still matches `scenario`, `key`, and `created` for the current evaluation model. Update replaces the selection. `pnpm benchmark --update` is Update. `pnpm evaluate --force` is Update. Both shells take repeated `--scenario` and `--model`. An empty selection means every eligible row.
+
+A successful benchmark removes the previous result for that pair, inserts the new result, then clears that model's evaluation coverage. A failed unit leaves the previous result, evaluation, and score table. A successful evaluation removes the previous conversation and score table for that scenario, provider, and judge, then inserts the replacements. The Benchmark page still labels these actions Update and Refresh. Update starts Run. Refresh starts Update.
+
+`pnpm import-data` reads `scenarios/` and `results/` only. When those files contain more than one document for an identity, the latest date is kept. A document already stored is left in place. An imported scenario stores `context_size` and does not store the old inference object. The index script deletes older duplicates before it creates a unique index.
+
 ### Cleanup and settings
 
 The API schedules one cleanup pass five minutes after it starts listening. The delay is `maintenanceDelayMs` in `backend/services/config.ts`. The pass waits until no workflow is running, then removes deleted scenarios older than the retention and inactive models that nothing references. Retention `0` skips the scenario removal. A count of zero is quiet. A failure is written to the console and the pass does not repeat until the API starts again. A models refresh no longer deletes inactive models.

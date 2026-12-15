@@ -1,4 +1,4 @@
-import { errorText } from "../utils.js";
+import { reasonText } from "../utils.js";
 import { modelsFromPayload } from "./catalog.js";
 import type { RawModel } from "./types.js";
 
@@ -21,7 +21,7 @@ export async function fetchLmModels(
 			signal: AbortSignal.timeout(requestTimeoutMs),
 		});
 	} catch (error) {
-		throw new Error(fetchError(error));
+		throw new Error(`${url}: ${fetchError(error)}`);
 	}
 	if (!response.ok) {
 		throw new Error(
@@ -41,8 +41,5 @@ function fetchError(error: unknown): string {
 	if (error instanceof Error && error.name === "TimeoutError") {
 		return "timed out after 30 seconds";
 	}
-	if (error instanceof Error && error.cause instanceof Error) {
-		return error.cause.message;
-	}
-	return errorText(error);
+	return reasonText(error);
 }

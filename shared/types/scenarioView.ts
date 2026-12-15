@@ -59,6 +59,8 @@ export interface ScenarioDraft {
 	systemPrompt: string;
 	questions: string[];
 	inference: Record<string, string | number> | null;
+	/** Omitted leaves the stored context size unchanged. Null clears it. */
+	contextSize?: number | null;
 }
 
 export type InferenceControl = "number" | "text";

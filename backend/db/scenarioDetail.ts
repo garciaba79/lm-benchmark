@@ -6,22 +6,19 @@
  */
 
 import type { Document } from "mongodb";
-import {
-	type ScenarioDocument,
-	ScenarioStatus,
-} from "../../shared/types/scenario.js";
+import type { ScenarioDocument } from "../../shared/types/scenario.js";
 import type {
 	ScenarioDetail,
 	ScenarioDraft,
 } from "../../shared/types/scenarioView.js";
 import { messages } from "../services/messages.js";
 import { assertWorkflowIdle } from "../services/process/busy.js";
+import { wipeScenarioContent } from "./associated.js";
 import { getDb } from "./connection.js";
 import { versionMillis } from "./current.js";
-import { insertNewDocument } from "./documentId.js";
 import { isRecord } from "./documents.js";
+import { storedContextSize } from "./inferenceOverrides.js";
 import { liveFilter, retentionDays } from "./scenarioDeletion.js";
-import { syncScenarioFolder } from "./scenarioFolder.js";
 import { describeInference } from "./scenarioViews.js";
 import { collections } from "./setup-indexes.js";
 
@@ -64,40 +61,65 @@ export async function saveScenarioDraft(
 		return null;
 	}
 	const prompt = draft.systemPrompt.trim();
-	const synced = syncScenarioFolder(scenarioId, {
-		name: draft.name,
-		description: draft.description,
-		systemPrompt: prompt,
-		questions: draft.questions,
-		inference: draft.inference,
-	});
-	const questions = synced
-		? synced.questions
-		: draft.questions.map((question) => question.trim());
-	const storedSystem = synced ? synced.systemPrompt : prompt || null;
-	const storedInference = synced ? synced.inference : draft.inference;
-	const test = synced
-		? synced.test
-		: nextTest(current.test, draft.name, draft.description, prompt);
-	const fields = {
+	const questions = draft.questions.map((question) => question.trim());
+	const storedSystem = prompt || null;
+	const test = nextTest(current.test, draft.name, draft.description, prompt);
+	const contextSize =
+		draft.contextSize !== undefined
+			? draft.contextSize
+			: storedContextSize(current);
+	const fields: Record<string, unknown> = {
 		name: draft.name,
 		description: draft.description,
 		questions,
 		test,
 		system_prompt: storedSystem,
-		inference: storedInference,
+		context_size: contextSize,
 	};
-	const db = await getDb();
-	const scenarios = db.collection(collections.scenarios);
-	if (await versionIsUsed(scenarioId, current.created)) {
-		await insertNewDocument(scenarios, nextCopy(current, scenarioId, fields));
-	} else {
-		await scenarios.updateOne(
-			{ _id: current._id as unknown as Document["_id"] },
-			{ $set: fields },
-		);
+	if (
+		contentChanged(current, {
+			questions,
+			systemPrompt: storedSystem,
+			contextSize,
+		})
+	) {
+		await wipeScenarioContent(scenarioId);
 	}
+	const db = await getDb();
+	await db
+		.collection(collections.scenarios)
+		.updateOne(
+			{ _id: current._id as unknown as Document["_id"] },
+			{ $set: fields, $unset: { inference: "", mode: "" } },
+		);
 	return getScenarioDetail(scenarioId);
+}
+
+function contentChanged(
+	current: ScenarioDocument,
+	next: {
+		questions: string[];
+		systemPrompt: string | null;
+		contextSize: number | null;
+	},
+): boolean {
+	const questions = Array.isArray(current.questions) ? current.questions : [];
+	if (
+		questions.length !== next.questions.length ||
+		questions.some(
+			(question, index) => question.trim() !== next.questions[index],
+		)
+	) {
+		return true;
+	}
+	const prompt =
+		typeof current.system_prompt === "string" && current.system_prompt.trim()
+			? current.system_prompt.trim()
+			: null;
+	if (prompt !== next.systemPrompt) {
+		return true;
+	}
+	return storedContextSize(current) !== next.contextSize;
 }
 
 async function liveCopies(scenarioId: string): Promise<ScenarioDocument[]> {
@@ -213,8 +235,12 @@ function parseDraft(body: unknown): ScenarioDraft | null {
 		}
 		questions.push(question);
 	}
-	const inference = cleanInference(body.inference);
+	const inference = cleanInference("inference" in body ? body.inference : null);
 	if (inference === undefined) {
+		return null;
+	}
+	const contextSize = readContextSize(body);
+	if (contextSize === undefined && "contextSize" in body) {
 		return null;
 	}
 	return {
@@ -222,8 +248,28 @@ function parseDraft(body: unknown): ScenarioDraft | null {
 		description: body.description.trim(),
 		systemPrompt: body.systemPrompt,
 		questions,
-		inference,
+		inference: inference ?? {},
+		...(contextSize !== undefined ? { contextSize } : {}),
 	};
+}
+
+function readContextSize(
+	body: Record<string, unknown>,
+): number | null | undefined {
+	if (!("contextSize" in body)) {
+		return undefined;
+	}
+	if (body.contextSize === null) {
+		return null;
+	}
+	if (
+		typeof body.contextSize === "number" &&
+		Number.isFinite(body.contextSize) &&
+		body.contextSize > 0
+	) {
+		return body.contextSize;
+	}
+	return undefined;
 }
 
 function cleanInference(
@@ -281,40 +327,4 @@ function copyMillis(document: ScenarioDocument): number {
 		created: document.created,
 		last_run: document.last_run,
 	});
-}
-
-function nextCopy(
-	current: ScenarioDocument,
-	scenarioId: string,
-	fields: Record<string, unknown>,
-): Record<string, unknown> {
-	const document: Record<string, unknown> = {
-		scenario: scenarioId,
-		ready: current.ready,
-		status: ScenarioStatus.None,
-		mode: current.mode,
-		last_run: null,
-		created: nextCreated(current.created),
-		category: current.category,
-		scenario_name: current.scenario_name,
-		catalog: current.catalog,
-		...fields,
-	};
-	if (current.position !== undefined) {
-		document.position = current.position;
-	}
-	if (current.helper_summary !== undefined) {
-		document.helper_summary = current.helper_summary;
-	}
-	return document;
-}
-
-function nextCreated(current: string): string {
-	const now = Date.now();
-	const currentMillis = Date.parse(current);
-	const millis =
-		Number.isFinite(currentMillis) && currentMillis >= now
-			? currentMillis + 1
-			: now;
-	return new Date(millis).toISOString();
 }

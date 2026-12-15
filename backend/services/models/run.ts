@@ -10,7 +10,7 @@ import {
 	startJob,
 } from "../process/job.js";
 import { activateSettings } from "../settings/runtime.js";
-import { errorText } from "../utils.js";
+import { errorText, reasonText } from "../utils.js";
 import { buildActiveModels } from "./catalog.js";
 import { fetchLmModels } from "./fetchModels.js";
 import type { RawModel } from "./types.js";
@@ -74,8 +74,7 @@ async function refreshModels(
 	try {
 		raw = await fetchLmModels(url, token);
 	} catch (error) {
-		log(messages.models.fetchFailed(errorText(error)));
-		throw error;
+		throw new Error(messages.models.fetchFailed(reasonText(error)));
 	}
 	if (control.aborted()) {
 		return { kind: "interrupted", saved: null };

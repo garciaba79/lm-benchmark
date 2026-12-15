@@ -20,14 +20,14 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 | --- | --- | --- |
 | `pnpm models` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), including `publisher`, sorted by parameter size, then name, then file size. Listed models are active. Models that leave LM Studio stay stored and are marked inactive. A models refresh does not delete them. A successful save records `last_models_refresh`. | `--dry-run` |
 | `pnpm scenarios` | Scans `scenarios/` for folders that contain `test.json`. Updates the single live scenario document for each id. | `--dry-run` |
-| `pnpm benchmark` | Loads one active model at a time, asks that scenario's questions in order, and replaces the result for each selected scenario + model pair. | `--dry-run`, `--scenario <id>` |
-| `pnpm evaluate` | Sends stored transcripts to the evaluation model saved in Settings. Run is incremental. `--force` starts a fresh evaluation. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
+| `pnpm benchmark` | Loads one active model at a time and asks that scenario's questions in order. Run fills missing results. `--update` replaces the selected pairs. | `--dry-run`, `--update`, `--scenario <id>`, `--model <key>` |
+| `pnpm evaluate` | Sends stored transcripts to the evaluation model saved in Settings. Run is incremental. `--force` is Update. `--model` limits the scored models. | `--dry-run`, `--scenario <id>`, `--model <key>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | Inserts copies from `scenarios/` and `results/`. Does not read `archive/`. Does not replace documents already stored. | `--dry-run` |
 | `pnpm api` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
 
-An unknown option exits 1. `--scenario` and `--batch-size` need a value. `--batch-size` is a whole number of at least 1. A missing scenario id exits 1.
+An unknown option exits 1. `--scenario`, `--model`, and `--batch-size` need a value. Repeat `--scenario` or `--model` to name more than one. `--batch-size` is a whole number of at least 1. A missing scenario id or model key exits 1.
 
 The Benchmark page uses the same service. `POST /api/jobs` with `type` `benchmark` accepts `dryRun`, `action` (`run` or `update`), a `scenarios` array, and a `models` array of active model keys. Leave a list out, or send an empty list, to include every non-deleted scenario or every active model. `run` skips pairs that already have a result. `update` replaces every pair. A missing id fails the job. `GET /api/benchmark/catalog` reads the scenarios that are not marked for deletion and the active models. It does not call LM Studio. Each scenario row says whether it has a result and gives the time of the newest result.
 

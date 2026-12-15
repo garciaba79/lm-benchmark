@@ -2,18 +2,16 @@ import type { ScenarioEntry, ScenarioWork } from "./types.js";
 
 export function selectWork(
 	scenarios: readonly ScenarioEntry[],
-	forceMode: string | null,
-	defaultMode: string,
+	action: "run" | "update",
 	hasResult: (scenarioId: string) => boolean,
 	load: (scenarioId: string) => ScenarioWork | null,
 ): ScenarioWork[] {
 	const work: ScenarioWork[] = [];
 	for (const scenario of scenarios) {
-		const mode = forceMode || scenario.mode || defaultMode;
-		if (mode === "none" || !scenario.ready) {
+		if (!scenario.ready) {
 			continue;
 		}
-		if (mode === "update" && hasResult(scenario.scenario)) {
+		if (action === "run" && hasResult(scenario.scenario)) {
 			continue;
 		}
 		const item = load(scenario.scenario);

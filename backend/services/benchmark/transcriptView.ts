@@ -70,7 +70,7 @@ export function transcriptRecord(
 	scenarioId: string,
 	testInfo: LooseRecord,
 	created: string,
-	contextLength: number,
+	contextLength: number | null,
 	systemPrompt: string | null,
 	turns: readonly { user: string; assistant: string; statsLine: string }[],
 	snapshot?: {
@@ -115,7 +115,7 @@ export function modelStatRecord(
 	model: LooseRecord,
 	modelKey: string,
 	contextLabel: string,
-	contextLength: number,
+	contextLength: number | null,
 	avgTps: number,
 	totalSeconds: number,
 	questionTimes: number[],

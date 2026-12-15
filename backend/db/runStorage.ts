@@ -1,17 +1,11 @@
 /**
  * MongoDB results, stats, and hardware.
  *
- * A unit is written only after the service has a complete transcript.
- * The transcript document is written last, so a failed unit does not
- * become an existing result. Markdown is rebuilt from the stored JSON.
- *
- * Results, stats, and scenarios keep every dated copy. Readers use the
- * newest date. A new transcript is inserted for its own created time and
- * does not replace an older result. The document stores the model
- * snapshot, the inference settings that were used, and the scenario
- * version or the questions from that run. Stats and scenario fields that
- * are not a new scenario version update the newest copy and leave older
- * copies in place. A missing document is missing.
+ * A unit is stored only after the transcript is complete. The previous
+ * result for that scenario and model is removed, then the new result is
+ * inserted. A failed unit never reaches this write, so the previous result
+ * stays. The document stores the model snapshot and the inference settings
+ * that were sent. Stats keep dated copies. A missing document is missing.
  */
 
 import { MetaName } from "../../shared/types/meta.js";
@@ -24,6 +18,7 @@ import {
 import type { ScenarioStatsFile } from "../services/benchmark/types.js";
 import { messages } from "../services/messages.js";
 import type { RunStorage } from "../services/storage/runFiles.js";
+import { clearModelCoverage } from "./associated.js";
 import { getDb } from "./connection.js";
 import {
 	findNewest,
@@ -33,6 +28,7 @@ import {
 } from "./current.js";
 import { insertNewDocument, replaceNamed } from "./documentId.js";
 import { isRecord, parseJson, withoutInternal } from "./documents.js";
+import { storedContextSize } from "./inferenceOverrides.js";
 import { hasModelDocuments, loadModelDocuments } from "./modelsStorage.js";
 import { liveFilter, markedScenarioIds } from "./scenarioDeletion.js";
 import { readScenarioCatalog } from "./scenarioStorage.js";
@@ -155,11 +151,15 @@ export const mongoRunStorage: RunStorage = {
 		return {
 			questions,
 			testInfo: scenario.test ?? null,
-			inference: scenario.inference ?? null,
+			inference: null,
 			systemText:
 				typeof scenario.system_prompt === "string"
 					? scenario.system_prompt
 					: null,
+			contextSize: storedContextSize({
+				context_size: scenario.context_size,
+				inference: scenario.inference,
+			}),
 			scenarioVersion: created ? { scenario: scenarioId, created } : null,
 		};
 	},
@@ -302,6 +302,10 @@ export const mongoRunStorage: RunStorage = {
 					inference: scenarioRecord?.inference ?? null,
 				};
 		assertScenarioCapture(scenarioVersion, questions);
+		await db.collection(collections.results).deleteMany({
+			scenario: scenarioId,
+			key: transcriptRecord.key,
+		});
 		await insertNewDocument(db.collection(collections.results), {
 			...withoutInternal(transcriptRecord),
 			scenario: scenarioId,
@@ -320,6 +324,7 @@ export const mongoRunStorage: RunStorage = {
 			file: transcript.name.replace(/\.json$/, ".md"),
 			finished_ms: Date.now(),
 		});
+		await clearModelCoverage(scenarioId, transcriptRecord.key);
 	},
 	async saveHistoricModels(scenarioId, json) {
 		const parsed = parseJson(json);

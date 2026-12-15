@@ -18,8 +18,6 @@ import { findActive } from "../process/job.js";
 import { errorText } from "../utils.js";
 
 const retryMs = 30_000;
-const inferenceOverrides = "inference_overrides";
-const pins = "pins";
 
 type Database = Awaited<ReturnType<typeof getDb>>;
 
@@ -136,8 +134,8 @@ async function modelIsReferenced(db: Database, key: string): Promise<boolean> {
 			projection,
 		),
 		db.collection(collections.stats).findOne({ "models.key": key }, projection),
-		db.collection(inferenceOverrides).findOne({ key }, projection),
-		db.collection(pins).findOne(
+		db.collection(collections.inferenceOverrides).findOne({ key }, projection),
+		db.collection(collections.pins).findOne(
 			{
 				$or: [{ key }, { "ref.key": key }],
 			},

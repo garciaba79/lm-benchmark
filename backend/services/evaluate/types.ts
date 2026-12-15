@@ -5,6 +5,8 @@ export type EvaluateOptions = {
 	dryRun?: boolean;
 	force?: boolean;
 	scenario?: string;
+	/** Active model keys. Omit to score every active model that has a result. */
+	models?: string[];
 	batchSize?: number;
 };
 

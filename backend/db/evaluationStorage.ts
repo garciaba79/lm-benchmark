@@ -2,11 +2,11 @@
  * MongoDB scores and judge conversations.
  *
  * saveFiles parses the finished batch and writes complete documents.
- * A judge conversation is inserted only when it references the result
- * snapshots it scored. The score table is inserted for its own time.
- * Readers use the newest date. Older copies stay in place. A missing
- * document is missing. The judge instructions stay in
- * documentation/instructions.md.
+ * The previous evaluation and score for that scenario, provider, and
+ * judge model are removed first, then the new documents are inserted.
+ * A model is covered only when that score's result link matches
+ * scenario, key, and created. A missing document is missing. The judge
+ * instructions stay in documentation/instructions.md.
  */
 
 import {
@@ -21,6 +21,7 @@ import {
 	conversationMarkdown,
 	resultsMarkdown,
 } from "../services/evaluate/view.js";
+import { pickNewest } from "../services/import/dates.js";
 import type {
 	EvaluationFile,
 	EvaluationJsonInfo,
@@ -43,12 +44,7 @@ import {
 } from "./runStorage.js";
 import { liveFilter, markedScenarioIds } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
-import {
-	evaluatedKeys,
-	type ResultRef,
-	scenarioLabels,
-	scenarioVersionFrom,
-} from "./snapshot.js";
+import { evaluatedKeys, type ResultRef, scenarioLabels } from "./snapshot.js";
 
 const sideNames = new Set([
 	"results.json",
@@ -99,8 +95,8 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 	async exists(directory, name) {
 		return mongoExists(scenarioIdFrom(directory), name);
 	},
-	async readJson(directory, name) {
-		return readStoredJson(scenarioIdFrom(directory), name);
+	async readJson(directory, name, judge) {
+		return readStoredJson(scenarioIdFrom(directory), name, judge);
 	},
 	async readText(directory, name) {
 		return readStoredText(scenarioIdFrom(directory), name);
@@ -132,8 +128,8 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 		listed.sort((left, right) => compareText(left.name, right.name));
 		return listed;
 	},
-	async coveredKeys(directory, keys) {
-		return coveredResultKeys(scenarioIdFrom(directory), keys);
+	async coveredKeys(directory, keys, judge) {
+		return coveredResultKeys(scenarioIdFrom(directory), keys, judge);
 	},
 	async saveFiles(directory, files) {
 		const id = scenarioIdFrom(directory);
@@ -153,21 +149,41 @@ export const mongoEvaluationStorage: EvaluationStorage = {
 				},
 			);
 		}
+		const judgeModel =
+			parsed.conversation?.model || text(parsed.scores.judge_model);
+		const provider =
+			text(parsed.conversation?.record.provider) ||
+			text(parsed.scores.provider);
+		if (judgeModel) {
+			await db
+				.collection(collections.evaluations)
+				.deleteMany(judgeFilter(id, "model", judgeModel, provider));
+			await db
+				.collection(collections.scores)
+				.deleteMany(judgeFilter(id, "judge_model", judgeModel, provider));
+		}
 		if (parsed.conversation) {
 			const updated = Date.now();
+			const record = { ...parsed.conversation.record };
+			delete record.deleted_at;
 			await insertNewDocument(db.collection(collections.evaluations), {
-				...parsed.conversation.record,
+				...record,
 				scenario: id,
 				model: parsed.conversation.model,
+				provider,
 				file: parsed.conversation.file,
 				updated,
 				created: new Date(updated).toISOString(),
 				results,
 			});
 		}
+		const scores = { ...parsed.scores };
+		delete scores.deleted_at;
 		await insertNewDocument(db.collection(collections.scores), {
-			...parsed.scores,
+			...scores,
 			scenario: id,
+			...(judgeModel ? { judge_model: judgeModel } : {}),
+			provider,
 			created: new Date().toISOString(),
 			...(results.length > 0 ? { results } : {}),
 		});
@@ -221,6 +237,7 @@ async function mongoExists(scenarioId: string, name: string): Promise<boolean> {
 async function readStoredJson(
 	scenarioId: string,
 	name: string,
+	judge?: JudgeRef,
 ): Promise<unknown> {
 	if (name === "models.json") {
 		const models = await readHistoricForScenario(scenarioId);
@@ -240,17 +257,32 @@ async function readStoredJson(
 		return body;
 	}
 	if (name === "results.json") {
-		const document = await findNewest(
-			db.collection(collections.scores),
-			liveFilter({ scenario: scenarioId }),
-		);
+		const document = judge
+			? await findJudgeDocument(
+					collections.scores,
+					scenarioId,
+					"judge_model",
+					judge,
+				)
+			: await findNewest(
+					db.collection(collections.scores),
+					liveFilter({ scenario: scenarioId }),
+				);
 		return document ? withoutInternal(document) : null;
 	}
 	if (name.startsWith("evaluation-") && name.endsWith(".json")) {
-		const document = await findNewest(
-			db.collection(collections.evaluations),
-			liveFilter({ scenario: scenarioId, file: name }),
-		);
+		const document = judge
+			? await findJudgeDocument(
+					collections.evaluations,
+					scenarioId,
+					"model",
+					judge,
+					{ file: name },
+				)
+			: await findNewest(
+					db.collection(collections.evaluations),
+					liveFilter({ scenario: scenarioId, file: name }),
+				);
 		if (!document) {
 			return null;
 		}
@@ -307,19 +339,23 @@ async function readStoredText(
 	return null;
 }
 
+type JudgeRef = { model: string; provider: string };
+
 async function coveredResultKeys(
 	scenarioId: string,
 	keys: readonly string[],
+	judge: JudgeRef,
 ): Promise<string[]> {
-	const db = await getDb();
-	const score = await findNewest(
-		db.collection(collections.scores),
-		liveFilter({ scenario: scenarioId }),
+	const score = await findJudgeDocument(
+		collections.scores,
+		scenarioId,
+		"judge_model",
+		judge,
 	);
-	if (!score) {
+	if (!score || !Array.isArray(score.results)) {
 		return [];
 	}
-	const links = Array.isArray(score.results) ? score.results : null;
+	const db = await getDb();
 	const covered: string[] = [];
 	for (const key of keys) {
 		const result = await findNewest(
@@ -331,24 +367,63 @@ async function coveredResultKeys(
 		if (!created) {
 			continue;
 		}
-		if (links) {
-			const linked = links.some(
-				(link) =>
-					isRecord(link) &&
-					link.scenario === scenarioId &&
-					link.key === key &&
-					link.created === created,
-			);
-			if (linked) {
-				covered.push(key);
-			}
-			continue;
-		}
-		if (!scenarioVersionFrom(result?.scenario_version)) {
+		const linked = score.results.some(
+			(link) =>
+				isRecord(link) &&
+				link.scenario === scenarioId &&
+				link.key === key &&
+				link.created === created,
+		);
+		if (linked) {
 			covered.push(key);
 		}
 	}
 	return covered;
+}
+
+async function findJudgeDocument(
+	collectionName: string,
+	scenarioId: string,
+	modelField: "model" | "judge_model",
+	judge: JudgeRef,
+	extra?: Record<string, unknown>,
+): Promise<Record<string, unknown> | null> {
+	const db = await getDb();
+	const documents = await db
+		.collection(collectionName)
+		.find(
+			judgeFilter(scenarioId, modelField, judge.model, judge.provider, extra),
+		)
+		.toArray();
+	return preferJudge(documents, judge.provider);
+}
+
+function judgeFilter(
+	scenarioId: string,
+	modelField: "model" | "judge_model",
+	judgeModel: string,
+	provider: string,
+	extra?: Record<string, unknown>,
+): Record<string, unknown> {
+	return liveFilter({
+		scenario: scenarioId,
+		[modelField]: judgeModel,
+		...(extra ?? {}),
+		$or: [
+			{ provider },
+			{ provider: { $exists: false } },
+			{ provider: null },
+			{ provider: "" },
+		],
+	});
+}
+
+function preferJudge(
+	documents: readonly Record<string, unknown>[],
+	provider: string,
+): Record<string, unknown> | null {
+	const exact = documents.filter((document) => document.provider === provider);
+	return pickNewest(exact.length > 0 ? exact : documents);
 }
 
 async function resultReferences(

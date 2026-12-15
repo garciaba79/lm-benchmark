@@ -54,7 +54,8 @@ export interface ScenarioDocument {
 	description: string;
 	ready: boolean;
 	status: ScenarioStatus;
-	mode: ScenarioMode;
+	/** Older documents may still carry this. New saves do not write it. */
+	mode?: ScenarioMode;
 	last_run: string | null;
 	created: string;
 	category: string | null;
@@ -64,6 +65,9 @@ export interface ScenarioDocument {
 	questions?: string[];
 	test?: TestInfo | null;
 	system_prompt?: string | null;
+	/** Scenario context size. General inference settings are not stored here. */
+	context_size?: number | null;
+	/** Older documents may still carry this. New saves do not write it. */
 	inference?: InferenceSettings | null;
 	helper_summary?: string;
 	historic_models?: ModelProfile[];

@@ -38,8 +38,6 @@ export const config = {
 	},
 	testJson: "test.json",
 	dryRun: false,
-	forceMode: null as ScenarioMode | null,
-	useCustomInfer: true,
 	archive: true,
 	clean: true,
 	results: true,
@@ -102,9 +100,6 @@ function isRepoPackage(pkgPath: string): boolean {
 
 function validateConfig(): void {
 	requireMode("defaultMode", config.defaultMode);
-	if (config.forceMode !== null) {
-		requireMode("forceMode", config.forceMode);
-	}
 	if (!config.runSummaryPrompt.trim()) {
 		throw new Error(messages.config.expectedNonEmpty("runSummaryPrompt"));
 	}

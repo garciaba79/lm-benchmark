@@ -1,3 +1,5 @@
+import { deleteEvaluation } from "../../db/associated.js";
+import { loadModelDocuments } from "../../db/modelsStorage.js";
 import { scenarioMarkedForDeletion } from "../../db/scenarioDeletion.js";
 import { evaluationStore, jobStore } from "../../db/store.js";
 import { pythonJson } from "../benchmark/jsonText.js";
@@ -126,6 +128,7 @@ async function execute(
 		log(messages.evaluate.dryRun);
 	}
 	const judge = await prepareJudge(dryRun, log);
+	const allowedKeys = await selectedModelKeys(options.models);
 	const scenarios = await selectScenarios(options.scenario, log);
 	const scenarioId = options.scenario ?? null;
 	if (scenarios.length === 0) {
@@ -159,6 +162,7 @@ async function execute(
 					batchSize,
 					force,
 					dryRun,
+					allowedKeys,
 					control,
 					log,
 				);
@@ -199,6 +203,7 @@ async function evaluateScenario(
 	batchSize: number,
 	force: boolean,
 	dryRun: boolean,
+	allowedKeys: readonly string[],
 	control: JobControl,
 	log: Log,
 ): Promise<{ stop: boolean; scored: number }> {
@@ -206,34 +211,34 @@ async function evaluateScenario(
 	if (control.aborted()) {
 		return { stop: true, scored: 0 };
 	}
-	if (!(await storage.exists(directory, "models.json"))) {
-		log(messages.evaluate.noModelsJson(directory));
-		return { stop: false, scored: 0 };
+	if (force && !dryRun) {
+		await deleteEvaluation(scenario.id, judge.provider, judge.model);
 	}
-	const models = keyedRecords(await storage.readJson(directory, "models.json"));
-	if (models.length === 0) {
-		log(messages.evaluate.emptyModelsJson(directory));
-		return { stop: false, scored: 0 };
-	}
-	const resultFiles = await collectResultFiles(directory, models);
+	const resultFiles = await collectResultFiles(directory, allowedKeys);
 	if (resultFiles.length === 0) {
 		log(messages.evaluate.noResultFiles(directory));
 		return { stop: false, scored: 0 };
 	}
 
 	const orderedKeys = resultFiles.map((file) => file.key);
-	const allowedKeys = new Set(orderedKeys);
+	const presentKeys = new Set(orderedKeys);
 	const tpsMap = await readTpsMap(directory);
 	const safeName = safeModelName(judge.model);
 	const conversationName = `evaluation-${safeName}.json`;
 	const coveredList = force
 		? []
-		: await storage.coveredKeys(directory, orderedKeys);
+		: await storage.coveredKeys(directory, orderedKeys, {
+				model: judge.model,
+				provider: judge.provider,
+			});
 	const covered = new Set(coveredList);
 	const fresh = force || covered.size === 0;
 	const conversation = fresh
 		? null
-		: await storage.readJson(directory, conversationName);
+		: await storage.readJson(directory, conversationName, {
+				model: judge.model,
+				provider: judge.provider,
+			});
 	const history = fresh ? [] : loadMessages(conversation);
 	const ledger = createUsageLedger(
 		fresh ? null : storedUsage(conversation),
@@ -243,7 +248,10 @@ async function evaluateScenario(
 		? blankResults(scenario.id, judge.model)
 		: readyDocument(
 				loadResultsDocument(
-					await storage.readJson(directory, "results.json"),
+					await storage.readJson(directory, "results.json", {
+						model: judge.model,
+						provider: judge.provider,
+					}),
 					scenario.id,
 					judge.model,
 				),
@@ -311,7 +319,7 @@ async function evaluateScenario(
 			userMessage,
 			document,
 			batchKeys,
-			allowedKeys,
+			presentKeys,
 			tpsMap,
 			log,
 		);
@@ -533,16 +541,51 @@ async function selectScenarios(
 	return [found];
 }
 
-async function collectResultFiles(
-	directory: string,
-	models: { key?: unknown }[],
-): Promise<{ key: string; name: string }[]> {
-	const found: { key: string; name: string }[] = [];
-	for (const model of models) {
-		const key = typeof model.key === "string" ? model.key : "";
-		if (!key) {
+async function selectedModelKeys(
+	selected: readonly string[] | undefined,
+): Promise<string[]> {
+	const active = await loadModelDocuments("active");
+	const keys: string[] = [];
+	const seen = new Set<string>();
+	const wanted = new Set<string>();
+	if (selected) {
+		for (const value of selected) {
+			const key = value.trim();
+			if (key) {
+				wanted.add(key);
+			}
+		}
+		if (wanted.size === 0) {
+			throw new Error(messages.run.modelOptionMissing);
+		}
+	}
+	for (const model of active) {
+		const key = model.key;
+		if (!key || seen.has(key)) {
 			continue;
 		}
+		if (selected && !wanted.has(key)) {
+			continue;
+		}
+		seen.add(key);
+		keys.push(key);
+	}
+	if (selected) {
+		for (const key of wanted) {
+			if (!seen.has(key)) {
+				throw new Error(messages.run.modelNotFound(key));
+			}
+		}
+	}
+	return keys;
+}
+
+async function collectResultFiles(
+	directory: string,
+	modelKeys: readonly string[],
+): Promise<{ key: string; name: string }[]> {
+	const found: { key: string; name: string }[] = [];
+	for (const key of modelKeys) {
 		const name = `${safeFilename(key)}.md`;
 		if (await storage.exists(directory, name)) {
 			found.push({ key, name });

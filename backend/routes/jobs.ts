@@ -9,7 +9,7 @@ import type { Context, Hono } from "hono";
 import { JobType } from "../../shared/types/job.js";
 import { runningJob } from "../db/jobs.js";
 import { run as runBenchmark } from "../services/benchmark/run.js";
-import { type ScenarioMode, scenarioModes } from "../services/config.js";
+import type { BenchmarkAction } from "../services/benchmark/types.js";
 import { run as runEvaluate } from "../services/evaluate/run.js";
 import { run as runImport } from "../services/import/run.js";
 import { messages } from "../services/messages.js";
@@ -101,7 +101,7 @@ type StartRequest = {
 	scenario?: string;
 	scenarios?: string[];
 	models?: string[];
-	forceMode?: ScenarioMode;
+	action?: BenchmarkAction;
 	force?: boolean;
 	batchSize?: number;
 };
@@ -119,13 +119,14 @@ function startRequested(request: StartRequest): JobHandle {
 			scenario: request.scenario,
 			scenarios: request.scenarios,
 			models: request.models,
-			forceMode: request.forceMode,
+			action: request.action,
 		});
 	}
 	if (request.type === JobType.Evaluate) {
 		return runEvaluate({
 			dryRun: request.dryRun,
 			scenario: request.scenario,
+			models: request.models,
 			force: request.force,
 			batchSize: request.batchSize,
 		});
@@ -167,14 +168,11 @@ function parseStart(value: unknown): StartRequest | null {
 		}
 		request.models = models;
 	}
-	if ("forceMode" in value) {
-		if (
-			typeof value.forceMode !== "string" ||
-			!scenarioModes.includes(value.forceMode as ScenarioMode)
-		) {
+	if ("action" in value) {
+		if (value.action !== "run" && value.action !== "update") {
 			return null;
 		}
-		request.forceMode = value.forceMode as ScenarioMode;
+		request.action = value.action;
 	}
 	if ("force" in value) {
 		if (typeof value.force !== "boolean") {

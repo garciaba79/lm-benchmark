@@ -17,3 +17,18 @@ export function errorText(error: unknown): string {
 	}
 	return String(error);
 }
+
+/** A non-empty reason. An empty cause message is not used. */
+export function reasonText(error: unknown): string {
+	if (error instanceof Error && error.name === "TimeoutError") {
+		return "timed out";
+	}
+	if (error instanceof Error && error.cause instanceof Error) {
+		const cause = error.cause.message.trim();
+		if (cause) {
+			return cause;
+		}
+	}
+	const message = errorText(error).trim();
+	return message || "the request failed";
+}

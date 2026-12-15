@@ -190,20 +190,22 @@ async function runStoredJob(
 		if (record.state !== JobState.Running) {
 			return;
 		}
-		record.error = errorText(reason);
+		record.error = errorText(reason).trim() || "the request failed";
 		record.cancelReason = "error";
 		await persistJob(options, log, id, created, record, JobState.Error);
 		record.state = JobState.Error;
-		publish({
-			jobId: id,
-			level: "error",
-			source: "process",
-			kind: "text",
-			summary: record.error,
-			body: null,
-			stack: null,
-			keep: true,
-		});
+		if (record.error) {
+			publish({
+				jobId: id,
+				level: "error",
+				source: "process",
+				kind: "text",
+				summary: record.error,
+				body: null,
+				stack: null,
+				keep: true,
+			});
+		}
 		publishStatus(id, record);
 	} finally {
 		activeJobs.delete(id);

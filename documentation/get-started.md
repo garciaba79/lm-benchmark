@@ -40,8 +40,8 @@ Modern pnpm forwards arguments directly. Do not put a `--` before the flags. Quo
 | --- | --- | --- | --- |
 | `pnpm models` | `backend/shell/models.ts` | Reads `GET /api/v1/models` and stores the installed LLMs. Listed models are active. Models that are no longer listed stay stored and are marked inactive. | `--dry-run` |
 | `pnpm scenarios` | `backend/shell/scenarios.ts` | Reads the question folders and updates the single live scenario document for each id. | `--dry-run` |
-| `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time, asks that scenario's questions, and replaces the result for each selected scenario + model pair. | `--dry-run`, `--scenario <id>` |
-| `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation model. The default Run is incremental. `--force` is Update. | `--dry-run`, `--scenario <id>`, `--force`, `--batch-size <n>` |
+| `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time and asks that scenario's questions. Run fills missing results. `--update` replaces the selected pairs. | `--dry-run`, `--update`, `--scenario <id>`, `--model <key>` |
+| `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation model. The default Run is incremental. `--force` is Update. `--model` limits the scored models. | `--dry-run`, `--scenario <id>`, `--model <key>`, `--force`, `--batch-size <n>` |
 | `pnpm import-data` | `backend/shell/import.ts` | Inserts copies from `scenarios/` and `results/`. Does not read `archive/`. Leaves documents that are already stored. | `--dry-run` |
 | `pnpm api` | `backend/shell/server.ts` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. | none |
 
@@ -55,7 +55,7 @@ Benchmark and Evaluate use two actions. They are not stored on documents and the
 
 A result is one document per scenario id + model key. It records the model snapshot, the inference settings that were sent, the questions, the system prompt, and the transcript. Update replaces that document and clears that model's evaluation coverage.
 
-An evaluation is one conversation per scenario id + evaluation model. The score table is a separate document for the same identity. Run keeps models whose result link still matches. The link is scenario id, model key, and the result's `created` time.
+An evaluation is one conversation per scenario id + provider + evaluation model. The score table is a separate document for the same identity. Run keeps models whose result link still matches that judge. The link is scenario id, model key, and the result's `created` time.
 
 Inference overrides are one document per scenario id + model key, and only when the user set a value that differs from LM Studio. The scenario document holds a context size and no other inference fields.
 

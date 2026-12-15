@@ -1,10 +1,10 @@
 /**
- * Import scenarios/, results/, and archive/ into MongoDB.
+ * Import scenarios/ and results/ into MongoDB.
  *
  * JSON is the source. Markdown fills a transcript or evaluation only when
- * the matching JSON is missing or incomplete. Each dated copy is inserted
- * if that date is not already stored. Documents already in the database,
- * including the step-4 runs, are left as they are.
+ * the matching JSON is missing or incomplete. One document is prepared per
+ * identity. When the files contain more than one, the latest date is kept.
+ * A document already stored is left as it is. archive/ is not read.
  *
  * An evaluation matches a result when the scenario, local model key, and
  * local calendar day are the same. The judge's clock and the transcript
@@ -21,10 +21,7 @@ import {
 	MongoBulkWriteError,
 } from "mongodb";
 import { DocumentSource } from "../../../shared/types/common.js";
-import {
-	ScenarioMode,
-	ScenarioStatus,
-} from "../../../shared/types/scenario.js";
+import { ScenarioStatus } from "../../../shared/types/scenario.js";
 import { StatsScope } from "../../../shared/types/stats.js";
 import { getDb } from "../../db/connection.js";
 import { withDocumentId } from "../../db/documentId.js";
@@ -38,7 +35,12 @@ import { safeFilename } from "../scenarios/names.js";
 import { fileRunStorage } from "../storage/runFiles.js";
 import { fileScenarioStorage } from "../storage/scenarioFiles.js";
 import { errorText } from "../utils.js";
-import { calendarDay, isoFromMillis, parseDate } from "./dates.js";
+import {
+	calendarDay,
+	isoFromMillis,
+	parseDate,
+	versionMillis,
+} from "./dates.js";
 import {
 	conversationFromMarkdown,
 	helperText,
@@ -116,7 +118,7 @@ export async function importLibrary(
 	log: Log = () => {},
 ): Promise<ImportReport> {
 	const report = emptyReport();
-	log("Reading scenarios, results, and archive.");
+	log("Reading scenarios and results.");
 	const prepared = await readFiles(report.issues, log);
 	if (options.dryRun) {
 		report.dryRun = true;
@@ -176,15 +178,14 @@ async function readFiles(issues: string[], log: Log): Promise<Prepared> {
 	const helpers = new Map<string, string>();
 
 	for (const root of resultRoots()) {
-		for (const directory of scenarioDirectories(root.root)) {
-			const scenarioId = relativeId(root.root, directory);
+		for (const directory of scenarioDirectories(root)) {
+			const scenarioId = relativeId(root, directory);
 			if (!scenarioId) {
 				continue;
 			}
 			readResultDirectory(
 				directory,
 				scenarioId,
-				root.tree,
 				issues,
 				documents,
 				results,
@@ -204,12 +205,12 @@ async function readFiles(issues: string[], log: Log): Promise<Prepared> {
 	documents.models = dedupeDocuments(documents.models, ["key"], issues);
 	documents.scenarios = dedupeDocuments(
 		documents.scenarios,
-		["scenario", "created"],
+		["scenario"],
 		issues,
 	);
 	documents.results = dedupeDocuments(
 		documents.results,
-		["scenario", "key", "created"],
+		["scenario", "key"],
 		issues,
 	);
 	documents.stats = dedupeDocuments(
@@ -219,17 +220,17 @@ async function readFiles(issues: string[], log: Log): Promise<Prepared> {
 	);
 	documents.scores = dedupeDocuments(
 		documents.scores,
-		["scenario", "created"],
+		["scenario", "judge_model", "provider"],
 		issues,
 	);
 	documents.evaluations = dedupeDocuments(
 		documents.evaluations,
-		["scenario", "model", "updated"],
+		["scenario", "model", "provider"],
 		issues,
 	);
 	documents.meta = dedupeDocuments(documents.meta, ["name"], issues);
 	log(
-		`Read ${documents.results.length} transcripts, ${documents.evaluations.length} evaluations, ${documents.scenarios.length} scenario versions.`,
+		`Read ${documents.results.length} transcripts, ${documents.evaluations.length} evaluations, ${documents.scenarios.length} scenarios.`,
 	);
 	return {
 		counts: {
@@ -250,7 +251,6 @@ async function readFiles(issues: string[], log: Log): Promise<Prepared> {
 function readResultDirectory(
 	directory: string,
 	scenarioId: string,
-	tree: string,
 	issues: string[],
 	documents: Prepared["documents"],
 	results: DatedResult[],
@@ -261,7 +261,7 @@ function readResultDirectory(
 	const names = fileNames(directory);
 	const models = readModelRows(path.join(directory, "models.json"), issues);
 	for (const [key, row] of models) {
-		rememberModel(modelRows, key, row, tree === "archive");
+		rememberModel(modelRows, key, row);
 	}
 	const transcripts = pairTranscripts(names);
 	for (const pair of transcripts) {
@@ -341,7 +341,6 @@ async function readScenarioDefinitions(
 			description: "",
 			ready: false,
 			status: ScenarioStatus.None,
-			mode: ScenarioMode.Update,
 			last_run: null,
 			created,
 			catalog: false,
@@ -400,13 +399,13 @@ async function scenarioDocument(
 		path.join(config.paths.resultsDir, ...scenarioId.split("/"), "test.md"),
 	);
 	const section = testMd ? evaluationSection(testMd) : "";
+	const contextSize = contextSizeFrom(inputs?.inference);
 	const document: Record<string, unknown> = {
 		scenario: scenarioId,
 		name,
 		description: text(catalog?.description),
 		ready: catalog?.ready === true,
 		status: text(catalog?.status) || "none",
-		mode: text(catalog?.mode) || "update",
 		last_run: text(catalog?.last_run) || null,
 		created: dated.created,
 		catalog: true,
@@ -414,7 +413,7 @@ async function scenarioDocument(
 		questions,
 		test: inputs?.testInfo ?? null,
 		system_prompt: inputs?.systemText ?? null,
-		inference: inputs?.inference ?? null,
+		...(contextSize === null ? {} : { context_size: contextSize }),
 		category,
 		scenario_name: scenarioName,
 		source: DocumentSource.File,
@@ -786,7 +785,6 @@ async function writeAll(
 		prepared.documents.scenarios,
 		(document) => ({
 			scenario: document.scenario,
-			created: document.created,
 		}),
 		report,
 		"scenarios",
@@ -798,7 +796,6 @@ async function writeAll(
 		(document) => ({
 			scenario: document.scenario,
 			key: document.key,
-			created: document.created,
 		}),
 		report,
 		"results",
@@ -821,7 +818,8 @@ async function writeAll(
 		prepared.documents.scores,
 		(document) => ({
 			scenario: document.scenario,
-			created: document.created,
+			judge_model: document.judge_model ?? null,
+			provider: document.provider ?? null,
 		}),
 		report,
 		"scores",
@@ -833,7 +831,7 @@ async function writeAll(
 		(document) => ({
 			scenario: document.scenario,
 			model: document.model,
-			updated: document.updated,
+			provider: document.provider ?? null,
 		}),
 		report,
 		"evaluations",
@@ -1127,15 +1125,9 @@ function rememberModel(
 	models: Map<string, Record<string, unknown>>,
 	key: string,
 	row: Record<string, unknown>,
-	archiveOnly: boolean,
 ): void {
-	const current = models.get(key);
-	if (!current) {
-		models.set(key, { ...row, key, archiveOnly });
-		return;
-	}
-	if (current.archiveOnly === true && !archiveOnly) {
-		models.set(key, { ...row, key, archiveOnly: false });
+	if (!models.has(key)) {
+		models.set(key, { ...row, key });
 	}
 }
 
@@ -1264,29 +1256,8 @@ function scenarioDate(
 	}
 }
 
-function resultRoots(): { tree: "results" | "archive"; root: string }[] {
-	const roots: { tree: "results" | "archive"; root: string }[] = [
-		{ tree: "results", root: config.paths.resultsDir },
-	];
-	let days: { name: string; isDirectory: () => boolean }[];
-	try {
-		days = readdirSync(config.paths.archiveDir, { withFileTypes: true });
-	} catch {
-		return roots;
-	}
-	for (const day of days) {
-		if (!day.isDirectory()) {
-			continue;
-		}
-		const root = path.join(config.paths.archiveDir, day.name, "results");
-		try {
-			statSync(root);
-		} catch {
-			continue;
-		}
-		roots.push({ tree: "archive", root });
-	}
-	return roots;
+function resultRoots(): string[] {
+	return [config.paths.resultsDir];
 }
 
 function scenarioDirectories(root: string): string[] {
@@ -1508,21 +1479,46 @@ function dedupeDocuments(
 	fields: string[],
 	issues: string[],
 ): Record<string, unknown>[] {
-	const seen = new Set<string>();
-	const unique: Record<string, unknown>[] = [];
+	const grouped = new Map<string, Record<string, unknown>>();
 	for (const document of documents) {
 		const id = fields.map((field) => String(document[field] ?? "")).join("\0");
-		if (seen.has(id)) {
-			const label = fields
-				.map((field) => `${field}=${String(document[field] ?? "")}`)
-				.join(", ");
-			issues.push(`duplicate ${label}; kept the earlier copy`);
+		const current = grouped.get(id);
+		if (!current) {
+			grouped.set(id, document);
 			continue;
 		}
-		seen.add(id);
-		unique.push(document);
+		if (laterDocument(document, current)) {
+			grouped.set(id, document);
+		}
+		const label = fields
+			.map((field) => `${field}=${String(document[field] ?? "")}`)
+			.join(", ");
+		issues.push(`duplicate ${label}; kept the latest`);
 	}
-	return unique;
+	return [...grouped.values()];
+}
+
+function laterDocument(
+	candidate: Record<string, unknown>,
+	current: Record<string, unknown>,
+): boolean {
+	const candidateTime = versionMillis(candidate);
+	const currentTime = versionMillis(current);
+	if (candidateTime !== currentTime) {
+		return candidateTime > currentTime;
+	}
+	return candidate.source !== "file" && current.source === "file";
+}
+
+function contextSizeFrom(value: unknown): number | null {
+	if (!isRecord(value)) {
+		return null;
+	}
+	const length = value.context_length;
+	if (typeof length !== "number" || !Number.isFinite(length) || length <= 0) {
+		return null;
+	}
+	return length;
 }
 
 function writeErrors(error: MongoBulkWriteError): { errmsg: string }[] {

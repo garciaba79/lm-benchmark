@@ -32,11 +32,19 @@ export type EvaluationStorage = {
 	listScenarios(): Promise<ScenarioLocation[]>;
 	findScenario(target: string): Promise<ScenarioLocation | null>;
 	exists(directory: string, name: string): Promise<boolean>;
-	readJson(directory: string, name: string): Promise<unknown>;
+	readJson(
+		directory: string,
+		name: string,
+		judge?: { model: string; provider: string },
+	): Promise<unknown>;
 	readText(directory: string, name: string): Promise<string | null>;
 	readInstructions(): Promise<string>;
 	listEvaluationJson(directory: string): Promise<EvaluationJsonInfo[]>;
-	coveredKeys(directory: string, keys: readonly string[]): Promise<string[]>;
+	coveredKeys(
+		directory: string,
+		keys: readonly string[],
+		judge: { model: string; provider: string },
+	): Promise<string[]>;
 	saveFiles(directory: string, files: readonly EvaluationFile[]): Promise<void>;
 };
 
@@ -62,7 +70,7 @@ export const fileEvaluationStorage: EvaluationStorage = {
 	async listEvaluationJson(directory) {
 		return listEvaluationFiles(directory);
 	},
-	async coveredKeys(directory, keys) {
+	async coveredKeys(directory, keys, _judge) {
 		const stored = modelKeysIn(
 			readOptionalJson(leafPath(directory, "results.json")),
 		);

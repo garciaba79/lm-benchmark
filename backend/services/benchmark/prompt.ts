@@ -1,19 +1,4 @@
-import { contextLengthFrom } from "./format.js";
-import { isRecord, type LooseRecord } from "./records.js";
-
-export function inferenceForRun(
-	useCustomInfer: boolean,
-	loaded: unknown,
-): LooseRecord {
-	if (!useCustomInfer || !isRecord(loaded)) {
-		return {};
-	}
-	return loaded;
-}
-
-export function requestedContext(inference: LooseRecord): number | null {
-	return contextLengthFrom(inference.context_length);
-}
+import type { LooseRecord } from "./records.js";
 
 export function resolveSystemPrompt(
 	testInfo: LooseRecord,

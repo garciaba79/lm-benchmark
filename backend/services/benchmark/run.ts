@@ -1,10 +1,9 @@
+import { readInferenceOverride } from "../../db/inferenceOverrides.js";
 import {
 	markedScenarioIds,
 	scenarioMarkedForDeletion,
 } from "../../db/scenarioDeletion.js";
-import { samePlannedSnapshot } from "../../db/snapshot.js";
 import { helperStore, jobStore, runStore } from "../../db/store.js";
-import { config } from "../config.js";
 import { messages } from "../messages.js";
 import {
 	notificationDetail,
@@ -19,16 +18,15 @@ import {
 } from "../process/job.js";
 import { acquireWorkflowLock } from "../process/lock.js";
 import { safeFilename } from "../scenarios/names.js";
-import { execute as executeScenarios } from "../scenarios/run.js";
 import { resolveSummaryModel } from "../settings/modelList.js";
 import { activateSettings } from "../settings/runtime.js";
 import { errorText } from "../utils.js";
 import { answerQuestions } from "./answers.js";
 import {
+	contextLengthFrom,
 	formatContext,
 	formatDuration,
 	isoTimestamp,
-	resolveContextLength,
 	round1,
 } from "./format.js";
 import { requestRunSummary, speedBrief } from "./helper.js";
@@ -38,11 +36,7 @@ import {
 	loadModel,
 	unloadInstance,
 } from "./lmStudio.js";
-import {
-	inferenceForRun,
-	requestedContext,
-	resolveSystemPrompt,
-} from "./prompt.js";
+import { resolveSystemPrompt } from "./prompt.js";
 import { hardwareRecord, ramUsedGb, spilledToRam } from "./ram.js";
 import {
 	isRecord,
@@ -160,7 +154,7 @@ async function execute(
 ): Promise<BenchmarkOutcome> {
 	const started = Date.now();
 	const dryRun = options.dryRun === true;
-	const forceMode = options.forceMode ?? config.forceMode;
+	const action = options.action === "update" ? "update" : "run";
 	const settings = await activateSettings();
 	const defaultContextLength = settings.document.benchmark.defaultContextLength;
 
@@ -172,13 +166,36 @@ async function execute(
 	const models = selectModels(loadedModels, modelKeys, log);
 	const scenarios = await readScenarioEntries(log);
 	const selected = selectScenarios(scenarios, scenarioIds, log);
+	const planned: {
+		model: LooseRecord;
+		modelKey: string;
+		work: ScenarioWork[];
+	}[] = [];
+	for (const model of models) {
+		const modelKey = typeof model.key === "string" ? model.key : "";
+		if (!modelKey) {
+			continue;
+		}
+		const work = await planWork(
+			modelKey,
+			selected,
+			action,
+			defaultContextLength,
+		);
+		if (work.length > 0) {
+			planned.push({ model, modelKey, work });
+		}
+	}
+	if (planned.length === 0) {
+		log(messages.run.nothingToAsk);
+		return {
+			dry: dryRun,
+			saved: 0,
+			scenario: jobScenario(options) ?? null,
+		};
+	}
 	log(messages.run.modelsAvailable(models.length));
 	log(messages.run.scenarioCount(selected.length));
-	log(
-		config.useCustomInfer
-			? messages.run.customInferenceOn
-			: messages.run.customInferenceOff,
-	);
 	const baseRam = ramUsedGb();
 	if (baseRam) {
 		log(messages.run.baseRam(round1(baseRam).toFixed(1)));
@@ -187,7 +204,7 @@ async function execute(
 	if (dryRun) {
 		log(messages.run.dryRun);
 	} else {
-		await writePreparation(models, selected, forceMode, baseRam, log);
+		await writePreparation(models, selected, baseRam, log);
 	}
 
 	const touched = new Set<string>();
@@ -195,15 +212,11 @@ async function execute(
 	const ramUpdates = new Map<string, RamUpdate>();
 	let modelIsLoaded = false;
 	try {
-		for (const model of models) {
+		for (const plannedModel of planned) {
 			if (control.aborted()) {
 				break;
 			}
-			const modelKey = typeof model.key === "string" ? model.key : "";
-			if (!modelKey) {
-				continue;
-			}
-			const work = await planWork(modelKey, selected, forceMode, log);
+			const { model, modelKey, work } = plannedModel;
 			if (work.length === 0) {
 				continue;
 			}
@@ -231,7 +244,6 @@ async function execute(
 			}
 
 			let currentContext: number | null | typeof freshContext = freshContext;
-			let loadedContext: unknown = null;
 			let peak = baseRam;
 			const scenarioStats: LooseRecord[] = [];
 			for (let index = 0; index < work.length; index += 1) {
@@ -251,9 +263,8 @@ async function execute(
 					await unloadModels(log);
 					modelIsLoaded = false;
 					try {
-						const loaded = await loadModel(modelKey, item.inference);
+						await loadModel(modelKey, item.inference);
 						modelIsLoaded = true;
-						loadedContext = loaded.loadedContext;
 						currentContext = item.context;
 					} catch (error) {
 						log(messages.run.loadFailed(modelKey, errorText(error)));
@@ -261,12 +272,12 @@ async function execute(
 						continue;
 					}
 				}
-				const contextLength = resolveContextLength(
-					loadedContext,
-					item.inference.context_length,
-					defaultContextLength,
+				const contextLength = item.context;
+				log(
+					messages.run.context(
+						contextLength ? formatContext(contextLength) : "LMS",
+					),
 				);
-				log(messages.run.context(formatContext(contextLength)));
 				// answerQuestions is the replaceable per-question loop.
 				const outcome = await answerQuestions(
 					modelKey,
@@ -301,11 +312,14 @@ async function execute(
 				log(messages.run.wroteTranscript(fileName));
 				touched.add(item.name);
 				saved += 1;
+				const contextLabel = contextLength
+					? formatContext(contextLength)
+					: "LMS";
 				scenarioStats.push(
 					modelStatRecord(
 						model,
 						modelKey,
-						formatContext(contextLength),
+						contextLabel,
 						contextLength,
 						outcome.avgTps,
 						outcome.totalSeconds,
@@ -336,9 +350,6 @@ async function execute(
 				if (summaryModel) {
 					await writeHelpers([...touched].sort(), summaryModel, log);
 				}
-			}
-			if (!dryRun) {
-				await refreshScenarios(log);
 			}
 			log(messages.run.done(formatDuration(elapsed)));
 		}
@@ -531,13 +542,12 @@ function jobScenario(options: RunOptions): string | undefined {
 async function writePreparation(
 	models: LooseRecord[],
 	scenarios: ScenarioEntry[],
-	forceMode: string | null,
 	baseRam: number | null,
 	log: Log,
 ): Promise<void> {
 	try {
 		await storage.saveHardware(pythonJson(hardwareRecord(baseRam)));
-		const added = await backfillHistoric(models, scenarios, forceMode);
+		const added = await backfillHistoric(models, scenarios);
 		if (added > 0) {
 			log(messages.run.backfill(added));
 		}
@@ -550,37 +560,27 @@ async function writePreparation(
 async function planWork(
 	modelKey: string,
 	scenarios: ScenarioEntry[],
-	forceMode: string | null,
-	log: Log,
+	action: "run" | "update",
+	defaultContextLength: number,
 ): Promise<ScenarioWork[]> {
 	const work: ScenarioWork[] = [];
 	for (const scenario of scenarios) {
-		const mode = forceMode || scenario.mode || config.defaultMode;
-		if (mode === "none" || !scenario.ready) {
-			continue;
-		}
 		if (await scenarioMarkedForDeletion(scenario.scenario)) {
-			log(messages.scenarios.skippedDeleted(scenario.scenario));
 			continue;
 		}
-		let item: ScenarioWork | null = null;
-		try {
-			item = await toWork(scenario.scenario);
-		} catch (error) {
-			log(errorText(error));
-			continue;
-		}
+		const item = await toWork(
+			scenario.scenario,
+			modelKey,
+			defaultContextLength,
+		);
 		if (!item || item.questions.length === 0) {
 			continue;
 		}
-		if (mode === "update") {
-			const current = await storage.readCurrentResult(
-				scenario.scenario,
-				modelKey,
-			);
-			if (samePlannedSnapshot(current, item)) {
-				continue;
-			}
+		if (
+			action === "run" &&
+			(await storage.resultExists(scenario.scenario, modelKey))
+		) {
+			continue;
 		}
 		work.push(item);
 	}
@@ -588,27 +588,60 @@ async function planWork(
 	return work;
 }
 
-async function toWork(scenarioId: string): Promise<ScenarioWork | null> {
+async function toWork(
+	scenarioId: string,
+	modelKey: string,
+	defaultContextLength: number,
+): Promise<ScenarioWork | null> {
 	const inputs = await storage.loadInputs(scenarioId);
 	const testInfo = isRecord(inputs.testInfo) ? inputs.testInfo : {};
-	const inference = inferenceForRun(config.useCustomInfer, inputs.inference);
 	if (inputs.questions.length === 0) {
 		return null;
 	}
+	const override = await readInferenceOverride(scenarioId, modelKey);
+	const inference = sentInference(
+		override?.inference,
+		inputs.contextSize ?? null,
+		defaultContextLength,
+	);
 	return {
 		name: scenarioId,
 		questions: inputs.questions,
-		systemPrompt: resolveSystemPrompt(testInfo, inference, inputs.systemText),
+		systemPrompt: resolveSystemPrompt(testInfo, {}, inputs.systemText),
 		inference,
-		context: requestedContext(inference),
+		context: contextLengthFrom(inference.context_length),
 		testInfo,
 		scenarioVersion: inputs.scenarioVersion ?? null,
 		scenarioSettings: {
 			test: inputs.testInfo ?? null,
 			system_prompt: inputs.systemText,
-			inference: inputs.inference ?? null,
+			inference,
 		},
 	};
+}
+
+function sentInference(
+	override: Record<string, unknown> | undefined,
+	scenarioContext: number | null,
+	defaultContextLength: number,
+): LooseRecord {
+	const inference: LooseRecord = {};
+	if (override) {
+		for (const [key, value] of Object.entries(override)) {
+			if (key === "context_length" || value === null || value === undefined) {
+				continue;
+			}
+			inference[key] = value;
+		}
+	}
+	const context =
+		contextLengthFrom(override?.context_length) ??
+		(scenarioContext && scenarioContext > 0 ? scenarioContext : null) ??
+		(defaultContextLength > 0 ? defaultContextLength : null);
+	if (context !== null) {
+		inference.context_length = context;
+	}
+	return inference;
 }
 
 async function saveUnit(
@@ -621,17 +654,14 @@ async function saveUnit(
 		totalSeconds: number;
 		questionTimes: number[];
 	},
-	contextLength: number,
+	contextLength: number | null,
 	fileName: string,
 	log: Log,
 ): Promise<void> {
 	try {
 		const created = isoTimestamp();
-		const contextLabel = formatContext(contextLength);
-		const usedInference: LooseRecord = {
-			...item.inference,
-			context_length: contextLength,
-		};
+		const contextLabel = contextLength ? formatContext(contextLength) : "LMS";
+		const usedInference: LooseRecord = { ...item.inference };
 		const stat = modelStatRecord(
 			model,
 			modelKey,
@@ -709,14 +739,9 @@ async function saveUnit(
 async function backfillHistoric(
 	models: LooseRecord[],
 	scenarios: readonly ScenarioEntry[],
-	forceMode: string | null,
 ): Promise<number> {
 	let added = 0;
 	for (const scenario of scenarios) {
-		const mode = forceMode || scenario.mode || config.defaultMode;
-		if (mode === "none" || !scenario.ready) {
-			continue;
-		}
 		if (await scenarioMarkedForDeletion(scenario.scenario)) {
 			continue;
 		}
@@ -811,15 +836,6 @@ async function writeHelpers(
 			continue;
 		}
 		log(messages.run.wroteTranscript(infoPath));
-	}
-}
-
-async function refreshScenarios(log: Log): Promise<void> {
-	log(messages.run.updatingScenarioStatus);
-	try {
-		await executeScenarios({}, log);
-	} catch (error) {
-		log(messages.run.scenariosRefreshFailed(errorText(error)));
 	}
 }
 

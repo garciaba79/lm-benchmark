@@ -48,6 +48,11 @@ export const messages = {
 		invalidFilter: "Filter must be active, inactive, or all.",
 		unavailable: "The model list is unavailable.",
 	},
+	inference: {
+		invalidBody: "The inference override is invalid.",
+		missing: "That inference override is not stored.",
+		unavailable: "Inference overrides are unavailable.",
+	},
 	scenarios: {
 		folderMissing: (dir: string) => `No ${dir}/ folder found.`,
 		wroteJson: (count: number) =>
@@ -168,6 +173,7 @@ export const messages = {
 		scenarioCatalogMissing: "The scenario catalog is missing.",
 		modelsAvailable: (count: number) => `Models available: ${count}`,
 		scenarioCount: (count: number) => `Scenarios: ${count}`,
+		nothingToAsk: "Nothing to ask.",
 		customInferenceOn: "Custom inference: on",
 		customInferenceOff: "Custom inference: off (LMS defaults)",
 		baseRam: (gb: string) => `Base RAM used: ${gb} GB`,
@@ -200,9 +206,7 @@ export const messages = {
 		scenarioNotFound: (target: string) => `Scenario not found: ${target}`,
 		scenarioOptionMissing: "Option --scenario needs a scenario id.",
 		modelNotFound: (target: string) => `Model not found: ${target}`,
-		modelOptionMissing: "The model list needs a model key.",
-		forceModeInvalid: (value: string) =>
-			`Option --force-mode must be none, update, or refresh. Received ${value}.`,
+		modelOptionMissing: "Option --model needs a model key.",
 		saveFailed: (error: string) => `Failed to write results: ${error}`,
 		helperSkipped: (name: string) => `  Helper summary skipped for ${name}`,
 		interrupted: "\n\nInterrupted by user (Ctrl-C).",
@@ -251,6 +255,7 @@ export const messages = {
 		usageTotalTokens: (count: string) => `  Total tokens:      ${count}`,
 		unknownOption: (option: string) => `Unknown option: ${option}`,
 		scenarioOptionMissing: "Option --scenario needs a scenario id.",
+		modelOptionMissing: "Option --model needs a model key.",
 		batchSizeOptionMissing: "Option --batch-size needs a whole number.",
 		keyWarning: (text: string) => `Warning: ${text}`,
 		alreadyRunning: "An evaluation is already in progress.",

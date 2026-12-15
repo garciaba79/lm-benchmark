@@ -1,5 +1,8 @@
-import { cancel, type RunOptions, run } from "../services/benchmark/run.js";
-import { type ScenarioMode, scenarioModes } from "../services/config.js";
+import { cancel, run } from "../services/benchmark/run.js";
+import type {
+	BenchmarkAction,
+	RunOptions,
+} from "../services/benchmark/types.js";
 import { messages } from "../services/messages.js";
 import { follow } from "../services/process/follow.js";
 import type { JobHandle } from "../services/process/job.js";
@@ -24,40 +27,47 @@ process.exit(code);
 
 function readOptions(argv: string[]): RunOptions {
 	let dryRun = false;
-	let scenario: string | undefined;
-	let forceMode: ScenarioMode | undefined;
+	let action: BenchmarkAction = "run";
+	const scenarios: string[] = [];
+	const models: string[] = [];
 	for (let index = 0; index < argv.length; index += 1) {
 		const arg = argv[index] ?? "";
 		if (arg === "--dry-run") {
 			dryRun = true;
 			continue;
 		}
+		if (arg === "--update") {
+			action = "update";
+			continue;
+		}
 		if (arg === "--scenario") {
-			const value = argv[index + 1];
-			if (!value || value.startsWith("--")) {
-				console.log(messages.run.scenarioOptionMissing);
-				process.exit(1);
-			}
-			scenario = value;
+			const value = readValue(argv, index, messages.run.scenarioOptionMissing);
+			scenarios.push(value);
 			index += 1;
 			continue;
 		}
-		if (arg === "--force-mode") {
-			const value = argv[index + 1] ?? "";
-			if (!isMode(value)) {
-				console.log(messages.run.forceModeInvalid(value || "missing"));
-				process.exit(1);
-			}
-			forceMode = value;
+		if (arg === "--model") {
+			const value = readValue(argv, index, messages.run.modelOptionMissing);
+			models.push(value);
 			index += 1;
 			continue;
 		}
 		console.log(messages.run.unknownOption(arg));
 		process.exit(1);
 	}
-	return { dryRun, scenario, forceMode };
+	return {
+		dryRun,
+		action,
+		scenarios: scenarios.length > 0 ? scenarios : undefined,
+		models: models.length > 0 ? models : undefined,
+	};
 }
 
-function isMode(value: string): value is ScenarioMode {
-	return scenarioModes.includes(value as ScenarioMode);
+function readValue(argv: string[], index: number, missing: string): string {
+	const value = argv[index + 1];
+	if (!value || value.startsWith("--")) {
+		console.log(missing);
+		process.exit(1);
+	}
+	return value;
 }

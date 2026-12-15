@@ -26,6 +26,7 @@ function readOptions(argv: string[]): EvaluateOptions {
 	let dryRun = false;
 	let force = false;
 	let scenario: string | undefined;
+	const models: string[] = [];
 	let batchSize: number | undefined;
 	for (let index = 0; index < argv.length; index += 1) {
 		const arg = argv[index] ?? "";
@@ -44,6 +45,16 @@ function readOptions(argv: string[]): EvaluateOptions {
 				process.exit(1);
 			}
 			scenario = value;
+			index += 1;
+			continue;
+		}
+		if (arg === "--model") {
+			const value = argv[index + 1];
+			if (!value || value.startsWith("--")) {
+				console.log(messages.evaluate.modelOptionMissing);
+				process.exit(1);
+			}
+			models.push(value);
 			index += 1;
 			continue;
 		}
@@ -69,5 +80,11 @@ function readOptions(argv: string[]): EvaluateOptions {
 		console.log(messages.evaluate.unknownOption(arg));
 		process.exit(1);
 	}
-	return { dryRun, force, scenario, batchSize };
+	return {
+		dryRun,
+		force,
+		scenario,
+		models: models.length > 0 ? models : undefined,
+		batchSize,
+	};
 }

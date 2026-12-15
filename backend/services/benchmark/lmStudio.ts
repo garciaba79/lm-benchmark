@@ -1,19 +1,11 @@
 import { requireSettings } from "../settings/runtime.js";
-import { errorText } from "../utils.js";
+import { reasonText } from "../utils.js";
 import { isRecord, type LooseRecord } from "./records.js";
 import type { ChatMessage } from "./types.js";
 
 const listTimeoutMs = 30_000;
 const loadTimeoutMs = 180_000;
 const unloadTimeoutMs = 30_000;
-
-const chatFields = [
-	"temperature",
-	"top_p",
-	"top_k",
-	"repeat_penalty",
-	"reasoning_effort",
-] as const;
 
 export type LoadResult = {
 	instanceId: string | null;
@@ -91,16 +83,22 @@ export async function chatCompletion(
 		model: modelKey,
 		messages,
 		stream: false,
-		max_tokens: -1,
 	};
-	for (const key of chatFields) {
+	if (!("max_tokens" in inference)) {
+		body.max_tokens = -1;
+	}
+	for (const [key, value] of Object.entries(inference)) {
 		if (
-			key in inference &&
-			inference[key] !== null &&
-			inference[key] !== undefined
+			key === "context_length" ||
+			key === "model" ||
+			key === "messages" ||
+			key === "stream" ||
+			value === null ||
+			value === undefined
 		) {
-			body[key] = inference[key];
+			continue;
 		}
+		body[key] = value;
 	}
 	return requestJson(
 		`${studioUrl()}/api/v0/chat/completions`,
@@ -169,13 +167,15 @@ async function requestJson(
 			signal: AbortSignal.timeout(timeoutMs),
 		});
 	} catch (error) {
-		throw new Error(errorText(error));
+		throw new Error(`${url}: ${reasonText(error)}`);
 	}
 	const text = await response.text();
 	if (!response.ok) {
 		const detail = text.trim().slice(0, 200);
 		throw new Error(
-			detail ? `HTTP ${response.status}: ${detail}` : `HTTP ${response.status}`,
+			detail
+				? `${url}: HTTP ${response.status}: ${detail}`
+				: `${url}: HTTP ${response.status}`,
 		);
 	}
 	if (!text) {

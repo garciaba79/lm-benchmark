@@ -108,16 +108,35 @@ A shell and `pnpm api` are different processes. They do not share listeners.
 
 One job document records the run. Progress replaces the previous progress. Stored states are `running`, `finished`, `error`, and `cancelled`. While a cancel is in progress the live status says `cancelling` and the stored state stays `running` until the work function returns. `cancelReason` is `user`, `timeout`, or `error`. A user cancel stores `user`. A thrown failure stores `error`.
 
+## Service status
+
+The shell checks the API before it opens the event stream or the notification poll.
+
+`GET /api/health` returns 200 while the API process is up, including when MongoDB or LM Studio is down. The body is `api`, `mongodb` (`ok` or `down`), and `lmstudio` only when the query asks for it.
+
+While the health request fails, the stream and the poll stay closed. The shell tries again every 20 seconds and does not log each refused connection. When the API answers, the stream and the poll start.
+
+The page stores the LM Studio base URL in `lm-benchmark.lmStudio.url` after a successful settings load. While the API is down, a view that needs LM Studio may request `{base}/api/v1/models` at that saved address. A refused connection is down. Any other failure is unknown.
+
+One warning notification is kept for each problem. It is not inserted again while that notification is still in the list. Recovery deletes it.
+
+- “The data server is not running.”
+- “MongoDB connection is unknown.” The API is down.
+- “MongoDB is not running.” The API reports MongoDB down.
+- “LM Studio is not running.” The API reports it down, or the direct check was refused.
+
+Clearing the error log, clearing all logs, or clearing notifications sets a finished Error or Warning header back to Ready and clears the detail. The cache stores that Ready status. A Busy header stays while a job is running. Clearing Info does not change an error header.
+
 ## Refresh
 
 1. The feed reads `lm-benchmark.console.buffer` and draws those lines and the last status. This is the first paint.
-2. In one step it opens `GET /api/events/stream` and requests `GET /api/events?limit=200`. The two requests run together.
+2. After the API check succeeds, it opens `GET /api/events/stream` and requests `GET /api/events?limit=200`.
 
 The lists merge by id. A line already dismissed in memory stays dismissed. For a line the cache already has, the cached fields stay, and a body that was missing is filled from the incoming frame. The merged list is sorted by timestamp and cut to about 400 lines.
 
 ## Settings
 
-The settings document holds one `console` object. `parseStoredSettings` fills a missing object from the defaults, so an older document still loads. The Settings page saves the whole object. The panel never reads the document.
+Console options live in the `console_settings` collection, one document named `console`. They are not fields on the application settings document. The first read creates the document from the defaults. `ConsoleSettings` in `frontend/console/` reads and writes it. The Settings page renders that component and does not choose the fields. The panel never reads the document. A choice saves on change. A number saves on blur when it is inside the allowed range. Writes are still accepted while a workflow lock is held.
 
 | Field | Default | Allowed |
 | --- | --- | --- |
@@ -140,7 +159,7 @@ The settings document holds one `console` object. `parseStoredSettings` fills a 
 
 The notifications channel in [console.md](console.md) is a second list. It is not mixed with the process log.
 
-A `notifications` collection holds `_id` (UUID), `created` (ISO date), `level` (`info`, `success`, `warn`, or `error`), `title`, optional `body`, optional `source`, and `seen` (boolean, default false). Indexes are `created` descending and `seen`.
+A `notifications` collection holds `_id` (UUID), `created` (ISO date), `level` (`info`, `success`, `warn`, `error`, or `running`), `title`, optional `body`, optional `source`, and `seen` (boolean, default false). The index is `created` descending. `running` uses the same blue as a busy header. There is no badge setting.
 
 A command writes one row when the whole run finishes, is interrupted, or fails. It does not write one row per benchmark unit or evaluation batch. The moments are:
 
@@ -151,8 +170,6 @@ A command writes one row when the whole run finishes, is interrupted, or fails. 
 
 A dry run still prints its plan and any problems. It does not insert a notification. The job document can still be recorded. `pnpm import-data` does not write a notification. The scenario status refresh inside a benchmark does not write a second scenarios row. The insert is one write in the service after the real work path. A failed insert is logged and does not fail the command.
 
-A read returns the newest 50 rows. `ConsoleHost` maps each row with `toNotification` and passes the list and `unseenCount` to the console. Pure helpers (`toNotification`, `unseenCount`, `markSeen`, `removeNotification`, `clearAll`, `filterByLevel`) live in `frontend/lib/notifications.ts`. `useNotifications` only keeps the in-memory list. Neither imports the database.
+A read returns the newest 50 rows. `ConsoleHost` maps each row with `toNotification` and passes the list and `unseenCount` to the console. Pure helpers (`toNotification`, `unseenCount`, `markSeen`, `removeNotification`, `clearAll`, `appendNotification`, `relativeTime`) live in `frontend/lib/notifications.ts`. `useNotifications` only keeps the in-memory list and can replace it. Neither imports the database.
 
-On load, and about every three seconds, the host fetches the rows. `onMarkSeen` updates `seen`. `onRemoveNotification` deletes one row. `onClearNotifications` deletes them all. The badge is `unseenCount`. It drops when the user opens the notifications view. It does not drop because new log lines arrive. Rows stay until the user deletes them.
-
-No new settings are required for this version.
+While the API is up, the host fetches the rows on load and about every three seconds. The poll stays stopped while the API check is failing. A fetch does not replace the list while a mark, delete, or clear is in flight. `onMarkSeen` updates `seen`. `onRemoveNotification` deletes one row. `onClearNotifications` deletes them all. The badge is `unseenCount`. It drops while the notifications channel is showing. It does not drop because new log lines arrive. Rows stay until the user deletes them. Seen is not deletion.

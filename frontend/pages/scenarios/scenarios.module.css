@@ -611,7 +611,7 @@
 }
 
 .questionRowSelected {
-	background: var(--app-nav-active-bg);
+	background: var(--app-row-selected);
 }
 
 .questionPick {

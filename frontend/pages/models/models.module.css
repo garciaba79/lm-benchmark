@@ -237,8 +237,9 @@
 	background: var(--app-surface-hover);
 }
 
-.selected {
-	background: var(--app-nav-active-bg);
+.selected,
+.clickable.selected:hover {
+	background: var(--app-row-selected);
 }
 
 .selected .name,

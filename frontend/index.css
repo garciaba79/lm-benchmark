@@ -18,6 +18,7 @@
 	--app-bg: #f9fafb;
 	--app-surface-subtle: #f4f6f8;
 	--app-surface-hover: #eef2f6;
+	--app-row-selected: #e3eaf2;
 	--app-nav-active-bg: #eff6ff;
 	--app-ink-primary: #1e293b;
 	--app-ink-secondary: #526071;
@@ -44,6 +45,7 @@
 	--app-bg: #11151c;
 	--app-surface-subtle: #161b24;
 	--app-surface-hover: #1e2532;
+	--app-row-selected: #2a3548;
 	--app-nav-active-bg: #172554;
 	--app-ink-primary: #e2e8f0;
 	--app-ink-secondary: #94a3b8;

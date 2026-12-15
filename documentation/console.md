@@ -33,12 +33,13 @@ When the host omits `notifications`, the badge and the Log / Notifications switc
 
 Each message has `id`, `timestamp`, `level`, `source`, `kind`, and `text`. Optional fields are `body`, `stack`, `bodyOmitted`, `dismissed`, and `jobId`.
 
-| Level | Filter section |
-| --- | --- |
-| `info` | Info |
-| `debug` | Info |
-| `warn` | Errors |
-| `error` | Errors |
+| Level | Filter section | Mark |
+| --- | --- | --- |
+| `info` | Info | green |
+| `debug` | Info | muted |
+| `running` | Info | blue, the same busy color as the header |
+| `warn` | Errors | amber |
+| `error` | Errors | crimson |
 
 | Kind | Drawing |
 | --- | --- |
@@ -60,13 +61,13 @@ Notifications are a second list. They are not mixed into `messages`. The shape i
 | --- | --- |
 | `id` | Stable id. |
 | `created` | ISO timestamp. |
-| `level` | `info`, `success`, `warn`, or `error`. |
+| `level` | `info`, `success`, `warn`, `error`, or `running`. |
 | `title` | Short line, such as a completion or a failure. |
 | `body` | Optional longer text. |
 | `source` | Optional label for where it came from. |
 | `seen` | Whether the user has opened the list or marked it seen. |
 
-The row is compact: a level dot, the title, the source, a relative time, the optional body, and a delete control. Info and success use the same green as an ordinary line. Warn uses the warning color. Error uses the error color. Newest rows are at the top. The list stays until the host removes a row. Opening the notifications view calls `onMarkSeen` with the unseen ids so the badge can clear. The badge does not change because new log lines arrive. An empty list shows `labels.emptyNotifications`.
+The row is compact: a level dot, the title, the source, a relative time, the optional body, and a delete control. Info and success use the same green as an ordinary line. `running` uses the busy blue. Warn uses the warning color. Error uses the error color. Newest rows are at the top. The list stays until the host removes a row. While the notifications channel is showing, the unseen ids are passed to `onMarkSeen`, including a row that arrives during that view. Scrolling does not mark them. The badge does not change because new log lines arrive. An empty list shows `labels.emptyNotifications`.
 
 ## Header
 
@@ -83,7 +84,7 @@ Left to right, open or closed:
 | `warn` | amber |
 | `error` | crimson |
 
-The word is whatever string the host passed in `status.word`. An unseen badge sits next to the label when `notifications` is supplied and the unseen count is greater than zero.
+The word is whatever string the host passed in `status.word`. The component does not decide that the header returns to Ready. The host does that when the user clears the error log, clears all logs, or clears notifications, and only when the tone is not busy. An unseen badge sits next to the label when `notifications` is supplied and the unseen count is greater than zero.
 
 The short line is the newest non-empty `text` among the lines that pass the filter, cut to `titleLength`.
 
@@ -136,7 +137,7 @@ Source toggles hide `frontend`, `backend`, or `process`. A source the options do
 
 | Filter | Lines shown | What Clear hides |
 | --- | --- | --- |
-| Info | `info` and `debug` | that section |
+| Info | `info`, `debug`, and `running` | that section |
 | Errors | `warn` and `error` | that section |
 | Both | every level that survived the checks above | nothing; Clear is disabled |
 
@@ -197,7 +198,7 @@ These functions live with the component. They take plain values and return plain
 | Function | Role |
 | --- | --- |
 | `visibleMessages` | Drops dismissed rows, status rows, hidden sources, hidden errors, and the inactive filter. |
-| `matchesFilter` | Info is info and debug. Errors is warn and error. Both keeps every level. |
+| `matchesFilter` | Info is info, debug, and running. Errors is warn and error. Both keeps every level. |
 | `inSection` | The same test, for a clear section. |
 | `splitTail` | Splits the keep-last window from the earlier lines. `keepLast` is at least 1. |
 | `titleLine` | Newest non-empty summary, cut to the title length with an ellipsis. |

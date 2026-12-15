@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-14
+
+### Selected rows
+
+A selected list row uses a slate close to the row hover color. In dark mode that is `#2a3548` beside the hover `#1e2532`. The sidebar active item stays `#172554`.
+
 ## 2026-12-11
 
 ### Python scripts removed

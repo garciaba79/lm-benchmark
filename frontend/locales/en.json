@@ -23,6 +23,14 @@
 	"breadcrumb": {
 		"label": "Breadcrumb"
 	},
+	"pins": {
+		"label": "Pinned items",
+		"heading": "Pins",
+		"count": "{{count}}/{{max}}",
+		"clear": "Clear pins",
+		"empty": "No pinned items. Pin your items to jump back to them quickly.",
+		"unpinNamed": "Unpin {{name}}"
+	},
 	"console": {
 		"label": "Console",
 		"ready": "Ready",
@@ -215,9 +223,12 @@
 				"size": "Size",
 				"publisher": "Publisher",
 				"active": "Active",
+				"pin": "Pin",
 				"details": "Details"
 			},
 			"openDetails": "Open {{name}} details",
+			"pin": "Pin {{name}}",
+			"unpin": "Unpin {{name}}",
 			"activeYes": "Yes",
 			"activeYesLms": "Yes (LMS)",
 			"activeNo": "No",

@@ -48,6 +48,11 @@ export const messages = {
 		invalidFilter: "Filter must be active, inactive, or all.",
 		unavailable: "The model list is unavailable.",
 	},
+	pins: {
+		invalid: "The pin is invalid.",
+		missing: "That pin is not stored.",
+		unavailable: "Pins are unavailable.",
+	},
 	inference: {
 		invalidBody: "The inference override is invalid.",
 		missing: "That inference override is not stored.",

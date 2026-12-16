@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-16
+
+### Pins
+
+The Models list mounts the shared pin bar. A pin stores the model key and opens that model's detail page. The list has a pin column before Details. The button pins or unpins that row and does not open the side panel. A pinned row shows the pin filled. The bar sits on the page background, with no border, and does not include a control for the current item. The bar holds at most ten model pins. Pinning an eleventh drops the oldest. Detail and Update models do not pin.
+
+The pin API is `GET`, `PUT`, `PATCH`, and `DELETE` `/api/pins`.
+
 ## 2026-12-15
 
 ### One document per run

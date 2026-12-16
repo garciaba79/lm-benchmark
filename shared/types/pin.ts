@@ -4,6 +4,9 @@ export const pinKinds = ["result", "evaluation", "model", "scenario"] as const;
 
 export type PinKind = (typeof pinKinds)[number];
 
+/** At most this many pins of one kind. The server drops the oldest past this. */
+export const pinLimit = 10;
+
 export interface PinRef {
 	scenario?: string;
 	key?: string;
@@ -11,7 +14,7 @@ export interface PinRef {
 	model?: string;
 }
 
-/** One pin. The bar and the hook are a later pass. */
+/** One pin. The view supplies the label when it draws the chip. */
 export interface PinDocument {
 	_id: DocumentId;
 	kind: PinKind;

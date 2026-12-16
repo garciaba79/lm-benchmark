@@ -2,6 +2,12 @@
 
 ## 2026-12-16
 
+### Inference settings
+
+The Actions group lists Inference settings after Evaluate. The Benchmark page also opens `/inference`. The page edits inference for one active scenario and one active model. The form shows Temperature, Top p, Min p, and Context length. Context length comes from `GET /api/v0/models/{id}` without loading the model: the loaded length when the model is loaded, and the supported maximum as the slider ceiling. Sampler fields stay empty and read "LM Studio: default", because that response does not include them. Labels are words. Only values the user changes are stored. Reset removes that field, and the document is deleted when nothing overridden remains. Save and delete are immediate. The list is titled Scenario and model settings. While a workflow holds the lock, the form and Delete are disabled and the page stays readable.
+
+A benchmark chat request sends Temperature, Top p, and Min p only when the user set them. Context length on the model load follows the pair override, then the scenario context size, then the Settings default, and is omitted when none of those is set.
+
 ### Pins
 
 The Models list mounts the shared pin bar. A pin stores the model key and opens that model's detail page. The list has a pin column before Details. The button pins or unpins that row and does not open the side panel. A pinned row shows the pin filled. The bar sits on the page background, with no border, and does not include a control for the current item. The bar holds at most ten model pins. Pinning an eleventh drops the oldest. Detail and Update models do not pin.

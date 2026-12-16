@@ -57,6 +57,8 @@ export const messages = {
 		invalidBody: "The inference override is invalid.",
 		missing: "That inference override is not stored.",
 		unavailable: "Inference overrides are unavailable.",
+		saveFailed: "Inference settings could not be saved.",
+		deleteFailed: "The inference override could not be deleted.",
 	},
 	scenarios: {
 		folderMissing: (dir: string) => `No ${dir}/ folder found.`,

@@ -62,6 +62,20 @@ export {
 	eventSources,
 } from "./event.js";
 export type {
+	InferenceApply,
+	InferenceField,
+	InferenceFieldControl,
+	InferenceFieldsPayload,
+	InferenceGroup,
+	InferenceSource,
+} from "./inferenceFields.js";
+export {
+	inferenceApplies,
+	inferenceControls,
+	inferenceGroups,
+	inferenceSources,
+} from "./inferenceFields.js";
+export type {
 	InferenceOverrideDocument,
 	InferenceValue,
 } from "./inferenceOverride.js";

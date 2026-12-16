@@ -101,6 +101,7 @@
 	border: 1px solid var(--app-border-strong);
 	background: var(--app-bg);
 	color: var(--app-ink-primary);
+	text-decoration: none;
 }
 
 .button:disabled,

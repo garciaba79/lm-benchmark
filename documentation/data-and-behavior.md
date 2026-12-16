@@ -103,11 +103,11 @@ The shell default is Run. `--force` is Update.
 
 The Inference settings page is the only place that edits per-model overrides. The scenario page edits only the scenario context size.
 
-When the form opens it loads the live LM Studio values into view state and loads the override document if one exists. It does not write a document on open. A field with no stored value, or a stored value equal to LM Studio, is not overridden. A stored value that differs is overridden, and that control shows a reset icon.
+When the form opens it reads `GET /api/v0/models/{id}` for that model, then the override document if one exists. It does not write a document on open. A loaded model supplies its context length. Sampler fields stay empty because that response does not include them. A field with no stored value is not overridden. A stored value that differs from the value read from LM Studio is overridden, and that control shows a reset icon.
 
 The user edits a value and the view saves. The document stores only overridden fields. Resetting a field removes that field. When no overridden fields remain, the document is deleted. There is no confirmation dialog. The page states that adding, changing, or removing an override hard-deletes the result for that pair and clears that model's evaluation coverage.
 
-On a benchmark turn the app sends only overridden inference fields. LM Studio uses its own values for the rest.
+On a benchmark turn the app sends only Temperature, Top p, and Min p when the user set them for that pair. Other chat fields stay unset. Context length is the only load field this page stores. It is sent on the model load when the user set it, and otherwise follows the order below.
 
 Context length is chosen in this order:
 
@@ -120,7 +120,7 @@ The scenario context size applies to every model for that scenario until a pair 
 
 ### Models
 
-Views other than Models show active models and their data only. The Models page can show inactive models. That filter is part of this design. Other views do not grow an inactive filter in this pass. The Inference settings override list is the exception: it shows every stored override, including one whose model is no longer active, so the user can delete it.
+Views other than Models show active models and their data only. The Models page can show inactive models. That filter is part of this design. Other views do not grow an inactive filter in this pass. The Inference settings list shows saved settings for active scenarios and active models.
 
 Inactive models are not removed when a scenario is removed. The cleanup pass, and the Remove inactive models action on Settings, remove an inactive model only when nothing still references its key.
 

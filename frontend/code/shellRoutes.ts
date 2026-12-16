@@ -7,6 +7,7 @@ export type NavIcon =
 	| "database"
 	| "refreshCw"
 	| "play"
+	| "sliders"
 	| "squareCheck"
 	| "settings";
 
@@ -74,6 +75,12 @@ export const navGroups: NavGroup[] = [
 				to: "/evaluate",
 				labelKey: "nav.evaluate",
 				icon: "squareCheck",
+				match: "exact",
+			},
+			{
+				to: "/inference",
+				labelKey: "nav.inference",
+				icon: "sliders",
 				match: "exact",
 			},
 		],
@@ -240,6 +247,12 @@ const crumbPatterns: CrumbPattern[] = [
 		pattern: "/update-models",
 		crumbs: () => {
 			return [actionsGroup, { labelKey: "nav.updateModels", to: null }];
+		},
+	},
+	{
+		pattern: "/inference",
+		crumbs: () => {
+			return [actionsGroup, { labelKey: "nav.inference", to: null }];
 		},
 	},
 	{

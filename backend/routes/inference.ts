@@ -1,6 +1,6 @@
 /**
- * Read and save inference overrides. The page is a later pass.
- * Opening this route does not create a document.
+ * Inference fields and overrides for one scenario and one model.
+ * Reading does not create a document. A save stores only overridden fields.
  */
 
 import type { Context, Hono } from "hono";
@@ -11,10 +11,23 @@ import {
 	listInferenceOverrides,
 	upsertInferenceOverride,
 } from "../db/inferenceOverrides.js";
+import { modelFields } from "../services/inference/modelFields.js";
 import { messages } from "../services/messages.js";
+import { recordNotification } from "../services/notifications/record.js";
 import { WorkflowBusyError } from "../services/process/busy.js";
 
 export function registerInferenceRoutes(app: Hono): void {
+	app.get("/api/inference-fields", async (c) => {
+		const model = c.req.query("model")?.trim() ?? "";
+		if (!model) {
+			return c.json({ error: messages.inference.invalidBody }, 400);
+		}
+		try {
+			return c.json(await modelFields(model));
+		} catch (error) {
+			return failure(c, error, false);
+		}
+	});
 	app.get("/api/inference-overrides", async (c) => {
 		const scenario = c.req.query("scenario")?.trim() || undefined;
 		try {
@@ -28,7 +41,7 @@ export function registerInferenceRoutes(app: Hono): void {
 				})),
 			});
 		} catch (error) {
-			return failure(c, error);
+			return failure(c, error, false);
 		}
 	});
 	app.put("/api/inference-overrides", async (c) => {
@@ -46,7 +59,7 @@ export function registerInferenceRoutes(app: Hono): void {
 			);
 			return c.json({ scenario: parsed.scenario, key: parsed.key });
 		} catch (error) {
-			return failure(c, error);
+			return failure(c, error, messages.inference.saveFailed);
 		}
 	});
 	app.delete("/api/inference-overrides", async (c) => {
@@ -65,7 +78,7 @@ export function registerInferenceRoutes(app: Hono): void {
 			}
 			return c.json({ scenario: parsed.scenario, key: parsed.key });
 		} catch (error) {
-			return failure(c, error);
+			return failure(c, error, messages.inference.deleteFailed);
 		}
 	});
 }
@@ -128,7 +141,14 @@ async function readBody(c: Context): Promise<Record<string, unknown> | null> {
 	}
 }
 
-function failure(c: Context, error: unknown): Response {
+function failure(c: Context, error: unknown, title: string | false): Response {
+	if (title) {
+		void recordNotification({
+			level: "error",
+			title,
+			source: "inference",
+		});
+	}
 	if (error instanceof WorkflowBusyError) {
 		return c.json({ error: error.message }, 409);
 	}

@@ -1,3 +1,4 @@
+import { applyLoadFields, isLoadField } from "../inference/apply.js";
 import { requireSettings } from "../settings/runtime.js";
 import { reasonText } from "../utils.js";
 import { isRecord, type LooseRecord } from "./records.js";
@@ -48,9 +49,7 @@ export async function loadModel(
 	inference: LooseRecord,
 ): Promise<LoadResult> {
 	const body: LooseRecord = { model: modelKey, echo_load_config: true };
-	if (inference.context_length) {
-		body.context_length = inference.context_length;
-	}
+	applyLoadFields(body, inference);
 	const payload = await requestJson(
 		`${studioUrl()}/api/v1/models/load`,
 		{ method: "POST", body: JSON.stringify(body) },
@@ -84,12 +83,9 @@ export async function chatCompletion(
 		messages,
 		stream: false,
 	};
-	if (!("max_tokens" in inference)) {
-		body.max_tokens = -1;
-	}
 	for (const [key, value] of Object.entries(inference)) {
 		if (
-			key === "context_length" ||
+			isLoadField(key) ||
 			key === "model" ||
 			key === "messages" ||
 			key === "stream" ||

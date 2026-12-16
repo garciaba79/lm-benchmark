@@ -8,6 +8,7 @@ import {
 	Play,
 	RefreshCw,
 	Settings,
+	SlidersHorizontal,
 	SquareCheck,
 } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
@@ -30,6 +31,7 @@ const navIcons: Record<NavIcon, LucideIcon> = {
 	database: Database,
 	refreshCw: RefreshCw,
 	play: Play,
+	sliders: SlidersHorizontal,
 	squareCheck: SquareCheck,
 	settings: Settings,
 };

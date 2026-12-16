@@ -155,21 +155,23 @@ This pass does not add a create-scenario button or a copy-scenario action. Back 
 
 ## Inference settings (Action)
 
-The route is `/inference`. It is reached from the left navigation or from the Benchmark page. This is the only place the user edits inference for a scenario and a model. The page does not pin.
+The route is `/inference`. It is reached from the left navigation or from the Benchmark page. This is the only place the user edits inference for a scenario and a model. The page does not pin. The shell breadcrumb is Actions, then Inference settings.
 
-Two searchable dropdowns sit at the top: Scenario and Model. Each shows a short list of about 7 options that narrows as the user types. The scenario list is scenarios that are not marked for deletion. The model list is active models. Controls below are disabled until both are selected.
+Two searchable dropdowns sit at the top: Scenario and Model. Each shows about seven rows and scrolls for the rest. Typing narrows the list. Both lists and the table use display names. The scenario list is scenarios that are not marked for deletion. The model list is active models. The form stays hidden until both are selected. The dropdowns stay usable during a workflow lock.
 
-The form has one control per inference field returned by LM Studio for that model. The field list is dynamic. The view loads those live values into its own state, then loads the override document if one exists. Opening the form does not write a document.
+The form has Temperature, Top p, and Min p, then Context length. The first three go on the chat request. Context length goes on the model load. Labels are words: Context length, not `context_length`.
 
-A control shows the stored override when the stored value differs from LM Studio. Otherwise it shows the LM Studio value. A reset icon appears when the value is overridden. The icon sets that one control back to the LM Studio value and removes the field from the document. When the user changes a value, the view saves. There is no Save button. The document stores only values that differ from LM Studio. When none remain, the document is deleted.
+The page asks LM Studio for that model with `GET /api/v0/models/{id}`. It does not load or unload the model. When the model is loaded, Context length shows `loaded_context_length` and the caption says `LM Studio:` followed by that number. When it is not loaded, the caption says `LM Studio: default` and the box is empty. The line under the label says how many tokens the model supports, using `max_context_length`. A slider runs from 1 to that ceiling, and a text box accepts the same number. Temperature, Top p, and Min p are not in the response. Their boxes stay empty and their captions say `LM Studio: default`. Opening the form does not write a document.
 
-A note on the page says that adding, changing, or removing an override deletes the result for that scenario and model and clears that model's evaluation. There is no confirmation dialog.
+A control shows the stored value when one exists. Otherwise it shows the LM Studio value, or stays empty when that value is not known. A reset icon appears when the value is overridden. The icon sets that one control back and removes the field from the document. When the user changes a value, the view saves. There is no Save button. A short Saved status appears and then fades. The document stores only values the user changed. When none remain, the document is deleted. A row appears in the list only when a document exists.
 
-A list below the form shows every stored override: scenario name, model name, a short summary, and Delete. That includes an override whose model is no longer active, so the user can delete it. The row does not say "inactive." Selecting a row loads that pair. When the model is still active, the live form loads. When the model is no longer active, the page shows that row's stored fields and does not invent live fields. Column headers sort the list. Delete does not sort. Delete removes the override and clears the result and that model's evaluation coverage.
+A note on the page says that adding, changing, or removing an override deletes the result for that scenario and model and clears that model's evaluation. There is no confirmation dialog. The form does not explain how a turn chooses context length.
 
-Save and Delete are disabled while the global lock is held, or while the data server or MongoDB is not ready. The nav item and the Benchmark button still open the page. When those services are down, the page shows one muted line and no failure sentence. A failed save or delete is one console notification.
+The list below the form is titled Scenario and model settings. It shows saved settings for active scenarios and active models: scenario name, model name, a short summary, and Delete. The line under the title says to select an item to view or edit the settings. Selecting a row loads that pair. Column headers sort the list. Delete does not sort. Delete removes the settings and clears the result and that model's evaluation coverage.
 
-If LM Studio is not running, the live form is not shown and the page does not invent fields. The stored overrides stay visible, and Delete still works.
+While the global lock is held, the page stays readable. The user can still select a pair and read the form and the list. Field controls, reset, and Delete are disabled. Those controls are also disabled while the data server or MongoDB is not ready. The nav item and the Benchmark button still open the page. When those services are down, the page shows one muted line and no failure sentence. A failed save or delete is one console notification.
+
+If LM Studio is not running, the form still shows empty sampler fields and one muted line says so. Saved settings stay visible, and Delete still works when the data server is ready.
 
 ## Benchmark (Action)
 

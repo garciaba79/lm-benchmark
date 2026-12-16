@@ -620,6 +620,9 @@ async function toWork(
 	};
 }
 
+// Only values the user entered on Inference settings. Context is applied below.
+const chatOverrideKeys = ["temperature", "top_p", "min_p"] as const;
+
 function sentInference(
 	override: Record<string, unknown> | undefined,
 	scenarioContext: number | null,
@@ -627,8 +630,9 @@ function sentInference(
 ): LooseRecord {
 	const inference: LooseRecord = {};
 	if (override) {
-		for (const [key, value] of Object.entries(override)) {
-			if (key === "context_length" || value === null || value === undefined) {
+		for (const key of chatOverrideKeys) {
+			const value = override[key];
+			if (value === null || value === undefined) {
 				continue;
 			}
 			inference[key] = value;

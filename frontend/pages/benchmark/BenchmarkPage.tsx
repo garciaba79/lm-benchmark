@@ -1,7 +1,7 @@
-import { Play, Search } from "lucide-react";
+import { Play, Search, SlidersHorizontal } from "lucide-react";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { startBenchmarkJob } from "../../code/benchmarkApi.ts";
 import { waitUntilJobEnds } from "../../code/modelsApi.ts";
 import { useBenchmarkCatalog } from "../../hooks/useBenchmarkCatalog.ts";
@@ -305,6 +305,10 @@ export const BenchmarkPage = () => {
 							{t("pages.benchmark.refresh")}
 						</button>
 					</fieldset>
+					<Link to="/inference" className={classes.secondary}>
+						<SlidersHorizontal size={14} strokeWidth={1.65} aria-hidden />
+						{t("pages.benchmark.inference")}
+					</Link>
 					<button
 						type="button"
 						className={classes.secondary}

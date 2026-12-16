@@ -1,9 +1,25 @@
 import { KeyRound, Search } from "lucide-react";
-import { type ChangeEvent, useEffect, useMemo, useState } from "react";
+import {
+	type ChangeEvent,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { type ModelFilter, type ModelView, modelFilters } from "shared/types";
+import {
+	type ModelFilter,
+	type ModelView,
+	modelFilters,
+	type PinRef,
+} from "shared/types";
+import { reportConsoleError } from "../../code/consoleReport.ts";
+import { loadModelList } from "../../code/modelsApi.ts";
+import { PinBar } from "../../components/PinBar.tsx";
 import { useModelList } from "../../hooks/useModelList.ts";
+import { usePins } from "../../hooks/usePins.ts";
 import { modelSearchText } from "./formatModel.ts";
 import { ModelDetailPanel } from "./ModelDetailPanel.tsx";
 import { ModelTable } from "./ModelTable.tsx";
@@ -37,6 +53,91 @@ export const ModelsPage = () => {
 	}, [ready, query, showKeys]);
 
 	const selected = models.find((model) => model.id === selectedId) ?? null;
+	const unpinRef = useRef<(ref: PinRef) => void>(() => {});
+
+	const current = useCallback((): PinRef | null => {
+		if (!selected) {
+			return null;
+		}
+		return { key: selected.key };
+	}, [selected]);
+
+	const label = useCallback(
+		(ref: PinRef): string => {
+			const key = ref.key ?? "";
+			const model = ready?.models.find((item) => item.key === key);
+			if (!model) {
+				return key;
+			}
+			return model.displayName || model.key;
+		},
+		[ready],
+	);
+
+	const open = useCallback(
+		(ref: PinRef): void => {
+			const key = ref.key;
+			if (!key) {
+				return;
+			}
+			const known = ready?.models.find((model) => model.key === key);
+			if (known) {
+				navigate(`/models/${known.id}`);
+				return;
+			}
+			void openStoredModel(key, navigate, () => {
+				unpinRef.current(ref);
+			});
+		},
+		[navigate, ready],
+	);
+
+	const modelExists = useCallback(
+		(ref: PinRef): boolean | "unknown" => {
+			if (!ready) {
+				return "unknown";
+			}
+			const key = ref.key ?? "";
+			if (!key) {
+				return false;
+			}
+			const found = ready.models.some((model) => model.key === key);
+			if (found) {
+				return true;
+			}
+			if (ready.filter !== "all") {
+				return "unknown";
+			}
+			return false;
+		},
+		[ready],
+	);
+
+	const {
+		pins,
+		ready: pinsReady,
+		pin,
+		unpin,
+		clear,
+		openPin,
+	} = usePins({
+		kind: "model",
+		current,
+		label,
+		open,
+		exists: modelExists,
+	});
+	unpinRef.current = unpin;
+
+	const pinnedKeys = useMemo(() => {
+		const keys = new Set<string>();
+		for (const item of pins) {
+			if (item.ref.key) {
+				keys.add(item.ref.key);
+			}
+		}
+		return keys;
+	}, [pins]);
 
 	useEffect(() => {
 		if (selectedId && !models.some((model) => model.id === selectedId)) {
@@ -81,6 +182,15 @@ export const ModelsPage = () => {
 
 	const handleClose = (): void => {
 		setSelectedId(null);
+	};
+
+	const handleTogglePin = (model: ModelView): void => {
+		const ref: PinRef = { key: model.key };
+		if (pinnedKeys.has(model.key)) {
+			unpin(ref);
+			return;
+		}
+		pin(ref);
 	};
 
 	const listClass = selected
@@ -137,6 +247,13 @@ export const ModelsPage = () => {
 						{t("pages.models.showKeys")}
 					</button>
 				</div>
+				<PinBar
+					pins={pins}
+					ready={pinsReady}
+					onOpen={openPin}
+					onUnpin={unpin}
+					onClear={clear}
+				/>
 				{loading && !ready ? (
 					<p className={classes.status}>{t("pages.models.loading")}</p>
 				) : null}
@@ -157,6 +274,8 @@ export const ModelsPage = () => {
 						selectedId={selected?.id ?? null}
 						onSelect={handleSelect}
 						onOpen={handleOpen}
+						pinnedKeys={pinnedKeys}
+						onTogglePin={handleTogglePin}
 					/>
 				) : null}
 			</div>
@@ -173,4 +292,22 @@ export const ModelsPage = () => {
 
 const isModelFilter = (value: string): value is ModelFilter => {
 	return modelFilters.some((filter) => filter === value);
+};
+
+const openStoredModel = async (
+	key: string,
+	navigate: (path: string) => void,
+	unpin: () => void,
+): Promise<void> => {
+	try {
+		const all = await loadModelList("all");
+		const found = all.models.find((model) => model.key === key);
+		if (!found) {
+			unpin();
+			return;
+		}
+		navigate(`/models/${found.id}`);
+	} catch (error) {
+		reportConsoleError(error);
+	}
 };

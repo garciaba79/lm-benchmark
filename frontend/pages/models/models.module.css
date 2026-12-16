@@ -243,7 +243,8 @@
 }
 
 .selected .name,
-.selectedIcon {
+.selectedIcon,
+.pinnedIcon {
 	color: var(--app-accent);
 }
 
@@ -273,6 +274,11 @@
 .iconButton:hover {
 	background: var(--app-surface-subtle);
 	color: var(--app-ink-primary);
+}
+
+.iconButton.pinnedIcon,
+.iconButton.pinnedIcon:hover {
+	color: var(--app-accent);
 }
 
 .panel {

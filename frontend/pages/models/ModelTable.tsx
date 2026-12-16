@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Pin } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelView } from "shared/types";
@@ -13,6 +13,8 @@ interface ModelTableProps {
 	selectedId: string | null;
 	onSelect: ((model: ModelView) => void) | null;
 	onOpen: ((model: ModelView) => void) | null;
+	pinnedKeys?: ReadonlySet<string>;
+	onTogglePin?: (model: ModelView) => void;
 }
 
 export const ModelTable = ({
@@ -23,6 +25,8 @@ export const ModelTable = ({
 	selectedId,
 	onSelect,
 	onOpen,
+	pinnedKeys,
+	onTogglePin,
 }: ModelTableProps) => {
 	const { t } = useTranslation();
 
@@ -41,6 +45,13 @@ export const ModelTable = ({
 						<th scope="col">{t("pages.models.columns.publisher")}</th>
 						{showActive ? (
 							<th scope="col">{t("pages.models.columns.active")}</th>
+						) : null}
+						{onTogglePin ? (
+							<th scope="col" className={classes.detailCell}>
+								<span className={classes.srOnly}>
+									{t("pages.models.columns.pin")}
+								</span>
+							</th>
 						) : null}
 						{onOpen ? (
 							<th scope="col" className={classes.detailCell}>
@@ -75,6 +86,24 @@ export const ModelTable = ({
 							event.stopPropagation();
 							onOpen?.(model);
 						};
+						const pinned = pinnedKeys?.has(model.key) ?? false;
+						const handlePinClick = (
+							event: MouseEvent<HTMLButtonElement>,
+						): void => {
+							event.stopPropagation();
+							onTogglePin?.(model);
+						};
+						const handlePinDoubleClick = (
+							event: MouseEvent<HTMLButtonElement>,
+						): void => {
+							event.stopPropagation();
+						};
+						const pinClass = pinned
+							? `${classes.iconButton} ${classes.pinnedIcon}`
+							: classes.iconButton;
+						const pinLabel = pinned
+							? t("pages.models.unpin", { name })
+							: t("pages.models.pin", { name });
 						const activeCell =
 							activeShowsYes && model.active ? t("pages.models.activeYes") : "";
 
@@ -102,6 +131,26 @@ export const ModelTable = ({
 								<td className={classes.numeric}>{formatSize(model.sizeGb)}</td>
 								<td>{model.publisher ?? ""}</td>
 								{showActive ? <td>{activeCell}</td> : null}
+								{onTogglePin ? (
+									<td className={classes.detailCell}>
+										<button
+											type="button"
+											className={pinClass}
+											aria-pressed={pinned}
+											aria-label={pinLabel}
+											title={pinLabel}
+											onClick={handlePinClick}
+											onDoubleClick={handlePinDoubleClick}
+										>
+											<Pin
+												size={14}
+												strokeWidth={1.65}
+												fill={pinned ? "currentColor" : "none"}
+												aria-hidden
+											/>
+										</button>
+									</td>
+								) : null}
 								{onOpen ? (
 									<td className={classes.detailCell}>
 										<button

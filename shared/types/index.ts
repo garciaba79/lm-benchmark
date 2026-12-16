@@ -100,7 +100,7 @@ export type {
 } from "./notification.js";
 export { notificationLevels } from "./notification.js";
 export type { PinDocument, PinKind, PinRef } from "./pin.js";
-export { pinKinds, pinRefKey } from "./pin.js";
+export { pinKinds, pinLimit, pinRefKey } from "./pin.js";
 export type {
 	ResultDocument,
 	TranscriptMessage,

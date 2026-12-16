@@ -53,7 +53,7 @@ Every document stores its UUID in `_id`. Replacing a result, evaluation, or scor
 - **evaluations.** One live conversation per scenario id + provider + evaluation model id. Stores the messages, token usage, and the result links that are covered.
 - **scores.** One live score table for the same identity. Stores the summary, takeaways, practical, notes, and the per-model score rows. `avg_tps` on a row comes from the result stats. This collection stays separate from `evaluations`.
 - **inference_overrides.** Present only when the user has set a value that differs from LM Studio. `inference` holds those fields and no others.
-- **pins.** `kind` is `result`, `evaluation`, `model`, or `scenario`. `ref` holds the business keys for that kind. `refKey` is the unique string built from them. `scroll` is optional.
+- **pins.** `kind` is `result`, `evaluation`, `model`, or `scenario`. `ref` holds the business keys for that kind. `refKey` is the unique string built from them. `scroll` is optional. The app reads and writes this collection through `/api/pins`.
 - **stats.** Unchanged. Scenario documents hold `avg_tps`, total seconds, question times, and context. Root documents hold `avg_tps`, total seconds, `peak_ram_gb`, and `used_ram`.
 - **notifications.** One row when a real command finishes, is interrupted, or fails. `level` includes `running` for a process that is still going. `seen` starts false. The row stays until the user deletes it.
 - **console_settings.** One document named `console`. Stores the console theme, height, fold lengths, filter, and source toggles. It is not part of the application settings document.

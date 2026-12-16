@@ -56,7 +56,7 @@ A separate collection keyed by scenario id + model key. The document holds only 
 
 ### Pins
 
-One collection. Each document is one pin: a kind (`result`, `evaluation`, `model`, or `scenario`), the business keys for that kind, an optional scroll position, and an order. The app keeps at most ten pins of each kind. The bar and the hook are shared. The view supplies the keys, the label, and what a click does. Data views keep pins. Action views do not, unless one is given pins later. Detail views do not pin. The Models data view pins models. A pin opens the detail for that item. For a model pin, the choice between the detail page and the side panel is left open.
+One collection. Each document is one pin: a kind (`result`, `evaluation`, `model`, or `scenario`), the business keys for that kind, an optional scroll position, and an order. The app keeps at most ten pins of each kind. The bar and the hook are shared. The view supplies the keys, the label, and what a click does. Data views keep pins. Action views do not, unless one is given pins later. Detail views do not pin. The Models data view pins models. A pin opens the model detail page. The list has a pin column before Details. That button pins or unpins the row and does not open the side panel.
 
 ### Other collections
 

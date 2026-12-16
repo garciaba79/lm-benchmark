@@ -82,9 +82,9 @@ Results and Evaluations need the data server and MongoDB. Update models and Benc
 
 The page title is "Models". A search box, a filter, and Show Keys sit above the table. The filter choices are Active (the default), Inactive, and All. This is the only view that lists inactive models. Show Keys reveals the document id and the model key.
 
-The columns, in order, are Display Name, Architecture, Params, Quant, Size, Publisher, Active, and Details. The list starts at the largest parameter size, then display name. The Active column is shown only when the rows on screen include both an active model and an inactive model. An active cell says "Yes". The Details header is the word "Details". That button, or a double-click, opens the model detail page.
+The columns, in order, are Display Name, Architecture, Params, Quant, Size, Publisher, Active, Pin, and Details. The list starts at the largest parameter size, then display name. The Active column is shown only when the rows on screen include both an active model and an inactive model. An active cell says "Yes". The Pin column sits before Details. Its button pins or unpins that model and does not open the side panel. The Details header is the word "Details". That button, or a double-click, opens the model detail page.
 
-The shared pin bar on this data view remembers up to ten models. A pin normally opens the model detail page. Whether a model pin opens that page or the side panel is left open.
+The shared pin bar on this data view remembers up to ten models. A pin opens the model detail page.
 
 Click a row to open a side panel. Click the same row again, or press Esc, to close it. Another row switches the panel. Leaving the page closes the panel, and it stays closed on return. The panel shows the same specifications as the detail page, and the key when Show Keys is on. The panel and the detail page also show the stored result count, evaluation count, and average tokens per second.
 

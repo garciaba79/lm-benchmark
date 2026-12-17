@@ -2,7 +2,7 @@ import { ArrowUpRight, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { ModelView } from "shared/types";
-import { formatParamsLong, formatSize } from "./formatModel.ts";
+import { formatParamsTable, formatSize } from "./formatModel.ts";
 import classes from "./models.module.css";
 
 interface ModelDetailPanelProps {
@@ -18,7 +18,7 @@ export const ModelDetailPanel = ({
 }: ModelDetailPanelProps) => {
 	const { t } = useTranslation();
 	const name = model.displayName || model.key;
-	const params = formatParamsLong(model.params, model.paramEstimate);
+	const params = formatParamsTable(model.params);
 	const speed =
 		model.overview.avgTps === null
 			? ""
@@ -63,7 +63,7 @@ export const ModelDetailPanel = ({
 						label={t("pages.models.active")}
 						value={
 							model.active
-								? t("pages.models.activeYesLms")
+								? t("pages.models.activeYes")
 								: t("pages.models.activeNo")
 						}
 					/>
@@ -101,7 +101,6 @@ export const ModelDetailPanel = ({
 					/>
 					<Fact label={t("pages.models.avgSpeed")} value={speed} numeric />
 				</dl>
-				<p className={classes.note}>{t("pages.models.panelNote")}</p>
 			</div>
 			<div className={classes.panelFooter}>
 				<Link className={classes.fullLink} to={`/models/${model.id}`}>

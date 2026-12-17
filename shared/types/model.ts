@@ -15,7 +15,8 @@ export interface ModelProfile {
 	publisher: string | null;
 	format: string | null;
 	max_context_length: number | null;
-	paramEstimate: number | null;
+	/** Total parameter count. Taken from the display name, then the params label. */
+	params_number: number | null;
 }
 
 /** Current LM Studio catalog. One document per model key. Not versioned. */

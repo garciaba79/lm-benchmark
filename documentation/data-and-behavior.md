@@ -32,6 +32,8 @@ The running app reads and writes this document. It does not write the question f
 
 One document per model key. The collection is not versioned. A model LM Studio lists is `active: true`. A model that leaves is `active: false`. Inactive models stay while any associated data still references the key. The cleanup pass removes an inactive model that has no results, score rows, evaluation links, stats rows, inference overrides, or pins. A models refresh only marks models active or inactive.
 
+`params` is the parameter label from LM Studio, such as `8B`, `35B-A3B`, or `64x1.4B`. `params_number` is the total parameter count, stored as an integer. The display name is read first. Active markers such as A2B, A3B, and A4B are not totals. `LFM2.5 24B A2B` is 24000000000 even when the label is `64x1.4B`. An expert pattern is used only when the name and the label have no plain size. The Models list and Update models show that count in Total as a short label such as 24B or 350M. Params stays the raw label. Both columns sort by `params_number`, then by file size. The list starts at the largest total, then the largest file. A models refresh orders the saved list by that same count, then by name, then by file size. The settings suggestion for a largest or smallest LM Studio model uses it too. Result snapshots and historic model lists store the count. The Params label shown in the table does not.
+
 ### Results
 
 One live document per scenario id + model key. It stores the model snapshot, the inference settings that were actually sent, the questions, the system prompt, the transcript, and the time the run finished. Each turn keeps the stats line the benchmark already records: tokens per second, completion tokens, seconds, and context percent.

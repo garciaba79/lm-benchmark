@@ -12,7 +12,7 @@ export type RawModel = {
 };
 
 export type ActiveModel = RawModel & {
-	paramEstimate: number | null;
+	params_number: number | null;
 };
 
 export type ModelSort = {

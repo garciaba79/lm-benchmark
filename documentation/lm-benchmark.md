@@ -18,7 +18,7 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 
 | Command | What it does | Options |
 | --- | --- | --- |
-| `pnpm models` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), including `publisher`, sorted by parameter size, then name, then file size. Listed models are active. Models that leave LM Studio stay stored and are marked inactive. A models refresh does not delete them. A successful save records `last_models_refresh`. | `--dry-run` |
+| `pnpm models` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), including `publisher`, sorted by total parameter count, then name, then file size. Listed models are active. Models that leave LM Studio stay stored and are marked inactive. A models refresh does not delete them. A successful save records `last_models_refresh`. | `--dry-run` |
 | `pnpm scenarios` | Scans `scenarios/` for folders that contain `test.json`. Updates the single live scenario document for each id. | `--dry-run` |
 | `pnpm benchmark` | Loads one active model at a time and asks that scenario's questions in order. Run fills missing results. `--update` replaces the selected pairs. | `--dry-run`, `--update`, `--scenario <id>`, `--model <key>` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation model saved in Settings. Run is incremental. `--force` is Update. `--model` limits the scored models. | `--dry-run`, `--scenario <id>`, `--model <key>`, `--force`, `--batch-size <n>` |

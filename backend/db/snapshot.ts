@@ -10,6 +10,7 @@ import type {
 	ResultRef,
 	ScenarioVersionRef,
 } from "../../shared/types/common.js";
+import { extractParamsNumber } from "../services/models/extractParamsNumber.js";
 
 export type { ResultRef, ScenarioVersionRef };
 
@@ -108,10 +109,12 @@ export function modelSnapshot(
 ): Record<string, unknown> {
 	const source = row ?? {};
 	const context = transcript.context_length;
+	const displayName = source.display_name ?? transcript.display_name ?? null;
+	const params = source.params ?? null;
 	return {
 		key,
-		display_name: source.display_name ?? transcript.display_name ?? null,
-		params: source.params ?? null,
+		display_name: displayName,
+		params,
 		quant: source.quant ?? null,
 		bits_per_weight: source.bits_per_weight ?? null,
 		size_gb: source.size_gb ?? null,
@@ -119,7 +122,10 @@ export function modelSnapshot(
 		publisher: source.publisher ?? null,
 		format: source.format ?? null,
 		max_context_length: source.max_context_length ?? null,
-		paramEstimate: source.paramEstimate ?? null,
+		params_number: extractParamsNumber(
+			typeof displayName === "string" ? displayName : null,
+			typeof params === "string" ? params : null,
+		),
 		context_length:
 			typeof context === "number" ? context : (source.context_length ?? null),
 		inference,

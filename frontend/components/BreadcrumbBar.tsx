@@ -81,6 +81,12 @@ export const BreadcrumbBar = () => {
 					{t("pages.models.back")}
 				</Link>
 			) : null}
+			{onBenchmarkModel ? (
+				<Link className={classes.back} to="/benchmark">
+					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
+					{t("pages.models.backToBenchmark")}
+				</Link>
+			) : null}
 		</header>
 	);
 };

@@ -1,14 +1,5 @@
+import { extractParamsNumber } from "./extractParamsNumber.js";
 import type { ActiveModel, ModelSort, RawModel } from "./types.js";
-
-type EnhancedModel = ActiveModel & {
-	param_resolved: number;
-	is_known: boolean;
-};
-
-type KnownModel = {
-	size_gb: number;
-	param_resolved: number;
-};
 
 export function bytesToGb(sizeBytes: number | null): number {
 	if (!sizeBytes) {
@@ -17,107 +8,16 @@ export function bytesToGb(sizeBytes: number | null): number {
 	return roundHalfEven(sizeBytes / 1024 ** 3, 2);
 }
 
-export function parseParamsToBillions(params: string | null): number | null {
-	if (!params) {
-		return null;
-	}
-	const text = params.trim().toLowerCase();
-	if (text.includes("x")) {
-		return null;
-	}
-	const match = text.match(/^([\d.]+)\s*(b|m)?$/);
-	if (!match) {
-		return null;
-	}
-	const value = Number(match[1]);
-	if (!Number.isFinite(value)) {
-		return null;
-	}
-	if (match[2] === "m") {
-		return value / 1000;
-	}
-	return value;
-}
-
-export function modelNameParam(name: string | null): number | null {
-	if (!name) {
-		return null;
-	}
-	const cleaned = name.toLowerCase();
-	const sized = lastMatch(
-		cleaned,
-		/(?:^|[-_./])(\d+(?:\.\d+)?)([bm])(?:$|[-_./])/g,
-	);
-	if (sized) {
-		const value = Number(sized[1]);
-		if (!Number.isFinite(value)) {
-			return null;
-		}
-		return sized[2] === "m" ? value / 1000 : value;
-	}
-	const effective = lastMatch(
-		cleaned,
-		/(?:^|[-_./])e(\d+(?:\.\d+)?)b(?:$|[-_./])/g,
-	);
-	if (effective) {
-		const value = Number(effective[1]);
-		return Number.isFinite(value) ? value : null;
-	}
-	const word = lastMatch(cleaned, /\b(\d+(?:\.\d+)?)(b)\b/g);
-	if (word) {
-		const value = Number(word[1]);
-		return Number.isFinite(value) ? value : null;
-	}
-	return null;
-}
-
 export function buildActiveModels(
 	rawModels: RawModel[],
 	sort: ModelSort,
 ): ActiveModel[] {
-	const processed: EnhancedModel[] = [];
-	const knownPool: KnownModel[] = [];
-	for (const model of rawModels) {
-		const parsed = parseParamsToBillions(model.params);
-		const known = parsed !== null;
-		const item: EnhancedModel = {
-			...model,
-			paramEstimate: null,
-			param_resolved: known ? parsed : 0,
-			is_known: known,
-		};
-		processed.push(item);
-		if (known) {
-			knownPool.push(item);
-		}
-	}
-	for (const item of processed) {
-		if (item.is_known) {
-			continue;
-		}
-		const named = modelNameParam(item.key) ?? modelNameParam(item.display_name);
-		if (named !== null) {
-			item.paramEstimate = named;
-			item.param_resolved = named;
-		} else {
-			item.paramEstimate = estimateParamFromPeers(item, knownPool);
-			item.param_resolved = item.paramEstimate;
-		}
-	}
-	sortModels(processed, sort);
-	return processed.map((model) => ({
-		key: model.key,
-		display_name: model.display_name,
-		params: model.params,
-		quant: model.quant,
-		bits_per_weight: model.bits_per_weight,
-		size_gb: model.size_gb,
-		architecture: model.architecture,
-		publisher: model.publisher,
-		format: model.format,
-		max_context_length: model.max_context_length,
-		paramEstimate: model.paramEstimate,
+	const models: ActiveModel[] = rawModels.map((model) => ({
+		...model,
+		params_number: extractParamsNumber(model.display_name, model.params),
 	}));
+	sortModels(models, sort);
+	return models;
 }
 
 export function modelsFromPayload(payload: unknown): RawModel[] {
@@ -158,26 +58,7 @@ export function modelsFromPayload(payload: unknown): RawModel[] {
 	return raw;
 }
 
-function estimateParamFromPeers(
-	unknown: { size_gb: number },
-	known: KnownModel[],
-): number {
-	if (known.length === 0) {
-		return 1;
-	}
-	let closest = known[0];
-	let best = Math.abs(closest.size_gb - unknown.size_gb);
-	for (const item of known.slice(1)) {
-		const distance = Math.abs(item.size_gb - unknown.size_gb);
-		if (distance < best) {
-			best = distance;
-			closest = item;
-		}
-	}
-	return closest.param_resolved;
-}
-
-function sortModels(models: EnhancedModel[], sort: ModelSort): void {
+function sortModels(models: ActiveModel[], sort: ModelSort): void {
 	models.sort((left, right) =>
 		compareNumber(left.size_gb ?? 0, right.size_gb ?? 0, sort.reverseSize),
 	);
@@ -186,8 +67,8 @@ function sortModels(models: EnhancedModel[], sort: ModelSort): void {
 	);
 	models.sort((left, right) =>
 		compareNumber(
-			left.param_resolved,
-			right.param_resolved,
+			left.params_number ?? 0,
+			right.params_number ?? 0,
 			sort.reverseParams,
 		),
 	);
@@ -211,20 +92,6 @@ function compareText(left: string, right: string, reverse: boolean): number {
 	}
 	const order = left < right ? -1 : 1;
 	return reverse ? -order : order;
-}
-
-function lastMatch(value: string, pattern: RegExp): RegExpExecArray | null {
-	const flags = pattern.flags.includes("g")
-		? pattern.flags
-		: `${pattern.flags}g`;
-	const expression = new RegExp(pattern.source, flags);
-	let found: RegExpExecArray | null = null;
-	let match = expression.exec(value);
-	while (match) {
-		found = match;
-		match = expression.exec(value);
-	}
-	return found;
 }
 
 function roundHalfEven(value: number, digits: number): number {

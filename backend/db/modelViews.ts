@@ -15,7 +15,7 @@ import {
 	type RootStatsDocument,
 	StatsScope,
 } from "../../shared/types/stats.js";
-import { parseParamsToBillions } from "../services/models/catalog.js";
+import { extractParamsNumber } from "../services/models/extractParamsNumber.js";
 import { loadModelsRefresh } from "./appInfo.js";
 import { getDb } from "./connection.js";
 import { findNewest, pickNewestBy } from "./current.js";
@@ -196,7 +196,7 @@ function toView(document: ModelDocument, maps: OverviewMaps): ModelView {
 		displayName: document.display_name,
 		architecture: document.architecture,
 		params: document.params,
-		paramEstimate: document.paramEstimate,
+		paramsNumber: storedParamsNumber(document),
 		quant: document.quant,
 		sizeGb: typeof document.size_gb === "number" ? document.size_gb : null,
 		publisher: document.publisher ?? null,
@@ -208,9 +208,16 @@ function toView(document: ModelDocument, maps: OverviewMaps): ModelView {
 function sortModels(documents: readonly ModelDocument[]): ModelDocument[] {
 	const sorted = [...documents];
 	sorted.sort((left, right) => {
-		const bySize = sortSize(right) - sortSize(left);
-		if (bySize !== 0) {
-			return bySize;
+		const byCount = compareDescending(
+			storedParamsNumber(left),
+			storedParamsNumber(right),
+		);
+		if (byCount !== 0) {
+			return byCount;
+		}
+		const byFile = compareDescending(fileGb(left), fileGb(right));
+		if (byFile !== 0) {
+			return byFile;
 		}
 		const byName = sortName(left).localeCompare(sortName(right));
 		if (byName !== 0) {
@@ -221,15 +228,29 @@ function sortModels(documents: readonly ModelDocument[]): ModelDocument[] {
 	return sorted;
 }
 
-function sortSize(model: ModelDocument): number {
-	const parsed = parseParamsToBillions(model.params);
-	if (parsed !== null) {
-		return parsed;
+function storedParamsNumber(model: ModelDocument): number | null {
+	if (
+		typeof model.params_number === "number" &&
+		Number.isFinite(model.params_number)
+	) {
+		return model.params_number;
 	}
-	if (typeof model.paramEstimate === "number") {
-		return model.paramEstimate;
+	return extractParamsNumber(model.display_name, model.params);
+}
+
+function fileGb(model: ModelDocument): number | null {
+	return typeof model.size_gb === "number" && Number.isFinite(model.size_gb)
+		? model.size_gb
+		: null;
+}
+
+function compareDescending(left: number | null, right: number | null): number {
+	const leftValue = left ?? Number.NEGATIVE_INFINITY;
+	const rightValue = right ?? Number.NEGATIVE_INFINITY;
+	if (leftValue === rightValue) {
+		return 0;
 	}
-	return 0;
+	return leftValue < rightValue ? 1 : -1;
 }
 
 function sortName(model: ModelDocument): string {

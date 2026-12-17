@@ -1,6 +1,20 @@
 # CHANGELOG
 
+## 2026-12-17
+
+### Models
+
+`paramEstimate` is removed. The total parameter count is `params_number`, an integer taken from the display name and then the Params label. A models refresh orders the saved list by that count, then by name, then by file size. Result snapshots and historic model lists store the same count. The settings suggestion for a largest or smallest LM Studio model uses it. Stored documents that had the old billions guess now store the integer count, and the old field is gone.
+
 ## 2026-12-16
+
+### Models
+
+The Models list shows the Active column only when the filter is All. An active cell says Yes. Show Keys keeps the model key under the display name. Column headers sort. Params is the raw label. Total sits beside it and shows the short form of `params_number`, such as 24B or 350M. That count is taken from the display name. Active markers such as A3B are ignored, and an expert pattern is used only when the name has no size. Params and Total sort by that count, then by file size. The list starts at the largest total, then the largest file. Update models uses the same columns and the same sort. Pin and Details do not sort. The settings suggestion for a largest or smallest LM Studio model uses the same total. The pin bar sits above search. A row click opens the side panel and does not pin. A double-click keeps that row selected and opens the detail page. Back to Models returns with that row selected and the panel open. The pin icon pins that row. A pin opens the model detail page.
+
+The detail page opened from Benchmark uses the breadcrumb Actions, Benchmark, Models, and the model name, with Back to Benchmark. Its overview labels are Results, Evaluations, and Average TPS. The side panel uses Test Results, Evaluations, and Avg Speed.
+
+Update models uses the same search text as the Models list. When models are stored and the refresh time is missing, the line says Last refresh unknown. When no models are stored, it says Models have not been updated yet. A refresh that cannot start is reported in the console. The page does not show a failure sentence for that job. A list that cannot load says the model list is unavailable.
 
 ### Settings
 

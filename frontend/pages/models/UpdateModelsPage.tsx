@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { FlaskConical, KeyRound, RefreshCw, Search } from "lucide-react";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { reportConsoleError } from "../../code/consoleReport.ts";
 import {
 	type CurrentJob,
 	loadCurrentJob,
@@ -25,7 +26,6 @@ export const UpdateModelsPage = () => {
 	const [showKeys, setShowKeys] = useState(false);
 	const [currentJob, setCurrentJob] = useState<CurrentJob | null>(null);
 	const [pending, setPending] = useState<PendingJob | null>(null);
-	const [jobError, setJobError] = useState<string | null>(null);
 	const [now, setNow] = useState(() => Date.now());
 	const mounted = useRef(true);
 	const pendingKind = useRef<PendingJob | null>(null);
@@ -95,7 +95,6 @@ export const UpdateModelsPage = () => {
 		const kind: PendingJob = dryRun ? "dry" : "refresh";
 		pendingKind.current = kind;
 		setPending(kind);
-		setJobError(null);
 		void runJob(dryRun);
 	};
 
@@ -113,7 +112,8 @@ export const UpdateModelsPage = () => {
 				return;
 			}
 			const message = reason instanceof Error ? reason.message : "";
-			setJobError(message || t("pages.updateModels.failed"));
+			const text = message || t("pages.updateModels.failed");
+			reportConsoleError(new Error(text));
 		} finally {
 			pendingKind.current = null;
 			if (mounted.current) {
@@ -122,19 +122,22 @@ export const UpdateModelsPage = () => {
 		}
 	};
 
-	const busy = currentJob !== null || pending !== null;
+	const busy = currentJob !== null || pending !== null || error !== null;
 	const keysClass = showKeys
 		? `${classes.keys} ${classes.keysOn}`
 		: classes.keys;
 	const emptyLabel = query.trim()
 		? t("pages.models.noMatch")
 		: t("pages.models.empty");
-	const refreshed = refreshLabel(payload?.lastModelsRefresh ?? null, now, t);
+	const storedCount = payload?.models.length ?? 0;
+	const refreshed = payload
+		? refreshLabel(storedCount, payload.lastModelsRefresh, now, t)
+		: "";
 
 	return (
 		<div className={`${classes.page} ${classes.wide}`}>
 			<h1 className={classes.title}>{t("pages.updateModels.title")}</h1>
-			<p className={classes.quiet}>{refreshed}</p>
+			{payload ? <p className={classes.quiet}>{refreshed}</p> : null}
 			<div className={classes.actions}>
 				<button
 					type="button"
@@ -167,7 +170,6 @@ export const UpdateModelsPage = () => {
 					</button>
 				) : null}
 			</div>
-			{jobError ? <p className={classes.error}>{jobError}</p> : null}
 			<div className={classes.toolbar}>
 				<label className={classes.search}>
 					<span className={classes.srOnly}>{t("pages.models.search")}</span>
@@ -198,10 +200,8 @@ export const UpdateModelsPage = () => {
 			{loading && !payload ? (
 				<p className={classes.status}>{t("pages.models.loading")}</p>
 			) : null}
-			{error ? (
-				<p className={classes.error}>
-					{error || t("pages.models.unavailable")}
-				</p>
+			{error !== null ? (
+				<p className={classes.status}>{t("pages.models.unavailable")}</p>
 			) : null}
 			{payload && models.length === 0 ? (
 				<p className={classes.status}>{emptyLabel}</p>
@@ -211,7 +211,6 @@ export const UpdateModelsPage = () => {
 					models={models}
 					showKeys={showKeys}
 					showActive={false}
-					activeShowsYes={false}
 					selectedId={null}
 					onSelect={null}
 					onOpen={null}
@@ -222,13 +221,17 @@ export const UpdateModelsPage = () => {
 };
 
 const refreshLabel = (
+	count: number,
 	iso: string | null,
 	now: number,
 	translate: TFunction,
 ): string => {
+	if (count === 0) {
+		return translate("pages.updateModels.notUpdated");
+	}
 	const age = refreshAge(iso, now);
 	if (age.kind === "never") {
-		return translate("pages.updateModels.notRefreshed");
+		return translate("pages.updateModels.refreshUnknown");
 	}
 	if (age.kind === "justNow") {
 		return translate("pages.updateModels.refreshedJustNow");

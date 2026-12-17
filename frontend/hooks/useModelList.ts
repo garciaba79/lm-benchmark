@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ModelFilter, ModelListPayload } from "shared/types";
+import { reportConsoleError } from "../code/consoleReport.ts";
 import { loadModelList } from "../code/modelsApi.ts";
 
 export const useModelList = (
@@ -21,7 +22,8 @@ export const useModelList = (
 			setError(null);
 		} catch (reason) {
 			const message = reason instanceof Error ? reason.message : "";
-			setError(message);
+			setError(message || "unavailable");
+			reportConsoleError(reason);
 		} finally {
 			setLoading(false);
 		}

@@ -17,6 +17,7 @@ import {
 } from "../services/benchmark/transcriptView.js";
 import type { ScenarioStatsFile } from "../services/benchmark/types.js";
 import { messages } from "../services/messages.js";
+import { profilesWithParamsNumber } from "../services/models/profileRecord.js";
 import type { RunStorage } from "../services/storage/runFiles.js";
 import { clearModelCoverage } from "./associated.js";
 import { getDb } from "./connection.js";
@@ -256,7 +257,7 @@ export const mongoRunStorage: RunStorage = {
 			...scenarioLabels(scenarioId),
 		};
 		if (Array.isArray(historic)) {
-			scenarioUpdate.historic_models = historic;
+			scenarioUpdate.historic_models = profilesWithParamsNumber(historic);
 		}
 		if (testMd !== null) {
 			scenarioUpdate.evaluation_section = evaluationSection(testMd);
@@ -337,7 +338,7 @@ export const mongoRunStorage: RunStorage = {
 			{ scenario: scenarioId },
 			{
 				scenario: scenarioId,
-				historic_models: parsed,
+				historic_models: profilesWithParamsNumber(parsed),
 				...scenarioLabels(scenarioId),
 			},
 		);

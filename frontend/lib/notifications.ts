@@ -3,7 +3,13 @@
  * The list the console receives is newest first.
  */
 
-export const notificationLevels = ["info", "success", "warn", "error"] as const;
+export const notificationLevels = [
+	"info",
+	"success",
+	"warn",
+	"error",
+	"running",
+] as const;
 
 export type NotificationLevel = (typeof notificationLevels)[number];
 
@@ -124,7 +130,8 @@ const readLevel = (value: unknown): NotificationLevel => {
 		value === "info" ||
 		value === "success" ||
 		value === "warn" ||
-		value === "error"
+		value === "error" ||
+		value === "running"
 	) {
 		return value;
 	}

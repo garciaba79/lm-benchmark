@@ -1,7 +1,7 @@
 import { NativeSelect, TextInput } from "@mantine/core";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { SettingsStatus } from "shared/types";
+import { defaultConsoleSettings, type SettingsStatus } from "shared/types";
 import { saveSettings } from "../code/settingsStatus.ts";
 import classes from "./SettingsPage.module.css";
 
@@ -27,6 +27,11 @@ export const ConsoleSettingsForm = ({
 	const [keepLast, setKeepLast] = useState(String(stored.keepLast));
 	const [maxLength, setMaxLength] = useState(String(stored.maxLength));
 	const [titleLength, setTitleLength] = useState(String(stored.titleLength));
+	const [progressHold, setProgressHold] = useState(
+		String(
+			stored.progressHoldSeconds ?? defaultConsoleSettings.progressHoldSeconds,
+		),
+	);
 	const [fontSize, setFontSize] = useState(String(stored.fontSize));
 	const [filter, setFilter] = useState(stored.filter);
 	const [showTimestamps, setShowTimestamps] = useState(stored.showTimestamps);
@@ -55,7 +60,13 @@ export const ConsoleSettingsForm = ({
 		raw: string,
 		current: number,
 		read: (value: string) => number | null,
-		field: "heightPx" | "keepLast" | "maxLength" | "titleLength" | "fontSize",
+		field:
+			| "heightPx"
+			| "keepLast"
+			| "maxLength"
+			| "titleLength"
+			| "fontSize"
+			| "progressHoldSeconds",
 	): void => {
 		const parsed = read(raw);
 		if (parsed === null) {
@@ -192,6 +203,33 @@ export const ConsoleSettingsForm = ({
 									return whole(value, 16, 240);
 								},
 								"titleLength",
+							);
+						}}
+						inputMode="numeric"
+						radius={4}
+						classNames={inputNames}
+					/>
+				</Field>
+				<Field
+					label={t("settings.console.progressHold")}
+					htmlFor="console-progress"
+					hint={t("settings.console.progressHoldHint")}
+				>
+					<TextInput
+						id="console-progress"
+						value={progressHold}
+						onChange={(event) => {
+							setProgressHold(event.currentTarget.value);
+						}}
+						onBlur={() => {
+							saveNumber(
+								progressHold,
+								stored.progressHoldSeconds ??
+									defaultConsoleSettings.progressHoldSeconds,
+								(value) => {
+									return whole(value, 30, 3600);
+								},
+								"progressHoldSeconds",
 							);
 						}}
 						inputMode="numeric"

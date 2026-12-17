@@ -24,7 +24,7 @@ A listener and a stream client see one frame:
 | --- | --- |
 | `id` | Stable id. |
 | `time` | ISO timestamp. |
-| `level` | `info`, `warn`, `error`, or `debug`. |
+| `level` | `info`, `warn`, `error`, `debug`, or `running`. |
 | `source` | Who sent it. Known sources are `process`, `backend`, and `frontend`. |
 | `kind` | `text`, `markdown`, `json`, `think`, or `status`. |
 | `summary` | The short line. |

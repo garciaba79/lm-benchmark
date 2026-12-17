@@ -6,6 +6,7 @@ import { recordNotification } from "../notifications/record.js";
 import {
 	type JobControl,
 	type JobHandle,
+	type JobLog,
 	JobType,
 	startJob,
 } from "../process/job.js";
@@ -66,10 +67,10 @@ type ModelsOutcome =
 async function refreshModels(
 	url: string,
 	token: string,
-	log: (line: string) => void,
+	log: JobLog,
 	control: JobControl,
 ): Promise<ModelsOutcome> {
-	log(messages.models.fetching(url));
+	log(messages.models.fetching(url), "running");
 	let raw: RawModel[];
 	try {
 		raw = await fetchLmModels(url, token);

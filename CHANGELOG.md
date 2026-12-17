@@ -2,6 +2,14 @@
 
 ## 2026-12-17
 
+### Console
+
+The header shows the newest notification after Console. When that list is empty, it shows the newest log line as text only. On the right, job progress sits before the status word and the dot. Progress is the model or scenario name and the unit count, and it stays for five minutes after the last update. That hold is `progressHoldSeconds` on the console settings, from 30 to 3600 seconds.
+
+Log rows are mark, time, level, and message. The source is not shown. The mark is a dim dot or a chevron icon. The columns share a fixed grid, including lines inside earlier messages. An open body sits under the message with a left rule. Info still includes running. A models fetch, a benchmark scenario, and an evaluation scenario header use that level.
+
+The shell checks `GET /api/health` before it opens the event stream or the notification poll. While the API is down it retries every 20 seconds and does not log each refusal. One warning stays for the data server, MongoDB, or LM Studio. Those warnings live in the browser.
+
 ### Models
 
 `paramEstimate` is removed. The total parameter count is `params_number`, an integer taken from the display name and then the Params label. A models refresh orders the saved list by that count, then by name, then by file size. Result snapshots and historic model lists store the same count. The settings suggestion for a largest or smallest LM Studio model uses it. Stored documents that had the old billions guess now store the integer count, and the old field is gone.

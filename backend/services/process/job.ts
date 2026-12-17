@@ -39,6 +39,8 @@ export type JobHandle = {
 	logs: () => string[];
 };
 
+export type JobLog = (line: string, level?: FeedEvent["level"]) => void;
+
 export type JobControl = {
 	aborted: () => boolean;
 	progress: (update: Partial<JobProgress>) => void;
@@ -70,10 +72,7 @@ const emptyProgress: JobProgress = {
 };
 
 export function startJob(
-	work: (
-		log: (line: string) => void,
-		control: JobControl,
-	) => Promise<void> | void,
+	work: (log: JobLog, control: JobControl) => Promise<void> | void,
 	options: JobOptions = {},
 ): JobHandle {
 	const id = randomUUID();
@@ -88,14 +87,14 @@ export function startJob(
 	jobs.set(id, record);
 	activeJobs.set(id, { id, type: options.type ?? null, record });
 	const queue: string[] = [];
-	const log = (line: string) => {
+	const log: JobLog = (line, level = "info") => {
 		queue.push(line);
 		if (!line.trim()) {
 			return;
 		}
 		publish({
 			jobId: id,
-			level: "info",
+			level,
 			source: "process",
 			kind: "text",
 			summary: summaryLine(line),
@@ -165,12 +164,9 @@ async function runStoredJob(
 	id: string,
 	created: string,
 	record: JobRecord,
-	log: (line: string) => void,
+	log: JobLog,
 	control: JobControl,
-	work: (
-		log: (line: string) => void,
-		control: JobControl,
-	) => Promise<void> | void,
+	work: (log: JobLog, control: JobControl) => Promise<void> | void,
 	options: JobOptions,
 ): Promise<void> {
 	try {

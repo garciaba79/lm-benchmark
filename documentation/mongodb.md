@@ -39,7 +39,6 @@ The index script loads `.env` from the repository root when `MONGODB_URI` is not
 | `jobs` | One workflow run | `state_created` on `state` and `created` |
 | `events` | Console lines worth keeping | `time_id` on `time` and `_id` |
 | `notifications` | One completion, interruption, or failure for a real command | `created_desc` on `created` |
-| `console_settings` | One console options document named `console` | `name_unique` on `name` (unique) |
 | `meta` | Catalog helper, hardware snapshot, last models refresh | `name_unique` on `name` (unique) |
 | `settings` | One application settings document named `app` | `name_unique` on `name` (unique) |
 
@@ -55,9 +54,8 @@ Every document stores its UUID in `_id`. Replacing a result, evaluation, or scor
 - **inference_overrides.** Present only when the user has set a value that differs from LM Studio. `inference` holds those fields and no others.
 - **pins.** `kind` is `result`, `evaluation`, `model`, or `scenario`. `ref` holds the business keys for that kind. `refKey` is the unique string built from them. `scroll` is optional. The app reads and writes this collection through `/api/pins`.
 - **stats.** Unchanged. Scenario documents hold `avg_tps`, total seconds, question times, and context. Root documents hold `avg_tps`, total seconds, `peak_ram_gb`, and `used_ram`.
-- **notifications.** One row when a real command finishes, is interrupted, or fails. `level` includes `running` for a process that is still going. `seen` starts false. The row stays until the user deletes it.
-- **console_settings.** One document named `console`. Stores the console theme, height, fold lengths, filter, and source toggles. It is not part of the application settings document.
-- **settings.** One document named `app`. Stores appearance, language, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers including `defaultContextLength`, the summary model, and `deletion.retentionDays`. `0` means deleted scenarios are kept until the user removes them.
+- **notifications.** One row when a real command finishes, is interrupted, or fails. `level` includes `running` for a process that is still going. `seen` starts false. The row stays until the user deletes it. Service warnings for the data server, MongoDB, and LM Studio stay in the browser and are not rows in this collection.
+- **settings.** One document named `app`. Stores appearance, language, console options (including `progressHoldSeconds`), the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers including `defaultContextLength`, the summary model, and `deletion.retentionDays`. `0` means deleted scenarios are kept until the user removes them. There is no `console_settings` collection.
 
 Readers use the business keys above. Soft-deleted scenarios are skipped by normal reads. Results, evaluations, and scores are hard-deleted. They do not use `deleted_at`.
 

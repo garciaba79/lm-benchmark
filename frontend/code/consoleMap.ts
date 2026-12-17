@@ -20,7 +20,9 @@ export const messageFromFrame = (frame: FeedFrame): ConsoleMessage | null => {
 	};
 };
 
-export const statusFromFrame = (frame: FeedFrame): CachedStatus | null => {
+export const statusFromFrame = (
+	frame: FeedFrame,
+): { tone: CachedStatus["tone"]; detail: string } | null => {
 	if (frame.kind !== "status" || !frame.body) {
 		return null;
 	}
@@ -29,13 +31,53 @@ export const statusFromFrame = (frame: FeedFrame): CachedStatus | null => {
 		if (!body || typeof body !== "object") {
 			return null;
 		}
-		const record = body as { state?: unknown; label?: unknown };
+		const record = body as {
+			state?: unknown;
+			model?: unknown;
+			scenario?: unknown;
+			unit?: unknown;
+			total?: unknown;
+		};
 		const state = typeof record.state === "string" ? record.state : "";
-		const label = typeof record.label === "string" ? record.label : "";
-		return { tone: toneFor(state), detail: label };
+		return { tone: toneFor(state), detail: progressDetail(record) };
 	} catch {
 		return null;
 	}
+};
+
+/** Model or scenario, then unit/total. Empty when the frame has no job progress. */
+export const progressDetail = (record: {
+	model?: unknown;
+	scenario?: unknown;
+	unit?: unknown;
+	total?: unknown;
+}): string => {
+	const unit = readCount(record.unit);
+	const total = readCount(record.total);
+	if (unit === null || total === null) {
+		return "";
+	}
+	const model = readName(record.model);
+	const scenario = readName(record.scenario);
+	const name = model || scenario;
+	if (!name) {
+		return "";
+	}
+	return `${name} · ${unit}/${total}`;
+};
+
+const readName = (value: unknown): string => {
+	if (typeof value !== "string") {
+		return "";
+	}
+	return value.trim();
+};
+
+const readCount = (value: unknown): number | null => {
+	if (typeof value !== "number" || !Number.isFinite(value)) {
+		return null;
+	}
+	return value;
 };
 
 export const isFeedFrame = (value: unknown): value is FeedFrame => {

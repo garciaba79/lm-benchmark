@@ -11,6 +11,7 @@ import { updateSettings } from "../services/settings/save.js";
 import { getSettingsStatus } from "../services/settings/status.js";
 import { registerBenchmarkRoutes } from "./benchmark.js";
 import { registerEventRoutes } from "./events.js";
+import { registerHealthRoutes } from "./health.js";
 import { registerInferenceRoutes } from "./inference.js";
 import { registerJobRoutes } from "./jobs.js";
 import { registerModelRoutes } from "./models.js";
@@ -43,6 +44,7 @@ export function createApp(): Hono {
 			return settingsFailure(c, error);
 		}
 	});
+	registerHealthRoutes(app);
 	registerEventRoutes(app);
 	registerNotificationRoutes(app);
 	registerJobRoutes(app);

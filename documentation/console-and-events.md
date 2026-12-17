@@ -64,7 +64,7 @@ A body longer than 8000 characters is omitted on the stream (`body: null`, `body
 | `events` | Kept lines | `POST /api/events/clear` sets `dismissed: true`. The row stays. Reads skip it. |
 | `jobs` | One document per run, with the latest progress | Nothing. |
 
-Info dismisses `info` and `debug`. Errors dismisses `warn` and `error`. All dismisses every row that is not already dismissed.
+Info dismisses `info`, `debug`, and `running`. Errors dismisses `warn` and `error`. All dismisses every row that is not already dismissed.
 
 ## Routes
 
@@ -98,7 +98,9 @@ A shell and `pnpm api` are different processes. They do not share listeners.
 
 `log(line)` on a job pushes the shell queue and, when the line is not blank, publishes a kept `text` event. A blank line is printed by the shell and is not published. `follow` prints that queue about once a second. It does not talk to the browser.
 
-`publishStatus` sends `kind: "status"` and `keep: false`. The body is JSON: `state`, `model`, `scenario`, `unit`, `total`, `label`, `error`, `cancelReason`. The feed turns that into the header. `running` and `cancelling` are busy. `error` is error. `cancelled` is warning. Anything else is ready.
+`publishStatus` sends `kind: "status"` and `keep: false`. The body is JSON: `state`, `model`, `scenario`, `unit`, `total`, `label`, `error`, `cancelReason`. The feed turns `state` into the header tone. `running` and `cancelling` are busy. `error` is error. `cancelled` is warning. Anything else is ready. The header detail is the model name, or the scenario when the model is empty, then ` · ` and `unit/total`. The label is not that detail. A frame without both counts leaves the current detail in place, unless the tone is busy and the job id is new, which clears it. The detail stays for `progressHoldSeconds` after the last progress frame, then clears. The default is 300 seconds. The allowed range is 30 to 3600.
+
+A models fetch, the benchmark line for the scenario that is running, and an evaluation scenario header are published at level `running`. Progress ticks stay status events. They are not log rows.
 
 - The shell still prints its log.
 - Kept lines from the shell show in an open console after the batch lands and the stream polls.
@@ -118,7 +120,7 @@ While the health request fails, the stream and the poll stay closed. The shell t
 
 The page stores the LM Studio base URL in `lm-benchmark.lmStudio.url` after a successful settings load. While the API is down, a view that needs LM Studio may request `{base}/api/v1/models` at that saved address. A refused connection is down. Any other failure is unknown.
 
-One warning notification is kept for each problem. It is not inserted again while that notification is still in the list. Recovery deletes it.
+One warning notification is kept for each problem. It is not inserted again while that notification is still in the list. Recovery deletes it. These four warnings stay in the browser. They are merged with the server list, newest first. Mark seen does not post an id that starts with `local:`. Clear all removes them. The next failed check adds a missing one again.
 
 - “The data server is not running.”
 - “MongoDB connection is unknown.” The API is down.
@@ -136,7 +138,7 @@ The lists merge by id. A line already dismissed in memory stays dismissed. For a
 
 ## Settings
 
-Console options live in the `console_settings` collection, one document named `console`. They are not fields on the application settings document. The first read creates the document from the defaults. `ConsoleSettings` in `frontend/console/` reads and writes it. The Settings page renders that component and does not choose the fields. The panel never reads the document. A choice saves on change. A number saves on blur when it is inside the allowed range. Writes are still accepted while a workflow lock is held.
+Console options are fields on the application settings document, under `console`. There is no `console_settings` collection. The form is `frontend/pages/ConsoleSettings.tsx`. It saves with `PUT /api/settings`. The Settings page renders that form and does not choose the fields. The panel never reads the document. A choice saves on change. A number saves on blur when it is inside the allowed range. Writes are still accepted while a workflow lock is held. A missing `progressHoldSeconds` is filled from the default on read.
 
 | Field | Default | Allowed |
 | --- | --- | --- |
@@ -151,6 +153,7 @@ Console options live in the `console_settings` collection, one document named `c
 | `showErrors` | true | |
 | `showStacks` | true | |
 | `filter` | `both` | `info`, `errors`, `both` |
+| `progressHoldSeconds` | 300 | 30 to 3600 |
 | `sources` | all on | `frontend`, `backend`, `process` |
 
 `ConsoleHost` copies these into the component options after resolving `match`. `filter` stays a separate prop.

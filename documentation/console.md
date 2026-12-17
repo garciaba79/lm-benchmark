@@ -74,8 +74,8 @@ The row is compact: a level dot, the title, the source, a relative time, the opt
 Left to right, open or closed:
 
 - a chevron and the console label, in one button that toggles `open`
-- the newest short line, muted and ellipsized
-- the status word, then the progress detail when `detail` is non-empty, then a colored dot
+- the newest notification, or the newest log line when that list is empty
+- the progress detail when `detail` is non-empty, then the status word, then a colored dot
 
 | Tone | Dot |
 | --- | --- |
@@ -84,9 +84,11 @@ Left to right, open or closed:
 | `warn` | amber |
 | `error` | crimson |
 
-The word is whatever string the host passed in `status.word`. The component does not decide that the header returns to Ready. The host does that when the user clears the error log, clears all logs, or clears notifications, and only when the tone is not busy. An unseen badge sits next to the label when `notifications` is supplied and the unseen count is greater than zero.
+The word is whatever string the host passed in `status.word`. The component does not decide that the header returns to Ready. The host does that when the user clears the error log, clears all logs, or clears notifications, and only when the tone is not busy. That clear also drops the progress detail. An unseen badge sits next to the label when `notifications` is supplied and the unseen count is greater than zero.
 
-The short line is the newest non-empty `text` among the lines that pass the filter, cut to `titleLength`.
+When the notification list has rows, the text after the label is the newest row: title, source, and relative time, in the same type as that row. There is no status dot beside it. When the list is empty, the text is the newest non-empty log `text` among the lines that pass the filter, cut to `titleLength`. It does not include the time, the level, or the source.
+
+`detail` is job progress only. The host passes a model or scenario name, then ` · `, then `unit/total`. The component displays that string and does not build it.
 
 ## Toolbar
 
@@ -97,7 +99,7 @@ Copy, Clear, and Clear All sit on the left. The filter sits on the right: Info, 
 | Copy | Writes the filtered lines to the clipboard. See [Copy](#copy). |
 | Clear | Calls `onClear` for the active section. Disabled while the filter is Both. |
 | Clear All | Calls `onClearAll`. |
-| Info | Shows `info` and `debug`. |
+| Info | Shows `info`, `debug`, and `running`. |
 | Errors | Shows `warn` and `error`. |
 | Both | Shows every level. Clear does nothing in this state. |
 
@@ -107,13 +109,19 @@ When `notifications` is supplied, the toolbar also has a Log / Notifications swi
 
 The log is `role="log"`. Newest lines are at the bottom. The font is monospace. Height and font size come from `options.heightPx` and `options.fontSize`.
 
+Each row is a grid: mark, time, level, then message. The time column is left out when timestamps are off. The tracks are fixed, so the message starts at the same place on every row, including rows revealed inside the earlier group. The source is not drawn.
+
+The mark is a small dim dot when the row does not fold. A foldable row uses a right chevron when closed and a down chevron when open. Those are icons. Time is `HH:MM:SS` in muted text, with no brackets. The level is uppercase: INFO green, RUNNING blue, WARN amber, ERROR crimson, DEBUG muted.
+
+An open fold sits under the message column. A hairline runs down the left of that block, and the body or stack sits to the right of the line.
+
 While the view is pinned to the bottom and `autoScroll` is on, new lines scroll into view. The pin is the scroll position: within 24 pixels of the bottom counts as pinned. Scrolling up unpins the view. A jump control appears while it is unpinned and pins the view again. The scroll effect depends on the number of rows on screen.
 
 An empty filtered list shows `labels.empty`.
 
 ## Folding
 
-A foldable row starts with `>` when closed and `◆` when open. The marker toggles only that row. A row that is not foldable shows a dim dot in that column.
+A foldable row starts with a right chevron when closed and a down chevron when open. The marker toggles only that row. A row that is not foldable shows a dim dot in that column.
 
 A row is foldable when any of these is true:
 
@@ -123,7 +131,7 @@ A row is foldable when any of these is true:
 
 Think blocks and rows with a stack stay folded until the user opens them. Any other foldable row opens while it is the newest line, then folds once a newer line arrives. A row the user has opened or closed by hand stays that way.
 
-Lines past `keepLast` fold into one button. The button uses `labels.earlier(count)` and a chevron. It reveals the older lines. It is not a `>` marker on a log row.
+Lines past `keepLast` fold into one button. The button uses the same mark column, a chevron, and `labels.earlier(count)`. It reveals the older lines. It is not a marker on a log row.
 
 An open fold shows the body. Markdown and think bodies are rendered as markdown. JSON is pretty-printed. Any other body is plain text. When `showStacks` is on, an open row also shows its stack.
 

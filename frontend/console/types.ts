@@ -2,7 +2,7 @@
  * Generic console types. This folder does not know about app settings or jobs.
  */
 
-export type ConsoleLevel = "info" | "warn" | "error" | "debug";
+export type ConsoleLevel = "info" | "warn" | "error" | "debug" | "running";
 
 export type ConsoleKind = "text" | "markdown" | "json" | "think" | "status";
 

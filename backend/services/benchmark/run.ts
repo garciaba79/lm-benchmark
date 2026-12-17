@@ -13,6 +13,7 @@ import {
 	cancelJob,
 	type JobControl,
 	type JobHandle,
+	type JobLog,
 	JobType,
 	startJob,
 } from "../process/job.js";
@@ -68,7 +69,7 @@ import { normalizeScenarioId, pickScenarios } from "./work.js";
 
 export type { RunOptions };
 
-type Log = (line: string) => void;
+type Log = JobLog;
 
 const freshContext = Symbol("fresh-context");
 
@@ -258,7 +259,7 @@ async function execute(
 					total: work.length,
 					label: `${modelKey} / ${item.name}`,
 				});
-				log(messages.run.running(item.name));
+				log(messages.run.running(item.name), "running");
 				if (item.context !== currentContext) {
 					await unloadModels(log);
 					modelIsLoaded = false;

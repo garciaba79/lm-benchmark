@@ -1,6 +1,7 @@
 import { useMantineColorScheme } from "@mantine/core";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 import type { ColorMode, ConsoleSettings } from "shared/types";
 import { defaultConsoleSettings } from "shared/types";
 import { reportConsoleError } from "../code/consoleReport.ts";
@@ -10,6 +11,11 @@ import {
 	fetchNotifications,
 	markNotificationsSeen,
 } from "../code/notificationsApi.ts";
+import {
+	isLocalNotification,
+	lmStudioUrlKey,
+	routeNeedsLmStudio,
+} from "../code/serviceHealth.ts";
 import { Console } from "../console/Console.tsx";
 import type {
 	ConsoleOptions,
@@ -18,19 +24,64 @@ import type {
 } from "../console/types.ts";
 import { useConsoleFeed } from "../hooks/useConsoleFeed.ts";
 import { useNotifications } from "../hooks/useNotifications.ts";
+import {
+	readSavedLmStudioUrl,
+	useServiceHealth,
+} from "../hooks/useServiceHealth.ts";
 import { useSettingsStatus } from "../hooks/useSettingsStatus.ts";
+import { type Notification, unseenCount } from "../lib/notifications.ts";
 
 export const ConsoleHost = () => {
 	const { t } = useTranslation();
+	const { pathname } = useLocation();
 	const { colorScheme } = useMantineColorScheme();
 	const { status } = useSettingsStatus();
 	const settings = status?.console ?? defaultConsoleSettings;
-	const feed = useConsoleFeed(settings.filter);
+	const provider = status?.evaluation.providerId ?? "";
+	const askLmStudio = routeNeedsLmStudio(pathname, provider);
+	const [lmUrl, setLmUrl] = useState(readSavedLmStudioUrl);
+	useEffect(() => {
+		if (!status) {
+			return;
+		}
+		const url = status.lmStudio.url;
+		try {
+			if (url) {
+				localStorage.setItem(lmStudioUrlKey, url);
+			} else {
+				localStorage.removeItem(lmStudioUrlKey);
+			}
+		} catch {
+			// The browser can refuse storage. The address in memory still works.
+		}
+		setLmUrl(url);
+	}, [status]);
+	const health = useServiceHealth(askLmStudio, lmUrl);
+	const hold =
+		settings.progressHoldSeconds ?? defaultConsoleSettings.progressHoldSeconds;
+	const feed = useConsoleFeed(settings.filter, hold, health.apiUp);
 	const notes = useNotifications([]);
 	const notesRef = useRef(notes);
 	notesRef.current = notes;
+	const actions = useRef({
+		apiUp: health.apiUp,
+		markSeen: health.markSeen,
+		remove: health.remove,
+		clear: health.clear,
+		settle: feed.settleHeader,
+	});
+	actions.current = {
+		apiUp: health.apiUp,
+		markSeen: health.markSeen,
+		remove: health.remove,
+		clear: health.clear,
+		settle: feed.settleHeader,
+	};
 	const pending = useRef(0);
 	useEffect(() => {
+		if (!health.apiUp) {
+			return;
+		}
 		let active = true;
 		let reported = false;
 		const load = (): void => {
@@ -59,8 +110,11 @@ export const ConsoleHost = () => {
 			active = false;
 			window.clearInterval(timer);
 		};
-	}, []);
+	}, [health.apiUp]);
 	const restore = useCallback(() => {
+		if (!actions.current.apiUp) {
+			return;
+		}
 		void fetchNotifications()
 			.then((rows) => {
 				notesRef.current.replace(rows);
@@ -69,9 +123,22 @@ export const ConsoleHost = () => {
 	}, []);
 	const onMarkSeen = useCallback(
 		(ids?: string[]) => {
-			notesRef.current.markSeen(ids);
+			const localIds = ids?.filter((id) => isLocalNotification(id));
+			const remoteIds = ids?.filter((id) => !isLocalNotification(id));
+			if (!ids || (localIds && localIds.length > 0)) {
+				actions.current.markSeen(localIds);
+			}
+			if (!ids || (remoteIds && remoteIds.length > 0)) {
+				notesRef.current.markSeen(remoteIds);
+			}
+			if (!actions.current.apiUp) {
+				return;
+			}
+			if (remoteIds && remoteIds.length === 0) {
+				return;
+			}
 			pending.current += 1;
-			void markNotificationsSeen(ids)
+			void markNotificationsSeen(remoteIds)
 				.catch((error: unknown) => {
 					reportConsoleError(error);
 					restore();
@@ -84,7 +151,14 @@ export const ConsoleHost = () => {
 	);
 	const onRemoveNotification = useCallback(
 		(id: string) => {
+			if (isLocalNotification(id)) {
+				actions.current.remove(id);
+				return;
+			}
 			notesRef.current.remove(id);
+			if (!actions.current.apiUp) {
+				return;
+			}
 			pending.current += 1;
 			void deleteNotification(id)
 				.catch((error: unknown) => {
@@ -98,7 +172,12 @@ export const ConsoleHost = () => {
 		[restore],
 	);
 	const onClearNotifications = useCallback(() => {
+		actions.current.clear();
 		notesRef.current.clearAll();
+		actions.current.settle();
+		if (!actions.current.apiUp) {
+			return;
+		}
 		pending.current += 1;
 		void clearNotifications()
 			.catch((error: unknown) => {
@@ -109,6 +188,10 @@ export const ConsoleHost = () => {
 				pending.current -= 1;
 			});
 	}, [restore]);
+	const merged = useMemo(
+		() => mergeNotes(notes.notifications, health.notes),
+		[notes.notifications, health.notes],
+	);
 	const options = useMemo(
 		() => toOptions(settings, colorScheme),
 		[settings, colorScheme],
@@ -168,13 +251,31 @@ export const ConsoleHost = () => {
 			onClear={feed.clear}
 			onClearAll={feed.clearAll}
 			onLoadBody={feed.loadBody}
-			notifications={notes.notifications}
-			unseenCount={notes.unseenCount}
+			notifications={merged}
+			unseenCount={unseenCount(merged)}
 			onMarkSeen={onMarkSeen}
 			onRemoveNotification={onRemoveNotification}
 			onClearNotifications={onClearNotifications}
 		/>
 	);
+};
+
+const mergeNotes = (
+	server: Notification[],
+	local: Notification[],
+): Notification[] => {
+	const localIds = new Set(local.map((item) => item.id));
+	const rows = server.filter(
+		(item) => !localIds.has(item.id) && !isLocalNotification(item.id),
+	);
+	const merged = [...local, ...rows];
+	merged.sort((left, right) => {
+		if (left.created === right.created) {
+			return left.id < right.id ? 1 : -1;
+		}
+		return left.created < right.created ? 1 : -1;
+	});
+	return merged;
 };
 
 const toOptions = (

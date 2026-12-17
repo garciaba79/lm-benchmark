@@ -6,6 +6,8 @@ const cacheLimit = 400;
 export type CachedStatus = {
 	tone: "ready" | "busy" | "warn" | "error";
 	detail: string;
+	/** ISO time when `detail` should leave the header. Empty when there is no detail. */
+	detailUntil: string;
 };
 
 export type ConsoleCache = {
@@ -34,7 +36,7 @@ export const readConsoleCache = (): ConsoleCache => {
 			: [];
 		return {
 			messages: messages.filter((message) => !message.dismissed),
-			status: isStatus(record.status) ? record.status : null,
+			status: readStatus(record.status),
 		};
 	} catch {
 		return emptyCache();
@@ -76,16 +78,32 @@ const isMessage = (value: unknown): value is ConsoleMessage => {
 	);
 };
 
-const isStatus = (value: unknown): value is CachedStatus => {
+const readStatus = (value: unknown): CachedStatus | null => {
 	if (!value || typeof value !== "object") {
-		return false;
+		return null;
 	}
 	const status = value as Partial<CachedStatus>;
-	return (
-		(status.tone === "ready" ||
-			status.tone === "busy" ||
-			status.tone === "warn" ||
-			status.tone === "error") &&
-		typeof status.detail === "string"
-	);
+	if (
+		status.tone !== "ready" &&
+		status.tone !== "busy" &&
+		status.tone !== "warn" &&
+		status.tone !== "error"
+	) {
+		return null;
+	}
+	if (typeof status.detail !== "string") {
+		return null;
+	}
+	const detailUntil =
+		typeof status.detailUntil === "string" ? status.detailUntil : "";
+	const until = Date.parse(detailUntil);
+	if (
+		status.detail &&
+		detailUntil &&
+		!Number.isNaN(until) &&
+		until <= Date.now()
+	) {
+		return { tone: status.tone, detail: "", detailUntil: "" };
+	}
+	return { tone: status.tone, detail: status.detail, detailUntil };
 };

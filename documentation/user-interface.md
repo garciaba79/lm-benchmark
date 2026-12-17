@@ -47,7 +47,7 @@ Use these when the view calls for them.
 
 The console is a full-width panel flush to the bottom of the window. It is closed by default.
 
-When collapsed, the header shows the label "Console", a short preview of the newest message, a colored status indicator, and an expand control. Clicking the header opens the panel.
+When collapsed, the header shows the label "Console", then the newest notification or, when that list is empty, the newest log line. On the right it shows the job progress detail, the status word, and a colored dot. The progress detail is the model or scenario and how far the job has gone, such as a name and `3/3`. It stays for the configured hold after the last update, then drops. Clicking the header opens the panel.
 
 When open, the same header stays at the top. A thin toolbar contains Copy, Clear, Clear All, and a filter for Info, Errors, or Both. Clear hides the active section and is disabled while the filter is Both. Clear All hides both sections. The log shows the newest lines at the bottom. It auto-scrolls unless the user has scrolled up.
 
@@ -285,7 +285,7 @@ The first version lists English only.
 
 ### Console
 
-The page renders the console settings component. That component owns the fields and stores them in the console settings document, separate from the application settings. The fields are theme, height, how many recent lines stay open, when long lines fold, title length, timestamps, font size, auto-scroll, error display, stacks, the default filter, and source toggles. The console theme is independent of the app theme and defaults to dark. The page does not fix this block to one position in the stack.
+The page renders the console settings form. The fields are stored on the application settings document under `console`. They are theme, height, how many recent lines stay open, when long lines fold, title length, how long job progress stays in the header, timestamps, font size, auto-scroll, error display, stacks, the default filter, and source toggles. Progress detail is a whole number of seconds from 30 to 3600. The default is 300. The console theme is independent of the app theme and defaults to dark. The page does not fix this block to one position in the stack.
 
 ### LM Studio
 

@@ -2,6 +2,10 @@
 
 ## 2026-12-16
 
+### Settings
+
+The Settings page follows the settings mockup for layout and labels, and keeps the app colors. A secret field stays blank. The eye shows only the characters being typed. Clear API token is a text control and removes the stored secret. The evaluation key field stays visible for LM Studio and edits the same token, with the note that the token is optional. Batch size is a whole number from 1 to 100. Evaluation timeout and chat timeout are whole seconds from 1 to 3600. Max tokens is a whole number from 1 to 128000. Show dry run defaults to off and hides the Dry run button on Update models and Benchmark. Remove deleted scenarios and Remove inactive models run without a confirmation step and write a console log line. The page does not explain the global lock. Saved still fades in the header and is not a notification.
+
 ### Inference settings
 
 The Actions group lists Inference settings after Evaluate. The Benchmark page also opens `/inference`. The page edits inference for one active scenario and one active model. The form shows Temperature, Top p, Min p, and Context length. Context length comes from `GET /api/v0/models/{id}` without loading the model: the loaded length when the model is loaded, and the supported maximum as the slider ceiling. Sampler fields stay empty and read "LM Studio: default", because that response does not include them. Labels are words. Only values the user changes are stored. Reset removes that field, and the document is deleted when nothing overridden remains. Save and delete are immediate. The list is titled Scenario and model settings. While a workflow holds the lock, the form and Delete are disabled and the page stays readable.

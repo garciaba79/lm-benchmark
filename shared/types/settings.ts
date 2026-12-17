@@ -44,6 +44,7 @@ export interface SettingsBenchmarkStatus {
 	installedRamGb: number;
 	installedVramGb: number;
 	ramSpillThresholdPercent: number;
+	showDryRun: boolean;
 }
 
 export interface SettingsMongoStatus {

@@ -9,6 +9,7 @@ import {
 	waitUntilJobEnds,
 } from "../../code/modelsApi.ts";
 import { useModelList } from "../../hooks/useModelList.ts";
+import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { modelSearchText, refreshAge } from "./formatModel.ts";
 import { ModelTable } from "./ModelTable.tsx";
 import classes from "./models.module.css";
@@ -18,6 +19,8 @@ type PendingJob = "refresh" | "dry";
 export const UpdateModelsPage = () => {
 	const { t } = useTranslation();
 	const { payload, error, loading, reload } = useModelList("active");
+	const { status } = useSettingsStatus();
+	const showDryRun = status?.benchmark.showDryRun === true;
 	const [query, setQuery] = useState("");
 	const [showKeys, setShowKeys] = useState(false);
 	const [currentJob, setCurrentJob] = useState<CurrentJob | null>(null);
@@ -147,20 +150,22 @@ export const UpdateModelsPage = () => {
 						? t("pages.updateModels.refreshing")
 						: t("pages.updateModels.refresh")}
 				</button>
-				<button
-					type="button"
-					className={classes.secondary}
-					disabled={busy}
-					aria-busy={pending === "dry"}
-					onClick={() => {
-						handleStart(true);
-					}}
-				>
-					<FlaskConical size={14} strokeWidth={1.65} aria-hidden />
-					{pending === "dry"
-						? t("pages.updateModels.dryRunning")
-						: t("pages.updateModels.dryRun")}
-				</button>
+				{showDryRun ? (
+					<button
+						type="button"
+						className={classes.secondary}
+						disabled={busy}
+						aria-busy={pending === "dry"}
+						onClick={() => {
+							handleStart(true);
+						}}
+					>
+						<FlaskConical size={14} strokeWidth={1.65} aria-hidden />
+						{pending === "dry"
+							? t("pages.updateModels.dryRunning")
+							: t("pages.updateModels.dryRun")}
+					</button>
+				) : null}
 			</div>
 			{jobError ? <p className={classes.error}>{jobError}</p> : null}
 			<div className={classes.toolbar}>

@@ -273,7 +273,7 @@ Run evaluation and Dry run are disabled while the global process lock is held, o
 
 ## Settings
 
-The Settings page is a quiet stack of sections. Changes are saved immediately. A choice or checkbox saves on change. A text or number field saves on blur when the value is valid. There is no Save button. While the global lock is held, appearance, language, and the console can still be saved. LM Studio, evaluation, summary, benchmark, and data settings cannot.
+The Settings page is a quiet stack of sections. Changes are saved immediately. A choice or checkbox saves on change. A text or number field saves on blur when the value is valid. There is no Save button. A short Saved status appears after a write and then fades. It is not a notification. While the global lock is held, appearance, language, and the console can still be saved. LM Studio, evaluation, summary, benchmark, and data settings cannot. The page does not explain the lock. When the settings document cannot be loaded, Appearance and Language stay, and the sections that need that document are left out. A muted line says settings are unavailable and does not name a command.
 
 ### Appearance
 
@@ -289,11 +289,11 @@ The page renders the console settings component. That component owns the fields 
 
 ### LM Studio
 
-Address and optional token used by benchmarks, summaries, and LM Studio evaluation.
+Address and optional token used by benchmarks, summaries, and LM Studio evaluation. The token field stays blank. An eye control shows the characters being typed. It does not load the stored token. Clear API token removes the stored token. The note says the token is optional and not required.
 
 ### Evaluation
 
-Provider, model, batch size, timeout, and max tokens. The provider list includes the configured cloud providers and LM Studio. The model chosen here is the default on the Evaluate page. API keys are entered here. A saved key is never shown again. The row shows Configured or Not configured.
+Provider, model, batch size, timeout, and max tokens. The provider list includes the configured cloud providers and LM Studio. The model chosen here is the default on the Evaluate page. The API key field is shown for every provider, including LM Studio. A saved key is never shown again. The eye control shows only the characters being typed. The row shows Configured or Not configured. Clear API token removes the stored secret. When the provider is LM Studio, the field edits the same token as the LM Studio section and shows the same optional note. Other providers do not show that note. Batch size is a whole number from 1 to 100. Timeout is a whole number of seconds from 1 to 3600. Max tokens is a whole number from 1 to 128000 and is sent only with Anthropic.
 
 ### Summary
 
@@ -301,13 +301,13 @@ The local model that writes helper text. It uses the LM Studio connection.
 
 ### Benchmark
 
-Chat timeout, default context length, installed RAM, installed VRAM, the RAM spill threshold, and Show dry run. Show dry run defaults to off. While it is off, the Dry run button is absent on Update models, Benchmark, and Evaluate. The default context length is used when the scenario and the pair override do not set one.
+Chat timeout, default context length, installed RAM, installed VRAM, the RAM spill threshold, and Show dry run. Chat timeout is a whole number of seconds from 1 to 3600. Show dry run defaults to off. While it is off, the Dry run button is absent on Update models, Benchmark, and Evaluate. The default context length is used when the scenario and the pair override do not set one.
 
 ### Data
 
 Deleted scenario's retention, in whole days. `0` keeps marked scenarios until the user removes them. A positive number is the age after which the cleanup pass removes them. The pass starts once, five minutes after the API process starts, and it also removes inactive models that nothing references.
 
-The action buttons are stacked. Remove deleted scenarios asks, then removes every marked scenario. Remove inactive models asks, then removes inactive models that nothing references. There is no button that removes only expired scenarios. A quiet line shows how many scenarios are marked.
+The action buttons are stacked. Remove deleted scenarios removes every marked scenario. Remove inactive models removes inactive models that nothing references. Neither action asks for confirmation. Each writes a console log line. There is no button that removes only expired scenarios. A quiet line shows how many scenarios are marked.
 
 ### MongoDB
 
@@ -321,4 +321,4 @@ Shows the host and database name from the environment. The page does not edit th
 - Restore clears the mark only.
 - Results and evaluations are hard-deleted. There is no restore for them.
 - Models are never marked for deletion. They use active and inactive. Only the Models page shows inactive models. The cleanup pass and Remove inactive models delete an inactive model when nothing references it.
-- Delete actions ask for confirmation. Inference edits do not. Removing deleted scenarios or inactive models always asks.
+- Delete actions ask for confirmation. Inference edits do not. Removing deleted scenarios or inactive models does not ask.

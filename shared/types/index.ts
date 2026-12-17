@@ -29,6 +29,7 @@ export {
 	defaultConsoleSettings,
 	evaluationProviderIds,
 	settingsDocumentName,
+	settingsNumberLimits,
 } from "./appSettings.js";
 export type {
 	BenchmarkCatalog,

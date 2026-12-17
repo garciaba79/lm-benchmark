@@ -20,6 +20,7 @@ import {
 	evaluationProviderIds,
 	type SecretCipher,
 	settingsDocumentName,
+	settingsNumberLimits,
 } from "../../../shared/types/appSettings.js";
 import { messages } from "../messages.js";
 import { isHttpUrl, stripTrailingSlashes } from "../utils.js";
@@ -64,6 +65,7 @@ export type SettingsPatch = {
 		installedRamGb?: number;
 		installedVramGb?: number;
 		ramSpillThresholdPercent?: number;
+		showDryRun?: boolean;
 	};
 	deletion?: {
 		retentionDays?: number;
@@ -102,6 +104,7 @@ export function seedSettings(): Omit<AppSettingsDocument, "_id"> {
 			installedRamGb: seededRamGb(),
 			installedVramGb: 16,
 			ramSpillThresholdPercent: 25,
+			showDryRun: false,
 		},
 		deletion: {
 			retentionDays: 365,
@@ -155,12 +158,27 @@ export function parseStoredSettings(value: unknown): AppSettingsDocument {
 		language: "en",
 		evaluation: {
 			provider,
-			batchSize: positiveInt(evaluation.batchSize, seed.evaluation.batchSize),
-			timeoutSeconds: positiveNumber(
+			batchSize: rangeOr(
+				evaluation.batchSize,
+				seed.evaluation.batchSize,
+				settingsNumberLimits.batchSize.min,
+				settingsNumberLimits.batchSize.max,
+				true,
+			),
+			timeoutSeconds: rangeOr(
 				evaluation.timeoutSeconds,
 				seed.evaluation.timeoutSeconds,
+				settingsNumberLimits.timeoutSeconds.min,
+				settingsNumberLimits.timeoutSeconds.max,
+				true,
 			),
-			maxTokens: positiveInt(evaluation.maxTokens, seed.evaluation.maxTokens),
+			maxTokens: rangeOr(
+				evaluation.maxTokens,
+				seed.evaluation.maxTokens,
+				settingsNumberLimits.maxTokens.min,
+				settingsNumberLimits.maxTokens.max,
+				true,
+			),
 		},
 		providers,
 		lmStudio: {
@@ -170,10 +188,14 @@ export function parseStoredSettings(value: unknown): AppSettingsDocument {
 			summaryModel: cleanModel(lmStudio.summaryModel, ""),
 		},
 		benchmark: {
-			chatTimeoutSeconds: positiveNumber(
+			chatTimeoutSeconds: rangeOr(
 				benchmark.chatTimeoutSeconds,
 				seed.benchmark.chatTimeoutSeconds,
+				settingsNumberLimits.chatTimeoutSeconds.min,
+				settingsNumberLimits.chatTimeoutSeconds.max,
+				true,
 			),
+			showDryRun: boolOr(benchmark.showDryRun, false),
 			defaultContextLength: positiveInt(
 				benchmark.defaultContextLength,
 				seed.benchmark.defaultContextLength,
@@ -330,13 +352,31 @@ function parseEvaluationPatch(value: unknown): SettingsPatch["evaluation"] {
 		patch.provider = value.provider as EvaluationProviderId;
 	}
 	if ("batchSize" in value) {
-		patch.batchSize = requirePositiveInt("Batch size", value.batchSize);
+		patch.batchSize = requireRange(
+			"Batch size",
+			value.batchSize,
+			settingsNumberLimits.batchSize.min,
+			settingsNumberLimits.batchSize.max,
+			true,
+		);
 	}
 	if ("timeoutSeconds" in value) {
-		patch.timeoutSeconds = requirePositive("Timeout", value.timeoutSeconds);
+		patch.timeoutSeconds = requireRange(
+			"Timeout",
+			value.timeoutSeconds,
+			settingsNumberLimits.timeoutSeconds.min,
+			settingsNumberLimits.timeoutSeconds.max,
+			true,
+		);
 	}
 	if ("maxTokens" in value) {
-		patch.maxTokens = requirePositiveInt("Max tokens", value.maxTokens);
+		patch.maxTokens = requireRange(
+			"Max tokens",
+			value.maxTokens,
+			settingsNumberLimits.maxTokens.min,
+			settingsNumberLimits.maxTokens.max,
+			true,
+		);
 	}
 	return patch;
 }
@@ -408,10 +448,19 @@ function parseBenchmarkPatch(value: unknown): SettingsPatch["benchmark"] {
 	}
 	const patch: NonNullable<SettingsPatch["benchmark"]> = {};
 	if ("chatTimeoutSeconds" in value) {
-		patch.chatTimeoutSeconds = requirePositive(
+		patch.chatTimeoutSeconds = requireRange(
 			"Chat timeout",
 			value.chatTimeoutSeconds,
+			settingsNumberLimits.chatTimeoutSeconds.min,
+			settingsNumberLimits.chatTimeoutSeconds.max,
+			true,
 		);
+	}
+	if ("showDryRun" in value) {
+		if (typeof value.showDryRun !== "boolean") {
+			throw new SettingsError(messages.settings.invalidBody);
+		}
+		patch.showDryRun = value.showDryRun;
 	}
 	if ("defaultContextLength" in value) {
 		patch.defaultContextLength = requirePositiveInt(

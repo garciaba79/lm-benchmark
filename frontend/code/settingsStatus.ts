@@ -191,7 +191,8 @@ const isBenchmark = (value: unknown): value is SettingsStatus["benchmark"] => {
 		isFiniteNumber(value.defaultContextLength) &&
 		isFiniteNumber(value.installedRamGb) &&
 		isFiniteNumber(value.installedVramGb) &&
-		isFiniteNumber(value.ramSpillThresholdPercent)
+		isFiniteNumber(value.ramSpillThresholdPercent) &&
+		typeof value.showDryRun === "boolean"
 	);
 };
 

@@ -60,7 +60,7 @@ One collection. Each document is one pin: a kind (`result`, `evaluation`, `model
 
 ### Other collections
 
-Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length), the summary model, and the retention period for deleted scenarios. Console options live in the `console_settings` collection.
+Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length and Show dry run), the summary model, and the retention period for deleted scenarios. Batch size is a whole number from 1 to 100. Evaluation timeout and chat timeout are whole seconds from 1 to 3600. Max tokens is a whole number from 1 to 128000. Console options live in the `console_settings` collection.
 
 ## Behavior rules
 
@@ -128,7 +128,7 @@ Inactive models are not removed when a scenario is removed. The cleanup pass, an
 
 Results, evaluations, and scores are hard-deleted. They do not use `deleted_at`.
 
-Scenarios use `deleted_at` until they are removed. Settings stores the retention in whole days. `0` keeps deleted scenarios until the user removes them. A positive number is the age after which the cleanup pass removes those scenarios. The pass starts once, five minutes after the API process starts. It does not repeat until the API starts again. The Settings page can remove every marked scenario. It does not have a separate button for expired scenarios only. Deleting a result removes that result's evaluation coverage and stats. Deleting an evaluation leaves the results.
+Scenarios use `deleted_at` until they are removed. Settings stores the retention in whole days. `0` keeps deleted scenarios until the user removes them. A positive number is the age after which the cleanup pass removes those scenarios. The pass starts once, five minutes after the API process starts. It does not repeat until the API starts again. The Settings page can remove every marked scenario, and it can remove inactive models that nothing references. Those two actions do not ask for confirmation. The page does not have a separate button for expired scenarios only. Deleting a result removes that result's evaluation coverage and stats. Deleting an evaluation leaves the results.
 
 ### Lock
 

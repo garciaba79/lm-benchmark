@@ -13,12 +13,14 @@ import {
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-	EvaluationProviderId,
-	SettingsModelList,
-	SettingsPresence,
-	SettingsStatus,
+import {
+	type EvaluationProviderId,
+	type SettingsModelList,
+	type SettingsPresence,
+	type SettingsStatus,
+	settingsNumberLimits,
 } from "shared/types";
+import { reportConsoleMessage } from "../code/consoleReport.ts";
 import { removeInactiveModels } from "../code/modelsApi.ts";
 import { purgeDeleted } from "../code/scenariosApi.ts";
 import {
@@ -74,6 +76,18 @@ const readPositive = (value: string): number | null => {
 const readPositiveInt = (value: string): number | null => {
 	const parsed = readPositive(value);
 	if (parsed === null || !Number.isInteger(parsed)) {
+		return null;
+	}
+	return parsed;
+};
+
+const readWholeBetween = (
+	value: string,
+	min: number,
+	max: number,
+): number | null => {
+	const parsed = Number(value.trim());
+	if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
 		return null;
 	}
 	return parsed;
@@ -209,10 +223,6 @@ export const SettingsPage = () => {
 				</span>
 			</div>
 
-			{running ? (
-				<p className={classes.note}>{t("settings.workflowBusy")}</p>
-			) : null}
-
 			<section className={classes.section} aria-labelledby="section-appearance">
 				<div>
 					<h2 id="section-appearance" className={classes.sectionTitle}>
@@ -290,7 +300,12 @@ export const SettingsPage = () => {
 					<EvaluationForm status={status} onSaved={onSaved} locked={running} />
 					<SummaryForm status={status} onSaved={onSaved} locked={running} />
 					<BenchmarkForm status={status} onSaved={onSaved} locked={running} />
-					<DeletionForm status={status} onSaved={onSaved} locked={running} />
+					<DeletionForm
+						status={status}
+						onSaved={onSaved}
+						onRefresh={setStatus}
+						locked={running}
+					/>
 					<MongoSection status={status} />
 				</>
 			) : (
@@ -314,7 +329,6 @@ const LmStudioForm = ({
 	const { t } = useTranslation();
 	const [url, setUrl] = useState(status.lmStudio.url);
 	const [token, setToken] = useState("");
-	const [clearToken, setClearToken] = useState(false);
 	const [error, setError] = useState("");
 	const tokenSet = status.lmStudio.tokenPresence === "configured";
 
@@ -347,26 +361,19 @@ const LmStudioForm = ({
 			setError,
 			() => {
 				setToken("");
-				setClearToken(false);
 			},
 		);
 	};
 
-	const handleClearToken = (checked: boolean): void => {
-		setClearToken(checked);
-		if (checked) {
-			setToken("");
-		}
-		if (!checked || locked) {
+	const handleClearToken = (): void => {
+		setToken("");
+		if (locked) {
 			return;
 		}
 		reportSave(
 			saveSettings({ lmStudio: { clearApiToken: true } }),
 			onSaved,
 			setError,
-			() => {
-				setClearToken(false);
-			},
 		);
 	};
 
@@ -389,7 +396,20 @@ const LmStudioForm = ({
 					className={`${classes.form} ${classes.formFields}`}
 					disabled={locked}
 				>
-					<Field label={t("settings.lmStudio.url")} htmlFor="lm-studio-url">
+					<Field
+						label={t("settings.lmStudio.url")}
+						htmlFor="lm-studio-url"
+						aside={
+							<Presence
+								presence={status.lmStudio.presence}
+								label={
+									status.lmStudio.presence === "configured"
+										? t("settings.configured")
+										: t("settings.invalid")
+								}
+							/>
+						}
+					>
 						<TextInput
 							id="lm-studio-url"
 							value={url}
@@ -401,54 +421,22 @@ const LmStudioForm = ({
 							radius={4}
 							classNames={inputNames}
 						/>
-						<Presence
-							presence={status.lmStudio.presence}
-							label={
-								status.lmStudio.presence === "configured"
-									? t("settings.configured")
-									: t("settings.invalid")
-							}
-						/>
 					</Field>
-					<Field
+					<SecretField
+						id="lm-studio-token"
 						label={t("settings.lmStudio.token")}
-						htmlFor="lm-studio-token"
+						value={token}
+						placeholder={t("settings.leaveBlank")}
+						presence={status.lmStudio.tokenPresence}
+						presenceLabel={
+							tokenSet ? t("settings.configured") : t("settings.missing")
+						}
 						hint={t("settings.lmStudio.tokenOptional")}
-					>
-						<PasswordInput
-							id="lm-studio-token"
-							value={token}
-							onChange={(event) => {
-								setToken(event.currentTarget.value);
-								setClearToken(false);
-							}}
-							onBlur={saveToken}
-							placeholder={
-								tokenSet ? t("settings.leaveBlank") : t("settings.missing")
-							}
-							autoComplete="off"
-							radius={4}
-							classNames={inputNames}
-						/>
-						<Presence
-							presence={status.lmStudio.tokenPresence}
-							label={
-								tokenSet ? t("settings.configured") : t("settings.missing")
-							}
-						/>
-						{tokenSet ? (
-							<label className={classes.check}>
-								<input
-									type="checkbox"
-									checked={clearToken}
-									onChange={(event) => {
-										handleClearToken(event.currentTarget.checked);
-									}}
-								/>
-								{t("settings.clear")}
-							</label>
-						) : null}
-					</Field>
+						clearLabel={t("settings.clearToken")}
+						onChange={setToken}
+						onBlur={saveToken}
+						onClear={handleClearToken}
+					/>
 					{error ? <span className={classes.formError}>{error}</span> : null}
 				</fieldset>
 			</form>
@@ -478,11 +466,12 @@ const EvaluationForm = ({
 		String(status.evaluation.maxTokens),
 	);
 	const [apiKey, setApiKey] = useState("");
-	const [clearKey, setClearKey] = useState(false);
 	const [error, setError] = useState("");
 	const selected = status.providers.find((item) => item.id === provider);
-	const cloud = provider !== "lm_studio";
-	const keySet = selected?.presence === "configured";
+	const studio = provider === "lm_studio";
+	const keySet = studio
+		? status.lmStudio.tokenPresence === "configured"
+		: selected?.presence === "configured";
 
 	const handleProvider = (event: ChangeEvent<HTMLSelectElement>): void => {
 		const next = event.currentTarget.value;
@@ -493,7 +482,6 @@ const EvaluationForm = ({
 		setProvider(next);
 		setModel(row?.model ?? "");
 		setApiKey("");
-		setClearKey(false);
 		reportSave(
 			saveSettings({ evaluation: { provider: next } }),
 			onSaved,
@@ -529,40 +517,30 @@ const EvaluationForm = ({
 	};
 
 	const saveKey = (): void => {
-		if (locked || provider === "lm_studio") {
+		if (locked) {
 			return;
 		}
 		const next = apiKey.trim();
 		if (!next) {
 			return;
 		}
-		reportSave(
-			saveSettings({ providers: { [provider]: { apiKey: next } } }),
-			onSaved,
-			setError,
-			() => {
-				setApiKey("");
-				setClearKey(false);
-			},
-		);
+		const body = studio
+			? { lmStudio: { apiToken: next } }
+			: { providers: { [provider]: { apiKey: next } } };
+		reportSave(saveSettings(body), onSaved, setError, () => {
+			setApiKey("");
+		});
 	};
 
-	const handleClearKey = (checked: boolean): void => {
-		setClearKey(checked);
-		if (checked) {
-			setApiKey("");
-		}
-		if (!checked || locked || provider === "lm_studio") {
+	const handleClearKey = (): void => {
+		setApiKey("");
+		if (locked) {
 			return;
 		}
-		reportSave(
-			saveSettings({ providers: { [provider]: { clearApiKey: true } } }),
-			onSaved,
-			setError,
-			() => {
-				setClearKey(false);
-			},
-		);
+		const body = studio
+			? { lmStudio: { clearApiToken: true } }
+			: { providers: { [provider]: { clearApiKey: true } } };
+		reportSave(saveSettings(body), onSaved, setError);
 	};
 
 	const saveNumber = (
@@ -570,13 +548,14 @@ const EvaluationForm = ({
 		current: number,
 		read: (value: string) => number | null,
 		field: "batchSize" | "timeoutSeconds" | "maxTokens",
+		invalid = t("settings.invalidNumber"),
 	): void => {
 		if (locked) {
 			return;
 		}
 		const parsed = read(raw);
 		if (parsed === null) {
-			setError(t("settings.invalidNumber"));
+			setError(invalid);
 			return;
 		}
 		if (parsed === current) {
@@ -635,50 +614,21 @@ const EvaluationForm = ({
 						onChange={setModel}
 						onCommit={saveModel}
 					/>
-					{cloud ? (
-						<Field
-							label={t("settings.evaluation.apiKey")}
-							htmlFor="eval-api-key"
-						>
-							<PasswordInput
-								id="eval-api-key"
-								value={apiKey}
-								onChange={(event) => {
-									setApiKey(event.currentTarget.value);
-									setClearKey(false);
-								}}
-								onBlur={saveKey}
-								placeholder={
-									keySet ? t("settings.leaveBlank") : t("settings.missing")
-								}
-								autoComplete="off"
-								radius={4}
-								classNames={inputNames}
-							/>
-							<Presence
-								presence={keySet ? "configured" : "missing"}
-								label={
-									keySet ? t("settings.configured") : t("settings.missing")
-								}
-							/>
-							{keySet ? (
-								<label className={classes.check}>
-									<input
-										type="checkbox"
-										checked={clearKey}
-										onChange={(event) => {
-											handleClearKey(event.currentTarget.checked);
-										}}
-									/>
-									{t("settings.clear")}
-								</label>
-							) : (
-								<p className={classes.hint}>
-									{t("settings.evaluation.keyMissing")}
-								</p>
-							)}
-						</Field>
-					) : null}
+					<SecretField
+						id="eval-api-key"
+						label={t("settings.evaluation.apiKey")}
+						value={apiKey}
+						placeholder={t("settings.leaveBlank")}
+						presence={keySet ? "configured" : "missing"}
+						presenceLabel={
+							keySet ? t("settings.configured") : t("settings.missing")
+						}
+						hint={studio ? t("settings.lmStudio.tokenOptional") : undefined}
+						clearLabel={t("settings.clearToken")}
+						onChange={setApiKey}
+						onBlur={saveKey}
+						onClear={handleClearKey}
+					/>
 					<Field
 						label={t("settings.evaluation.batchSize")}
 						htmlFor="eval-batch"
@@ -693,8 +643,14 @@ const EvaluationForm = ({
 								saveNumber(
 									batchSize,
 									status.evaluation.batchSize,
-									readPositiveInt,
+									(value) =>
+										readWholeBetween(
+											value,
+											settingsNumberLimits.batchSize.min,
+											settingsNumberLimits.batchSize.max,
+										),
 									"batchSize",
+									t("settings.batchSizeRange"),
 								);
 							}}
 							inputMode="numeric"
@@ -717,8 +673,14 @@ const EvaluationForm = ({
 								saveNumber(
 									timeoutSeconds,
 									status.evaluation.timeoutSeconds,
-									readPositive,
+									(value) =>
+										readWholeBetween(
+											value,
+											settingsNumberLimits.timeoutSeconds.min,
+											settingsNumberLimits.timeoutSeconds.max,
+										),
 									"timeoutSeconds",
+									t("settings.timeoutRange"),
 								);
 							}}
 							inputMode="decimal"
@@ -741,8 +703,14 @@ const EvaluationForm = ({
 								saveNumber(
 									maxTokens,
 									status.evaluation.maxTokens,
-									readPositiveInt,
+									(value) =>
+										readWholeBetween(
+											value,
+											settingsNumberLimits.maxTokens.min,
+											settingsNumberLimits.maxTokens.max,
+										),
 									"maxTokens",
+									t("settings.maxTokensRange"),
 								);
 							}}
 							inputMode="numeric"
@@ -858,13 +826,14 @@ const BenchmarkForm = ({
 			| "installedRamGb"
 			| "installedVramGb"
 			| "ramSpillThresholdPercent",
+		invalid = t("settings.invalidNumber"),
 	): void => {
 		if (locked) {
 			return;
 		}
 		const parsed = read(raw);
 		if (parsed === null) {
-			setError(t("settings.invalidNumber"));
+			setError(invalid);
 			return;
 		}
 		if (parsed === current) {
@@ -912,8 +881,14 @@ const BenchmarkForm = ({
 								saveBenchmark(
 									chatTimeout,
 									benchmark.chatTimeoutSeconds,
-									readPositive,
+									(value) =>
+										readWholeBetween(
+											value,
+											settingsNumberLimits.chatTimeoutSeconds.min,
+											settingsNumberLimits.chatTimeoutSeconds.max,
+										),
 									"chatTimeoutSeconds",
+									t("settings.chatTimeoutRange"),
 								);
 							}}
 							inputMode="decimal"
@@ -1008,6 +983,30 @@ const BenchmarkForm = ({
 							classNames={inputNames}
 						/>
 					</Field>
+					<div className={classes.field}>
+						<label className={classes.check}>
+							<input
+								type="checkbox"
+								checked={benchmark.showDryRun}
+								onChange={(event) => {
+									if (locked) {
+										return;
+									}
+									reportSave(
+										saveSettings({
+											benchmark: { showDryRun: event.currentTarget.checked },
+										}),
+										onSaved,
+										setError,
+									);
+								}}
+							/>
+							{t("settings.benchmark.showDryRun")}
+						</label>
+						<span className={classes.hint}>
+							{t("settings.benchmark.showDryRunNote")}
+						</span>
+					</div>
 					{error ? <span className={classes.formError}>{error}</span> : null}
 				</fieldset>
 			</form>
@@ -1018,10 +1017,12 @@ const BenchmarkForm = ({
 const DeletionForm = ({
 	status,
 	onSaved,
+	onRefresh,
 	locked,
 }: {
 	status: SettingsStatus;
 	onSaved: (next: SettingsStatus) => void;
+	onRefresh: (next: SettingsStatus) => void;
 	locked: boolean;
 }) => {
 	const { t } = useTranslation();
@@ -1029,8 +1030,6 @@ const DeletionForm = ({
 	const [days, setDays] = useState(String(deletion.retentionDays));
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
-	const [notice, setNotice] = useState("");
-	const [confirm, setConfirm] = useState<"scenarios" | "models" | null>(null);
 	const marked =
 		deletion.markedCount === 0
 			? t("settings.deletion.markedNone")
@@ -1056,27 +1055,31 @@ const DeletionForm = ({
 		);
 	};
 
-	const handleRemove = (): void => {
-		if (!confirm || locked) {
+	const handleRemove = (action: "scenarios" | "models"): void => {
+		if (locked || busy) {
 			return;
 		}
-		const action = confirm;
 		setBusy(true);
 		setError("");
-		setNotice("");
 		const request =
 			action === "scenarios" ? purgeDeleted("all") : removeInactiveModels();
 		void request
 			.then(async (result) => {
-				setConfirm(null);
 				const label =
 					action === "scenarios"
 						? t("settings.deletion.removedScenarios", {
 								count: result.removed,
 							})
 						: t("settings.deletion.removedModels", { count: result.removed });
-				setNotice(label);
-				onSaved(await loadSettingsStatus());
+				reportConsoleMessage({
+					id: crypto.randomUUID(),
+					timestamp: new Date().toISOString(),
+					level: "info",
+					source: "frontend",
+					kind: "text",
+					text: label,
+				});
+				onRefresh(await loadSettingsStatus());
 			})
 			.catch((removeError: unknown) => {
 				setError(errorText(removeError));
@@ -1123,59 +1126,28 @@ const DeletionForm = ({
 						/>
 					</Field>
 					<p className={classes.sectionText}>{marked}</p>
-					{notice ? <p className={classes.sectionText}>{notice}</p> : null}
-					{confirm ? (
-						<div className={classes.stack}>
-							<p className={classes.sectionText}>
-								{confirm === "scenarios"
-									? t("settings.deletion.confirmScenarios")
-									: t("settings.deletion.confirmModels")}
-							</p>
-							<button
-								className={classes.saveButton}
-								type="button"
-								disabled={busy || locked}
-								onClick={handleRemove}
-							>
-								{confirm === "scenarios"
-									? t("settings.deletion.removeScenarios")
-									: t("settings.deletion.removeModels")}
-							</button>
-							<button
-								className={classes.saveButton}
-								type="button"
-								disabled={busy || locked}
-								onClick={() => {
-									setConfirm(null);
-								}}
-							>
-								{t("settings.deletion.cancel")}
-							</button>
-						</div>
-					) : (
-						<div className={classes.stack}>
-							<button
-								className={classes.saveButton}
-								type="button"
-								disabled={busy || locked}
-								onClick={() => {
-									setConfirm("scenarios");
-								}}
-							>
-								{t("settings.deletion.removeScenarios")}
-							</button>
-							<button
-								className={classes.saveButton}
-								type="button"
-								disabled={busy || locked}
-								onClick={() => {
-									setConfirm("models");
-								}}
-							>
-								{t("settings.deletion.removeModels")}
-							</button>
-						</div>
-					)}
+					<div className={classes.stack}>
+						<button
+							className={classes.saveButton}
+							type="button"
+							disabled={busy || locked}
+							onClick={() => {
+								handleRemove("scenarios");
+							}}
+						>
+							{t("settings.deletion.removeScenarios")}
+						</button>
+						<button
+							className={classes.saveButton}
+							type="button"
+							disabled={busy || locked}
+							onClick={() => {
+								handleRemove("models");
+							}}
+						>
+							{t("settings.deletion.removeModels")}
+						</button>
+					</div>
 					{error ? <span className={classes.formError}>{error}</span> : null}
 				</fieldset>
 			</form>
@@ -1344,25 +1316,89 @@ const Field = ({
 	label,
 	htmlFor,
 	hint,
+	aside,
 	children,
 }: {
 	label: string;
 	htmlFor?: string;
 	hint?: string;
+	aside?: ReactNode;
 	children: ReactNode;
 }) => {
+	const labelNode = htmlFor ? (
+		<label className={classes.fieldLabel} htmlFor={htmlFor}>
+			{label}
+		</label>
+	) : (
+		<span className={classes.fieldLabel}>{label}</span>
+	);
 	return (
 		<div className={classes.field}>
-			{htmlFor ? (
-				<label className={classes.fieldLabel} htmlFor={htmlFor}>
-					{label}
-				</label>
-			) : (
-				<span className={classes.fieldLabel}>{label}</span>
-			)}
+			<div className={classes.labelRow}>
+				{labelNode}
+				{aside}
+			</div>
 			{children}
 			{hint ? <span className={classes.hint}>{hint}</span> : null}
 		</div>
+	);
+};
+
+const SecretField = ({
+	id,
+	label,
+	value,
+	placeholder,
+	presence,
+	presenceLabel,
+	hint,
+	clearLabel,
+	onChange,
+	onBlur,
+	onClear,
+}: {
+	id: string;
+	label: string;
+	value: string;
+	placeholder: string;
+	presence: SettingsPresence;
+	presenceLabel: string;
+	hint?: string;
+	clearLabel: string;
+	onChange: (value: string) => void;
+	onBlur: () => void;
+	onClear: () => void;
+}) => {
+	return (
+		<Field
+			label={label}
+			htmlFor={id}
+			hint={hint}
+			aside={<Presence presence={presence} label={presenceLabel} />}
+		>
+			<PasswordInput
+				id={id}
+				value={value}
+				onChange={(event) => {
+					onChange(event.currentTarget.value);
+				}}
+				onBlur={onBlur}
+				placeholder={placeholder}
+				autoComplete="off"
+				radius={4}
+				classNames={inputNames}
+			/>
+			<button
+				className={classes.clearLink}
+				type="button"
+				onMouseDown={(event) => {
+					event.preventDefault();
+				}}
+				onClick={onClear}
+			>
+				{clearLabel}
+			</button>
+		</Field>
 	);
 };
 

@@ -76,6 +76,15 @@
 	gap: 6px;
 }
 
+.labelRow {
+	display: flex;
+	width: 288px;
+	max-width: 100%;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
 .fieldLabel {
 	font-size: 13px;
 	font-weight: var(--weight-medium);
@@ -281,6 +290,33 @@
 	font-size: 13px;
 	line-height: 18px;
 	color: var(--app-ink-secondary);
+}
+
+.clearLink {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--app-ink-secondary);
+	font: inherit;
+	font-size: 12.5px;
+	line-height: 18px;
+	cursor: pointer;
+}
+
+.clearLink:disabled {
+	cursor: default;
+	color: var(--app-ink-muted);
+}
+
+.clearLink:focus-visible {
+	outline: 2px solid var(--app-accent);
+	outline-offset: 2px;
+}
+
+.clearLink:hover:not(:disabled) {
+	color: var(--app-ink-primary);
+	text-decoration: underline;
+	text-underline-offset: 2px;
 }
 
 .actions {

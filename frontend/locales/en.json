@@ -325,15 +325,18 @@
 	},
 	"settings": {
 		"saved": "Saved",
-		"workflowBusy": "A workflow is running. LM Studio, evaluation, summary, benchmark, and data stay locked until it finishes.",
-		"invalidNumber": "Enter a positive number. Whole numbers are required for batch size, max tokens, and context length. The spill threshold must be at most 100.",
+		"invalidNumber": "Enter a positive number. Context length is a whole number. The spill threshold must be greater than 0 and at most 100.",
 		"invalidDays": "Enter 0 or a whole number of days.",
-		"clear": "Clear saved value",
+		"batchSizeRange": "Enter a whole number from 1 to 100.",
+		"timeoutRange": "Enter a whole number of seconds from 1 to 3600.",
+		"maxTokensRange": "Enter a whole number from 1 to 128000.",
+		"chatTimeoutRange": "Enter a whole number of seconds from 1 to 3600.",
+		"clearToken": "Clear API token",
 		"configured": "Configured",
-		"missing": "Not set",
+		"missing": "Not configured",
 		"invalid": "Invalid",
 		"loading": "Loading settings…",
-		"unavailable": "The settings service is not running. Start it with pnpm api from the repository root.",
+		"unavailable": "Settings are unavailable.",
 		"leaveBlank": "Leave blank to keep the saved value.",
 		"suggested": "Suggested: {{model}}",
 		"modelsLoading": "Loading models…",
@@ -382,7 +385,7 @@
 			"description": "Address and token used by benchmarks, summaries, and evaluation.",
 			"url": "Address",
 			"token": "API token",
-			"tokenOptional": "Optional. LM Studio works without a token."
+			"tokenOptional": "The LM Studio API token is optional and not required."
 		},
 		"evaluation": {
 			"title": "Evaluation",
@@ -395,8 +398,7 @@
 			"timeoutUnit": "Seconds for one request.",
 			"maxTokens": "Max tokens",
 			"maxTokensNote": "Sent only with Anthropic.",
-			"endpoint": "Endpoint",
-			"keyMissing": "This provider has no API key. A real evaluation stops until a key is saved."
+			"endpoint": "Endpoint"
 		},
 		"summary": {
 			"title": "Summary",
@@ -412,11 +414,8 @@
 			"markedNone": "Nothing is marked for deletion.",
 			"removeScenarios": "Remove deleted scenarios",
 			"removeModels": "Remove inactive models",
-			"confirmScenarios": "Permanently remove every scenario marked for deletion?",
-			"confirmModels": "Remove inactive models that nothing still references?",
 			"removedScenarios": "Removed {{count}} scenarios.",
-			"removedModels": "Removed {{count}} inactive models.",
-			"cancel": "Cancel"
+			"removedModels": "Removed {{count}} inactive models."
 		},
 		"benchmark": {
 			"title": "Benchmark",
@@ -427,7 +426,9 @@
 			"ram": "Installed RAM (GB)",
 			"vram": "Installed VRAM (GB)",
 			"spill": "RAM spill threshold",
-			"spillNote": "Percent of installed RAM. Greater than 0 and at most 100."
+			"spillNote": "Percent of installed RAM. Greater than 0 and at most 100.",
+			"showDryRun": "Show dry run",
+			"showDryRunNote": "Show the Dry run button on Update models, Benchmark, and Evaluate."
 		},
 		"mongodb": {
 			"title": "MongoDB",

@@ -77,6 +77,18 @@ export const defaultConsoleSettings: ConsoleSettings = {
 
 export const settingsDocumentName = "app";
 
+/**
+ * Inclusive bounds shared by the Settings page and the settings API.
+ * Batch size is how many transcripts one evaluation request scores.
+ * Timeouts are one request, in seconds. Max tokens is sent only to Anthropic.
+ */
+export const settingsNumberLimits = {
+	batchSize: { min: 1, max: 100 },
+	timeoutSeconds: { min: 1, max: 3600 },
+	maxTokens: { min: 1, max: 128000 },
+	chatTimeoutSeconds: { min: 1, max: 3600 },
+} as const;
+
 /** AES-256-GCM ciphertext. `null` means the secret is not set. */
 export interface SecretCipher {
 	v: 1;
@@ -117,6 +129,7 @@ export interface AppSettingsDocument {
 		installedRamGb: number;
 		installedVramGb: number;
 		ramSpillThresholdPercent: number;
+		showDryRun: boolean;
 	};
 	deletion: {
 		retentionDays: number;

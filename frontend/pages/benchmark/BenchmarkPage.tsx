@@ -6,6 +6,7 @@ import { startBenchmarkJob } from "../../code/benchmarkApi.ts";
 import { waitUntilJobEnds } from "../../code/modelsApi.ts";
 import { useBenchmarkCatalog } from "../../hooks/useBenchmarkCatalog.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
+import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { BenchmarkModelList } from "./BenchmarkModelList.tsx";
 import { BenchmarkScenarioTable } from "./BenchmarkScenarioTable.tsx";
 import classes from "./benchmark.module.css";
@@ -30,6 +31,8 @@ export const BenchmarkPage = () => {
 	const stored = readBenchmarkView();
 	const { catalog, error, loading, reload } = useBenchmarkCatalog();
 	const running = useRunningJob();
+	const { status } = useSettingsStatus();
+	const showDryRun = status?.benchmark.showDryRun === true;
 	const [mode, setMode] = useState<BenchmarkMode>(stored.mode);
 	const [scenarioQuery, setScenarioQuery] = useState(stored.scenarioQuery);
 	const [modelQuery, setModelQuery] = useState(stored.modelQuery);
@@ -309,17 +312,19 @@ export const BenchmarkPage = () => {
 						<SlidersHorizontal size={14} strokeWidth={1.65} aria-hidden />
 						{t("pages.benchmark.inference")}
 					</Link>
-					<button
-						type="button"
-						className={classes.secondary}
-						disabled={busy}
-						aria-busy={pending === "dry"}
-						onClick={handleDryRun}
-					>
-						{pending === "dry"
-							? t("pages.benchmark.dryRunning")
-							: t("pages.benchmark.dryRun")}
-					</button>
+					{showDryRun ? (
+						<button
+							type="button"
+							className={classes.secondary}
+							disabled={busy}
+							aria-busy={pending === "dry"}
+							onClick={handleDryRun}
+						>
+							{pending === "dry"
+								? t("pages.benchmark.dryRunning")
+								: t("pages.benchmark.dryRun")}
+						</button>
+					) : null}
 					<button
 						type="button"
 						className={classes.button}

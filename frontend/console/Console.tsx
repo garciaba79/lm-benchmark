@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
 	type Notification,
@@ -78,10 +78,26 @@ export const Console = ({
 	const unseen = showNotes ? (unseenCountProp ?? unseenCount(notes)) : 0;
 	const shown = visibleMessages(messages, options, filter);
 	const summary = titleLine(shown, options.titleLength, labels.empty);
+	const headerNote = showNotes && notes.length > 0 ? notes[0] : null;
+	const headerNoteId = headerNote?.id ?? "";
+	const [now, setNow] = useState(() => Date.now());
+	const headerTime = headerNote ? relativeTime(headerNote.created, now) : "";
 	const { earlier, recent } = splitTail(shown, options.keepLast);
 	const rows = showEarlier ? shown : recent;
 	const newestId = shown[shown.length - 1]?.id;
 	const clearSection = filter === "both" ? null : filter;
+
+	useEffect(() => {
+		if (!headerNoteId) {
+			return;
+		}
+		const timer = window.setInterval(() => {
+			setNow(Date.now());
+		}, 30_000);
+		return () => {
+			window.clearInterval(timer);
+		};
+	}, [headerNoteId]);
 
 	useEffect(() => {
 		if (activeChannel !== "notifications" || !onMarkSeen) {
@@ -193,12 +209,26 @@ export const Console = ({
 					<span>{labels.label}</span>
 					{unseen > 0 ? <span className={classes.badge}>{unseen}</span> : null}
 				</button>
-				<p className={classes.summary}>{summary}</p>
+				{headerNote ? (
+					<p className={classes.summaryNote}>
+						<span className={classes.summaryNoteTitle}>{headerNote.title}</span>
+						{headerNote.source ? (
+							<span className={classes.summaryNoteSource}>
+								{headerNote.source}
+							</span>
+						) : null}
+						{headerTime ? (
+							<span className={classes.summaryNoteTime}>{headerTime}</span>
+						) : null}
+					</p>
+				) : (
+					<p className={classes.summary}>{summary}</p>
+				)}
 				<div className={classes.status}>
-					<span>{status.word}</span>
 					{status.detail ? (
 						<span className={classes.detail}>{status.detail}</span>
 					) : null}
+					<span>{status.word}</span>
 					<span className={dotClass(status.tone)} aria-hidden />
 				</div>
 			</div>
@@ -335,21 +365,38 @@ export const Console = ({
 							<div
 								id="console-log"
 								ref={logRef}
-								className={classes.log}
+								className={
+									options.showTimestamps
+										? classes.log
+										: `${classes.log} ${classes.logNoTime}`
+								}
 								style={{ height: options.heightPx, fontSize: options.fontSize }}
 								role="log"
 								onScroll={handleScroll}
 							>
-								{earlier.length > 0 && !showEarlier ? (
+								{earlier.length > 0 ? (
 									<button
 										type="button"
 										className={classes.earlier}
+										aria-expanded={showEarlier}
 										onClick={() => {
-											setShowEarlier(true);
+											setShowEarlier((current) => !current);
 										}}
 									>
-										<ChevronDown size={12} strokeWidth={1.65} aria-hidden />
-										{labels.earlier(earlier.length)}
+										<span className={classes.mark}>
+											{showEarlier ? (
+												<ChevronDown size={12} strokeWidth={1.65} aria-hidden />
+											) : (
+												<ChevronRight
+													size={12}
+													strokeWidth={1.65}
+													aria-hidden
+												/>
+											)}
+										</span>
+										<span className={classes.earlierText}>
+											{labels.earlier(earlier.length)}
+										</span>
 									</button>
 								) : null}
 								{rows.length === 0 ? (
@@ -437,6 +484,9 @@ const noteDotClass = (level: Notification["level"]): string => {
 	if (level === "error") {
 		return `${classes.noteDot} ${classes.noteDotError}`;
 	}
+	if (level === "running") {
+		return `${classes.noteDot} ${classes.noteDotRunning}`;
+	}
 	return classes.noteDot;
 };
 
@@ -457,26 +507,30 @@ const ConsoleRow = ({
 	const time = options.showTimestamps ? clockTime(message.timestamp) : "";
 	return (
 		<div className={classes.row} data-level={message.level}>
-			<div className={classes.lineRow}>
+			<span className={classes.mark}>
 				{foldable ? (
 					<button
 						type="button"
-						className={classes.caret}
+						className={classes.markButton}
 						aria-expanded={isOpen}
 						aria-label={isOpen ? labels.collapseBlock : labels.expandBlock}
 						onClick={onToggle}
 					>
-						{isOpen ? "◆" : ">"}
+						{isOpen ? (
+							<ChevronDown size={12} strokeWidth={1.65} aria-hidden />
+						) : (
+							<ChevronRight size={12} strokeWidth={1.65} aria-hidden />
+						)}
 					</button>
 				) : (
-					<span className={classes.caretSpacer} aria-hidden>
-						·
-					</span>
+					<span className={classes.markDot} aria-hidden />
 				)}
-				{time ? <span className={classes.time}>{time}</span> : null}
-				<span className={levelClass(message.level)}>{message.level}</span>
-				<span className={classes.line}>{message.text}</span>
-			</div>
+			</span>
+			{options.showTimestamps ? (
+				<span className={classes.time}>{time}</span>
+			) : null}
+			<span className={levelClass(message.level)}>{message.level}</span>
+			<span className={classes.line}>{message.text}</span>
 			{foldable && isOpen ? (
 				<div className={classes.block}>
 					{message.body ? <MessageBody message={message} /> : null}
@@ -562,6 +616,9 @@ const levelClass = (level: ConsoleMessage["level"]): string => {
 	}
 	if (level === "debug") {
 		return `${classes.level} ${classes.levelDebug}`;
+	}
+	if (level === "running") {
+		return `${classes.level} ${classes.levelRunning}`;
 	}
 	return classes.level;
 };

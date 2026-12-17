@@ -53,6 +53,8 @@ export interface ConsoleSettings {
 	showErrors: boolean;
 	showStacks: boolean;
 	filter: ConsoleFilterSetting;
+	/** Seconds to keep the last job progress line in the header. */
+	progressHoldSeconds: number;
 	sources: ConsoleSourceSettings;
 }
 
@@ -68,6 +70,7 @@ export const defaultConsoleSettings: ConsoleSettings = {
 	showErrors: true,
 	showStacks: true,
 	filter: "both",
+	progressHoldSeconds: 300,
 	sources: {
 		frontend: true,
 		backend: true,

@@ -62,7 +62,7 @@ One collection. Each document is one pin: a kind (`result`, `evaluation`, `model
 
 ### Other collections
 
-Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length and Show dry run), the summary model, and the retention period for deleted scenarios. Batch size is a whole number from 1 to 100. Evaluation timeout and chat timeout are whole seconds from 1 to 3600. Max tokens is a whole number from 1 to 128000. Console options live in the `console_settings` collection.
+Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, console options, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length and Show dry run), the summary model, and the retention period for deleted scenarios. Batch size is a whole number from 1 to 100. Evaluation timeout and chat timeout are whole seconds from 1 to 3600. Max tokens is a whole number from 1 to 128000. Console options live on that settings document. `progressHoldSeconds` is how long the last job progress line stays in the console header. It is a whole number of seconds from 30 to 3600. The default is 300.
 
 ## Behavior rules
 

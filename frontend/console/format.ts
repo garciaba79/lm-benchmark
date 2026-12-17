@@ -38,7 +38,7 @@ export const matchesFilter = (
 		return true;
 	}
 	if (filter === "info") {
-		return level === "info" || level === "debug";
+		return level === "info" || level === "debug" || level === "running";
 	}
 	return level === "warn" || level === "error";
 };

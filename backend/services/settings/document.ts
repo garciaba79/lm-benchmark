@@ -613,6 +613,15 @@ function parseConsolePatch(value: unknown): SettingsPatch["console"] {
 		}
 		patch.filter = value.filter as ConsoleFilterSetting;
 	}
+	if ("progressHoldSeconds" in value) {
+		patch.progressHoldSeconds = requireRange(
+			"Progress detail",
+			value.progressHoldSeconds,
+			30,
+			3600,
+			true,
+		);
+	}
 	if ("sources" in value) {
 		patch.sources = parseSources(value.sources);
 	}
@@ -655,6 +664,13 @@ function readConsole(value: unknown, seed: ConsoleSettings): ConsoleSettings {
 		filter: consoleFilters.includes(record.filter as ConsoleFilterSetting)
 			? (record.filter as ConsoleFilterSetting)
 			: seed.filter,
+		progressHoldSeconds: rangeOr(
+			record.progressHoldSeconds,
+			seed.progressHoldSeconds,
+			30,
+			3600,
+			true,
+		),
 		sources: {
 			frontend: boolOr(sources.frontend, seed.sources.frontend),
 			backend: boolOr(sources.backend, seed.sources.backend),

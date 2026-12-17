@@ -3,7 +3,13 @@
  * Live events use the same shape on the server-sent stream and are not stored.
  */
 
-export const eventLevels = ["info", "warn", "error", "debug"] as const;
+export const eventLevels = [
+	"info",
+	"warn",
+	"error",
+	"debug",
+	"running",
+] as const;
 
 export type EventLevel = (typeof eventLevels)[number];
 

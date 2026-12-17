@@ -31,8 +31,16 @@ const readOpen = (): boolean => {
 	}
 };
 
+const emptyStatus = (): CachedStatus => ({
+	tone: "ready",
+	detail: "",
+	detailUntil: "",
+});
+
 export const useConsoleFeed = (
 	defaultFilter: ConsoleFilterSetting,
+	progressHoldSeconds: number,
+	connected: boolean,
 ): {
 	messages: ConsoleMessage[];
 	status: CachedStatus;
@@ -43,16 +51,23 @@ export const useConsoleFeed = (
 	clear: (section: ConsoleSection) => void;
 	clearAll: () => void;
 	loadBody: (id: string) => void;
+	settleHeader: () => void;
 } => {
 	const cache = useRef(readConsoleCache());
 	const [messages, setMessages] = useState<ConsoleMessage[]>(
 		cache.current.messages,
 	);
 	const [status, setStatus] = useState<CachedStatus>(
-		cache.current.status ?? { tone: "ready", detail: "" },
+		cache.current.status ?? emptyStatus(),
 	);
 	const statusRef = useRef(status);
 	statusRef.current = status;
+	const messagesRef = useRef(messages);
+	messagesRef.current = messages;
+	const holdSeconds = useRef(progressHoldSeconds);
+	holdSeconds.current = Math.max(1, progressHoldSeconds);
+	const holdTimer = useRef<number | null>(null);
+	const progressJob = useRef<string | null>(null);
 	const [open, setOpenState] = useState(readOpen);
 	const [filter, setFilter] = useState<ConsoleFilter>(defaultFilter);
 	const appliedFilter = useRef(defaultFilter);
@@ -70,11 +85,83 @@ export const useConsoleFeed = (
 		[],
 	);
 
+	const cancelHold = useCallback((): void => {
+		if (holdTimer.current !== null) {
+			window.clearTimeout(holdTimer.current);
+			holdTimer.current = null;
+		}
+	}, []);
+
+	const storeStatus = useCallback((next: CachedStatus): void => {
+		statusRef.current = next;
+		setStatus(next);
+	}, []);
+
+	const armHold = useCallback(
+		(ms: number): void => {
+			cancelHold();
+			holdTimer.current = window.setTimeout(() => {
+				holdTimer.current = null;
+				const cleared: CachedStatus = {
+					...statusRef.current,
+					detail: "",
+					detailUntil: "",
+				};
+				storeStatus(cleared);
+				remember(messagesRef.current, cleared);
+			}, ms);
+		},
+		[cancelHold, remember, storeStatus],
+	);
+
+	const applyStatus = useCallback(
+		(incoming: {
+			tone: CachedStatus["tone"];
+			detail: string;
+			jobId: string | null;
+		}): void => {
+			const current = statusRef.current;
+			if (incoming.detail) {
+				progressJob.current = incoming.jobId;
+				const detailUntil = new Date(
+					Date.now() + holdSeconds.current * 1000,
+				).toISOString();
+				storeStatus({
+					tone: incoming.tone,
+					detail: incoming.detail,
+					detailUntil,
+				});
+				armHold(holdSeconds.current * 1000);
+				return;
+			}
+			const nextJob =
+				incoming.tone === "busy" && incoming.jobId !== progressJob.current;
+			if (nextJob) {
+				progressJob.current = incoming.jobId;
+				cancelHold();
+				storeStatus({ tone: incoming.tone, detail: "", detailUntil: "" });
+				return;
+			}
+			storeStatus({
+				tone: incoming.tone,
+				detail: current.detail,
+				detailUntil: current.detailUntil,
+			});
+		},
+		[armHold, cancelHold, storeStatus],
+	);
+
 	const accept = useCallback(
-		(incoming: ConsoleMessage[], nextStatus?: CachedStatus | null) => {
+		(
+			incoming: ConsoleMessage[],
+			nextStatus?: {
+				tone: CachedStatus["tone"];
+				detail: string;
+				jobId: string | null;
+			} | null,
+		) => {
 			if (nextStatus) {
-				statusRef.current = nextStatus;
-				setStatus(nextStatus);
+				applyStatus(nextStatus);
 			}
 			setMessages((current) => {
 				const merged = mergeMessages(current, incoming);
@@ -82,7 +169,7 @@ export const useConsoleFeed = (
 				return merged;
 			});
 		},
-		[remember],
+		[applyStatus, remember],
 	);
 
 	useEffect(() => {
@@ -119,6 +206,40 @@ export const useConsoleFeed = (
 	}, []);
 
 	useEffect(() => {
+		const current = statusRef.current;
+		if (!current.detail) {
+			return;
+		}
+		const until = Date.parse(current.detailUntil);
+		const remaining = Number.isNaN(until)
+			? holdSeconds.current * 1000
+			: until - Date.now();
+		if (remaining <= 0) {
+			const cleared: CachedStatus = {
+				...current,
+				detail: "",
+				detailUntil: "",
+			};
+			storeStatus(cleared);
+			remember(messagesRef.current, cleared);
+			return;
+		}
+		if (Number.isNaN(until)) {
+			storeStatus({
+				...current,
+				detailUntil: new Date(Date.now() + remaining).toISOString(),
+			});
+		}
+		armHold(remaining);
+		return () => {
+			cancelHold();
+		};
+	}, [armHold, cancelHold, remember, storeStatus]);
+
+	useEffect(() => {
+		if (!connected) {
+			return;
+		}
 		let active = true;
 		const source = new EventSource("/api/events/stream");
 		source.onmessage = (event) => {
@@ -158,7 +279,7 @@ export const useConsoleFeed = (
 			active = false;
 			source.close();
 		};
-	}, [accept]);
+	}, [accept, connected]);
 
 	const setOpen = (next: boolean): void => {
 		setOpenState(next);
@@ -169,12 +290,34 @@ export const useConsoleFeed = (
 		}
 	};
 
+	const settleHeader = (): void => {
+		if (statusRef.current.tone === "busy") {
+			return;
+		}
+		cancelHold();
+		const cleared: CachedStatus = {
+			tone: "ready",
+			detail: "",
+			detailUntil: "",
+		};
+		storeStatus(cleared);
+		if (timer.current !== null) {
+			window.clearTimeout(timer.current);
+			timer.current = null;
+		}
+		writeConsoleCache({ messages: messagesRef.current, status: cleared });
+	};
+
 	const clear = (section: ConsoleSection): void => {
 		dismiss(section);
+		if (section === "errors") {
+			settleHeader();
+		}
 	};
 
 	const clearAll = (): void => {
 		dismiss("all");
+		settleHeader();
 	};
 
 	const dismiss = (section: ConsoleSection | "all"): void => {
@@ -237,12 +380,20 @@ export const useConsoleFeed = (
 		clear,
 		clearAll,
 		loadBody,
+		settleHeader,
 	};
 };
 
 const applyFrame = (
 	raw: string,
-	accept: (messages: ConsoleMessage[], status?: CachedStatus | null) => void,
+	accept: (
+		messages: ConsoleMessage[],
+		status?: {
+			tone: CachedStatus["tone"];
+			detail: string;
+			jobId: string | null;
+		} | null,
+	) => void,
 ): void => {
 	try {
 		const parsed: unknown = JSON.parse(raw);
@@ -251,7 +402,10 @@ const applyFrame = (
 		}
 		const nextStatus = statusFromFrame(parsed);
 		const message = messageFromFrame(parsed);
-		accept(message ? [message] : [], nextStatus);
+		accept(
+			message ? [message] : [],
+			nextStatus ? { ...nextStatus, jobId: parsed.jobId } : null,
+		);
 	} catch {
 		return;
 	}
@@ -284,7 +438,11 @@ const mergeMessages = (
 
 const matches = (message: ConsoleMessage, section: ConsoleSection): boolean => {
 	if (section === "info") {
-		return message.level === "info" || message.level === "debug";
+		return (
+			message.level === "info" ||
+			message.level === "debug" ||
+			message.level === "running"
+		);
 	}
 	return message.level === "warn" || message.level === "error";
 };

@@ -48,12 +48,12 @@
 		"errors": "Errors",
 		"both": "Both",
 		"filter": "Console filter",
-		"earlier": "> {{count}} earlier messages",
+		"earlier": "{{count}} earlier messages",
 		"expandBlock": "Expand message",
 		"collapseBlock": "Collapse message",
 		"jumpToLatest": "Jump to latest",
 		"empty": "No messages.",
-		"clearNeedsSection": "Choose Info or Errors. Clear All clears every section.",
+		"clearNeedsSection": "Select Info or Errors to clear one section.",
 		"log": "Log",
 		"notifications": "Notifications",
 		"channel": "Console channel",
@@ -371,6 +371,8 @@
 			"keepLast": "Lines left open",
 			"maxLength": "Length before a line folds",
 			"titleLength": "Title length",
+			"progressHold": "Progress detail",
+			"progressHoldHint": "Seconds to keep the last job progress line, from 30 to 3600. The default is 300.",
 			"fontSize": "Font size",
 			"filter": "Filter when the panel opens",
 			"timestamps": "Show timestamps",
@@ -380,7 +382,7 @@
 			"sourceFrontend": "Frontend messages",
 			"sourceBackend": "Backend messages",
 			"sourceProcess": "Process messages",
-			"invalid": "Check the console numbers. Height is 160 to 640. Font size is 10 to 18."
+			"invalid": "Check the console numbers. Height is 160 to 640. Font size is 10 to 18. Progress detail is 30 to 3600 seconds."
 		},
 		"lmStudio": {
 			"title": "LM Studio",

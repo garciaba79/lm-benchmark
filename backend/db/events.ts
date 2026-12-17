@@ -11,7 +11,7 @@ import type {
 import { getDb } from "./connection.js";
 import { collections } from "./setup-indexes.js";
 
-const infoLevels: EventLevel[] = ["info", "debug"];
+const infoLevels: EventLevel[] = ["info", "debug", "running"];
 const errorLevels: EventLevel[] = ["warn", "error"];
 
 export async function insertEvents(events: EventDocument[]): Promise<void> {

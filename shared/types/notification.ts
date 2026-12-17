@@ -3,7 +3,13 @@
  * A dry run does not write a row. A command writes one row for the whole run.
  */
 
-export const notificationLevels = ["info", "success", "warn", "error"] as const;
+export const notificationLevels = [
+	"info",
+	"success",
+	"warn",
+	"error",
+	"running",
+] as const;
 
 export type NotificationLevel = (typeof notificationLevels)[number];
 

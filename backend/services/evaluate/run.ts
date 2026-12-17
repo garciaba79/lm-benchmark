@@ -14,6 +14,7 @@ import {
 	cancelJob,
 	type JobControl,
 	type JobHandle,
+	type JobLog,
 	JobType,
 	startJob,
 } from "../process/job.js";
@@ -50,7 +51,7 @@ import {
 
 export type { EvaluateOptions };
 
-type Log = (line: string) => void;
+type Log = JobLog;
 
 const storage = evaluationStore();
 
@@ -154,7 +155,7 @@ async function execute(
 				total: scenarios.length,
 				label: scenario.id,
 			});
-			log(messages.evaluate.scenarioHeader(scenario.id));
+			log(messages.evaluate.scenarioHeader(scenario.id), "running");
 			try {
 				const step = await evaluateScenario(
 					scenario,

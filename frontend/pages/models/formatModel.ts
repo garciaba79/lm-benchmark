@@ -1,39 +1,7 @@
 import type { ModelView } from "shared/types";
 
-export const formatParamsTable = (
-	params: string | null,
-	estimate: number | null,
-): string => {
-	if (params) {
-		return params;
-	}
-	if (estimate === null || !Number.isFinite(estimate)) {
-		return "";
-	}
-	if (estimate > 0 && estimate < 1) {
-		return `${trimNumber(estimate * 1000)}M`;
-	}
-	return `${trimNumber(estimate)}B`;
-};
-
-export const formatParamsLong = (
-	params: string | null,
-	estimate: number | null,
-): string => {
-	if (params) {
-		const expanded = expandParams(params);
-		if (expanded) {
-			return expanded;
-		}
-		return params;
-	}
-	if (estimate === null || !Number.isFinite(estimate)) {
-		return "";
-	}
-	if (estimate > 0 && estimate < 1) {
-		return `${trimNumber(estimate * 1000)} Million`;
-	}
-	return `${trimNumber(estimate)} Billion`;
+export const formatParamsTable = (params: string | null): string => {
+	return params ?? "";
 };
 
 export const formatSize = (sizeGb: number | null): string => {
@@ -46,6 +14,105 @@ export const formatSize = (sizeGb: number | null): string => {
 	return `${(sizeGb * 1024).toFixed(2)} MB`;
 };
 
+export const formatParamsTotal = (count: number | null): string => {
+	if (count === null || !Number.isFinite(count) || count <= 0) {
+		return "";
+	}
+	if (count >= 1_000_000_000) {
+		return `${trimNumber(count / 1_000_000_000)}B`;
+	}
+	if (count >= 1_000_000) {
+		return `${trimNumber(count / 1_000_000)}M`;
+	}
+	if (count >= 1_000) {
+		return `${trimNumber(count / 1_000)}K`;
+	}
+	return String(Math.round(count));
+};
+
+export type ModelSortColumn =
+	| "name"
+	| "architecture"
+	| "params"
+	| "total"
+	| "quant"
+	| "size"
+	| "publisher"
+	| "active";
+
+const displayName = (model: ModelView): string => {
+	return model.displayName || model.key;
+};
+
+const compareText = (left: string, right: string): number => {
+	return left.localeCompare(right);
+};
+
+const compareNumber = (left: number | null, right: number | null): number => {
+	const leftValue = left ?? Number.NEGATIVE_INFINITY;
+	const rightValue = right ?? Number.NEGATIVE_INFINITY;
+	if (leftValue === rightValue) {
+		return 0;
+	}
+	if (leftValue < rightValue) {
+		return -1;
+	}
+	return 1;
+};
+
+const compareModels = (
+	left: ModelView,
+	right: ModelView,
+	column: ModelSortColumn,
+): number => {
+	if (column === "params" || column === "total") {
+		return compareNumber(left.paramsNumber, right.paramsNumber);
+	}
+	if (column === "size") {
+		return compareNumber(left.sizeGb, right.sizeGb);
+	}
+	if (column === "active") {
+		return compareNumber(left.active ? 1 : 0, right.active ? 1 : 0);
+	}
+	if (column === "name") {
+		return compareText(displayName(left), displayName(right));
+	}
+	if (column === "architecture") {
+		return compareText(left.architecture ?? "", right.architecture ?? "");
+	}
+	if (column === "quant") {
+		return compareText(left.quant ?? "", right.quant ?? "");
+	}
+	return compareText(left.publisher ?? "", right.publisher ?? "");
+};
+
+export const sortModelRows = (
+	models: readonly ModelView[],
+	column: ModelSortColumn,
+	ascending: boolean,
+): ModelView[] => {
+	const sorted = [...models];
+	sorted.sort((left, right) => {
+		const compared = compareModels(left, right, column);
+		const directed = ascending ? compared : -compared;
+		if (directed !== 0) {
+			return directed;
+		}
+		if (column === "params" || column === "total") {
+			const byFile = compareNumber(right.sizeGb, left.sizeGb);
+			if (byFile !== 0) {
+				return byFile;
+			}
+		}
+		const byName = compareText(displayName(left), displayName(right));
+		if (byName !== 0) {
+			return byName;
+		}
+		return left.key.localeCompare(right.key);
+	});
+	return sorted;
+};
+
 export const modelSearchText = (
 	model: ModelView,
 	showKeys: boolean,
@@ -53,7 +120,8 @@ export const modelSearchText = (
 	const parts = [
 		model.displayName ?? "",
 		model.architecture ?? "",
-		formatParamsTable(model.params, model.paramEstimate),
+		formatParamsTable(model.params),
+		formatParamsTotal(model.paramsNumber),
 		model.quant ?? "",
 		formatSize(model.sizeGb),
 		model.publisher ?? "",
@@ -94,15 +162,6 @@ export const refreshAge = (iso: string | null, now: number): RefreshAge => {
 	}
 	const days = Math.max(1, Math.round(hours / 24));
 	return { kind: days === 1 ? "day" : "days", count: days };
-};
-
-const expandParams = (params: string): string | null => {
-	const match = /^([\d.]+)\s*([bBmM])$/.exec(params.trim());
-	if (!match?.[1] || !match[2]) {
-		return null;
-	}
-	const unit = match[2].toLowerCase() === "m" ? "Million" : "Billion";
-	return `${match[1]} ${unit}`;
 };
 
 const trimNumber = (value: number): string => {

@@ -208,6 +208,7 @@ const crumbPatterns: CrumbPattern[] = [
 			return [
 				actionsGroup,
 				{ labelKey: "nav.benchmark", to: "/benchmark" },
+				{ labelKey: "nav.models", to: "/models" },
 				{ labelKey: "pages.models.detailTitle", to: null },
 			];
 		},

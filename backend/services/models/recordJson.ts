@@ -11,7 +11,7 @@ const fields = [
 	"publisher",
 	"format",
 	"max_context_length",
-	"paramEstimate",
+	"params_number",
 ] as const;
 
 export function activeModelsJson(models: ActiveModel[]): string {

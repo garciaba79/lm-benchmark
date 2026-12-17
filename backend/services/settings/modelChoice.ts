@@ -75,8 +75,8 @@ export function chooseLmStudioModel(
 		return null;
 	}
 	usable.sort((left, right) => {
-		const leftSize = left.paramEstimate ?? 0;
-		const rightSize = right.paramEstimate ?? 0;
+		const leftSize = left.params_number ?? 0;
+		const rightSize = right.params_number ?? 0;
 		if (leftSize !== rightSize) {
 			return largest ? rightSize - leftSize : leftSize - rightSize;
 		}

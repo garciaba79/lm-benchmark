@@ -1,15 +1,32 @@
-import { ArrowUpRight, Pin } from "lucide-react";
-import type { KeyboardEvent, MouseEvent } from "react";
+import {
+	ArrowDown,
+	ArrowUp,
+	ArrowUpDown,
+	ArrowUpRight,
+	Pin,
+} from "lucide-react";
+import {
+	type KeyboardEvent,
+	type MouseEvent,
+	useEffect,
+	useMemo,
+	useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelView } from "shared/types";
-import { formatParamsTable, formatSize } from "./formatModel.ts";
+import {
+	formatParamsTable,
+	formatParamsTotal,
+	formatSize,
+	type ModelSortColumn,
+	sortModelRows,
+} from "./formatModel.ts";
 import classes from "./models.module.css";
 
 interface ModelTableProps {
 	models: ModelView[];
 	showKeys: boolean;
 	showActive: boolean;
-	activeShowsYes: boolean;
 	selectedId: string | null;
 	onSelect: ((model: ModelView) => void) | null;
 	onOpen: ((model: ModelView) => void) | null;
@@ -21,7 +38,6 @@ export const ModelTable = ({
 	models,
 	showKeys,
 	showActive,
-	activeShowsYes,
 	selectedId,
 	onSelect,
 	onOpen,
@@ -29,45 +45,85 @@ export const ModelTable = ({
 	onTogglePin,
 }: ModelTableProps) => {
 	const { t } = useTranslation();
+	const [sortColumn, setSortColumn] = useState<ModelSortColumn>("params");
+	const [ascending, setAscending] = useState(false);
+
+	useEffect(() => {
+		if (!showActive && sortColumn === "active") {
+			setSortColumn("params");
+			setAscending(false);
+		}
+	}, [showActive, sortColumn]);
+
+	const sorted = useMemo(() => {
+		return sortModelRows(models, sortColumn, ascending);
+	}, [models, sortColumn, ascending]);
+
+	const handleSort = (column: ModelSortColumn): void => {
+		if (sameCountSort(sortColumn, column)) {
+			if (sortColumn === column) {
+				setAscending((current) => !current);
+				return;
+			}
+			setSortColumn(column);
+			return;
+		}
+		if (sortColumn === column) {
+			setAscending((current) => !current);
+			return;
+		}
+		setSortColumn(column);
+		setAscending(!countsByParams(column));
+	};
+
+	const columns: { id: ModelSortColumn; label: string }[] = [
+		{ id: "name", label: t("pages.models.columns.name") },
+		{ id: "architecture", label: t("pages.models.columns.architecture") },
+		{ id: "params", label: t("pages.models.columns.params") },
+		{ id: "total", label: t("pages.models.columns.total") },
+		{ id: "quant", label: t("pages.models.columns.quant") },
+		{ id: "size", label: t("pages.models.columns.size") },
+		{ id: "publisher", label: t("pages.models.columns.publisher") },
+	];
+	if (showActive) {
+		columns.push({ id: "active", label: t("pages.models.columns.active") });
+	}
 
 	return (
 		<div className={classes.tableWrap}>
 			<table className={classes.table}>
 				<thead>
 					<tr>
-						<th scope="col">{t("pages.models.columns.name")}</th>
-						<th scope="col">{t("pages.models.columns.architecture")}</th>
-						<th scope="col" aria-sort="descending">
-							{t("pages.models.columns.params")}
-						</th>
-						<th scope="col">{t("pages.models.columns.quant")}</th>
-						<th scope="col">{t("pages.models.columns.size")}</th>
-						<th scope="col">{t("pages.models.columns.publisher")}</th>
-						{showActive ? (
-							<th scope="col">{t("pages.models.columns.active")}</th>
-						) : null}
+						{columns.map((column) => (
+							<SortHeader
+								key={column.id}
+								label={column.label}
+								active={sortColumn === column.id}
+								ascending={ascending}
+								onSort={() => {
+									handleSort(column.id);
+								}}
+							/>
+						))}
 						{onTogglePin ? (
-							<th scope="col" className={classes.detailCell}>
-								<span className={classes.srOnly}>
-									{t("pages.models.columns.pin")}
-								</span>
-							</th>
+							<th scope="col">{t("pages.models.columns.pin")}</th>
 						) : null}
 						{onOpen ? (
-							<th scope="col" className={classes.detailCell}>
-								<span className={classes.srOnly}>
-									{t("pages.models.columns.details")}
-								</span>
-							</th>
+							<th scope="col">{t("pages.models.columns.details")}</th>
 						) : null}
 					</tr>
 				</thead>
 				<tbody>
-					{models.map((model) => {
+					{sorted.map((model) => {
 						const selected = model.id === selectedId;
 						const name = model.displayName || model.key;
 						const rowClass = rowClassName(selected, onSelect !== null);
-						const handleClick = (): void => {
+						const handleClick = (
+							event: MouseEvent<HTMLTableRowElement>,
+						): void => {
+							if (event.detail > 1) {
+								return;
+							}
 							onSelect?.(model);
 						};
 						const handleDoubleClick = (): void => {
@@ -104,8 +160,7 @@ export const ModelTable = ({
 						const pinLabel = pinned
 							? t("pages.models.unpin", { name })
 							: t("pages.models.pin", { name });
-						const activeCell =
-							activeShowsYes && model.active ? t("pages.models.activeYes") : "";
+						const activeCell = model.active ? t("pages.models.activeYes") : "";
 
 						return (
 							<tr
@@ -125,14 +180,17 @@ export const ModelTable = ({
 								</td>
 								<td>{model.architecture ?? ""}</td>
 								<td className={classes.numeric}>
-									{formatParamsTable(model.params, model.paramEstimate)}
+									{formatParamsTable(model.params)}
+								</td>
+								<td className={classes.numeric}>
+									{formatParamsTotal(model.paramsNumber)}
 								</td>
 								<td>{model.quant ?? ""}</td>
 								<td className={classes.numeric}>{formatSize(model.sizeGb)}</td>
 								<td>{model.publisher ?? ""}</td>
 								{showActive ? <td>{activeCell}</td> : null}
 								{onTogglePin ? (
-									<td className={classes.detailCell}>
+									<td>
 										<button
 											type="button"
 											className={pinClass}
@@ -152,7 +210,7 @@ export const ModelTable = ({
 									</td>
 								) : null}
 								{onOpen ? (
-									<td className={classes.detailCell}>
+									<td>
 										<button
 											type="button"
 											className={`${classes.iconButton} ${selected ? classes.selectedIcon : ""}`}
@@ -171,6 +229,46 @@ export const ModelTable = ({
 			</table>
 		</div>
 	);
+};
+
+const SortHeader = ({
+	label,
+	active,
+	ascending,
+	onSort,
+}: {
+	label: string;
+	active: boolean;
+	ascending: boolean;
+	onSort: () => void;
+}) => {
+	let Icon = ArrowUpDown;
+	if (active && ascending) {
+		Icon = ArrowUp;
+	}
+	if (active && !ascending) {
+		Icon = ArrowDown;
+	}
+	const ariaSort = active ? (ascending ? "ascending" : "descending") : "none";
+	return (
+		<th scope="col" aria-sort={ariaSort}>
+			<button type="button" className={classes.sort} onClick={onSort}>
+				<span>{label}</span>
+				<Icon size={12} strokeWidth={1.65} aria-hidden />
+			</button>
+		</th>
+	);
+};
+
+const countsByParams = (column: ModelSortColumn): boolean => {
+	return column === "params" || column === "total";
+};
+
+const sameCountSort = (
+	current: ModelSortColumn,
+	next: ModelSortColumn,
+): boolean => {
+	return countsByParams(current) && countsByParams(next);
 };
 
 const rowClassName = (selected: boolean, clickable: boolean): string => {

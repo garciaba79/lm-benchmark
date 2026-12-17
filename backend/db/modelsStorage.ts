@@ -25,7 +25,7 @@ const modelFields = [
 	"publisher",
 	"format",
 	"max_context_length",
-	"paramEstimate",
+	"params_number",
 ] as const;
 
 export async function hasModelDocuments(): Promise<boolean> {
@@ -110,7 +110,7 @@ function modelDocument(
 		publisher: model.publisher ?? null,
 		format: model.format,
 		max_context_length: model.max_context_length,
-		paramEstimate: model.paramEstimate,
+		params_number: model.params_number,
 		active: true,
 		position,
 	};

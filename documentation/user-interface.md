@@ -76,31 +76,31 @@ The shell keeps one warning notification per problem, and it does not send that 
 
 The page remembers the LM Studio address after a successful settings load. While the API is down, the page may use that saved address. A direct check that does not clearly refuse the connection stays unknown and sends no notification. A view that does not need LM Studio does not check it.
 
-Results and Evaluations need the data server and MongoDB. Update models and Benchmark also need LM Studio. Evaluate needs LM Studio only when the provider chosen on that page is LM Studio. Inference settings needs the data server and MongoDB to save or delete. Its live form also needs LM Studio. When LM Studio is down, the stored overrides stay visible and Delete still works. A data page that cannot load shows one line in the muted text color, such as “The model list is unavailable.” An action page shows no failure sentence. Its buttons stay disabled while a required service is down or unknown, and while the global lock is held.
+Results and Evaluations need the data server and MongoDB. Update models and Benchmark also need LM Studio. Evaluate needs LM Studio only when the provider chosen on that page is LM Studio. Inference settings needs the data server and MongoDB to save or delete. Its live form also needs LM Studio. When LM Studio is down, the stored overrides stay visible and Delete still works. A data page that cannot load shows one line in the muted text color, such as “The model list is unavailable.” An action page shows no failure sentence. Its buttons stay disabled while the global lock is held. The console status, its log, and its notifications are the indication when a required service is down or unknown.
 
 ## Models (Data)
 
-The page title is "Models". A search box, a filter, and Show Keys sit above the table. The filter choices are Active (the default), Inactive, and All. This is the only view that lists inactive models. Show Keys reveals the document id and the model key.
+The page title is "Models". The pin bar sits under the description. A search box, a filter, and Show Keys sit above the table. The search placeholder is "Search models...". The filter choices are Active (the default), Inactive, and All. This is the only view that lists inactive models. Show Keys is off until the user turns it on. On this list it shows the model key under the display name. It does not add columns.
 
-The columns, in order, are Display Name, Architecture, Params, Quant, Size, Publisher, Active, Pin, and Details. The list starts at the largest parameter size, then display name. The Active column is shown only when the rows on screen include both an active model and an inactive model. An active cell says "Yes". The Pin column sits before Details. Its button pins or unpins that model and does not open the side panel. The Details header is the word "Details". That button, or a double-click, opens the model detail page.
+The columns, in order, are Display Name, Architecture, Params, Total, Quant, Size, Publisher, Active, Pin, and Details. Params is the raw label. Total is the short form of `params_number`, such as 24B, 35B, 8B, or 350M. A column header sorts that column. The next click reverses the order. Params and Total both sort by `params_number`. The count is taken from the display name. The list starts at the largest total, then the largest file. Equal totals keep the larger file first when the order reverses. Pin and Details do not sort. The Active column is shown only when the filter is All. An active cell says "Yes". An inactive cell is empty. The Pin column sits before Details. Its button pins or unpins that model and does not open the side panel or the detail page. The Details header is the word "Details". That button, or a double-click, opens the model detail page.
 
-The shared pin bar on this data view remembers up to ten models. A pin opens the model detail page.
+The shared pin bar on this data view remembers up to ten models. Clicking a pin opens the model detail page.
 
-Click a row to open a side panel. Click the same row again, or press Esc, to close it. Another row switches the panel. Leaving the page closes the panel, and it stays closed on return. The panel shows the same specifications as the detail page, and the key when Show Keys is on. The panel and the detail page also show the stored result count, evaluation count, and average tokens per second.
+Click a row to open a side panel. That click does not pin the model. Click the same row again, or press Esc, to close the panel. Another row switches the panel. A double-click keeps that row selected and opens the detail page. Back to Models returns with the same row selected and the panel open. The panel shows Architecture, Params, Quantization, Size on Disk, Publisher, and Active ("Yes" or "No"). Show Keys adds the model key and the document id. Its overview labels are Test Results, Evaluations, and Avg Speed. Those numbers are read from stored data. A link opens the detail page.
 
-The detail page repeats those specifications. Its Back action returns to Models, or to Benchmark when the page was opened from there.
+The detail page repeats the specifications. Its overview labels are Results, Evaluations, and Average TPS. From Models, the breadcrumb is Data, Models, and the model name, and Back returns to Models. From Benchmark, the breadcrumb is Actions, Benchmark, Models, and the model name, and Back returns to Benchmark.
 
 No button on this page starts a long-running process.
 
 ## Update models (Action)
 
-The page title is "Update models". A quiet line shows when the list was last refreshed. The primary button is "Refresh models". "Dry run" is shown only when Settings has Show dry run on. That checkbox defaults to off.
+The page title is "Update models". A quiet line under the title uses the last models refresh. When models are stored and that time is known, the line says when the refresh happened. When models are stored and the time is missing, the line says "Last refresh unknown". When no models are stored, the line says "Models have not been updated yet". The primary button is "Refresh models". While it runs, the label is "Refreshing…". "Dry run" is shown only when Settings has Show dry run on. That checkbox defaults to off. While a dry run is working, the label is "Dry run…".
 
-The table shows active models only. The columns, in order, are Display Name, Architecture, Params, Quant, Size, and Publisher. The list starts at the largest parameter size, then display name. Show Keys works as on the Models page. This table has no side panel and no Details column.
+The search placeholder is "Search models...", the same text as the Models list. The table shows active models only. The columns, in order, are Display Name, Architecture, Params, Total, Quant, Size, and Publisher. A column header sorts that column. Params and Total sort by the same total parameter count as the Models list, then by file size. The list starts at the largest total, then the largest file. Show Keys works as on the Models list. This table has no Active column, no side panel, no pins, and no Details column.
 
 Refresh models reads LM Studio, marks listed models active, marks missing models inactive, and records the refresh time. It does not delete models. Dry run may call LM Studio so it can show what would change. It writes nothing.
 
-Both buttons are disabled while the global process lock is held, or while the data server, MongoDB, or LM Studio is not ready.
+Both buttons are disabled while the global process lock is held, and while the model list cannot load. The page shows no failure sentence for a refresh. The console status, its log, and its notifications show when the data server, MongoDB, or LM Studio is not ready. A list that cannot load shows one muted line: "The model list is unavailable."
 
 ## Scenarios
 

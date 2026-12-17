@@ -31,13 +31,37 @@ const filterLabelKeys: Record<ModelFilter, string> = {
 	all: "pages.models.filters.all",
 };
 
+const selectedModelKey = "lm-benchmark.models.selectedId";
+
+const readSelectedModel = (): string | null => {
+	try {
+		return sessionStorage.getItem(selectedModelKey);
+	} catch {
+		return null;
+	}
+};
+
+const writeSelectedModel = (id: string | null): void => {
+	try {
+		if (id) {
+			sessionStorage.setItem(selectedModelKey, id);
+			return;
+		}
+		sessionStorage.removeItem(selectedModelKey);
+	} catch {
+		// The browser refused session storage. The open row still follows this visit.
+	}
+};
+
 export const ModelsPage = () => {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const [filter, setFilter] = useState<ModelFilter>("active");
 	const [query, setQuery] = useState("");
 	const [showKeys, setShowKeys] = useState(false);
-	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [selectedId, setSelectedId] = useState<string | null>(
+		readSelectedModel,
+	);
 	const { payload, error, loading } = useModelList(filter);
 	const ready = payload?.filter === filter ? payload : null;
 
@@ -140,15 +164,20 @@ export const ModelsPage = () => {
 	}, [pins]);
 
 	useEffect(() => {
-		if (selectedId && !models.some((model) => model.id === selectedId)) {
-			setSelectedId(null);
+		if (!ready || !selectedId) {
+			return;
 		}
-	}, [models, selectedId]);
+		if (!ready.models.some((model) => model.id === selectedId)) {
+			setSelectedId(null);
+			writeSelectedModel(null);
+		}
+	}, [ready, selectedId]);
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent): void => {
 			if (event.key === "Escape") {
 				setSelectedId(null);
+				writeSelectedModel(null);
 			}
 		};
 		window.addEventListener("keydown", handleKeyDown);
@@ -173,15 +202,20 @@ export const ModelsPage = () => {
 	};
 
 	const handleSelect = (model: ModelView): void => {
-		setSelectedId((current) => (current === model.id ? null : model.id));
+		const next = selectedId === model.id ? null : model.id;
+		setSelectedId(next);
+		writeSelectedModel(next);
 	};
 
 	const handleOpen = (model: ModelView): void => {
+		setSelectedId(model.id);
+		writeSelectedModel(model.id);
 		navigate(`/models/${model.id}`);
 	};
 
 	const handleClose = (): void => {
 		setSelectedId(null);
+		writeSelectedModel(null);
 	};
 
 	const handleTogglePin = (model: ModelView): void => {
@@ -208,6 +242,15 @@ export const ModelsPage = () => {
 			<div className={listClass}>
 				<h1 className={classes.title}>{t("pages.models.title")}</h1>
 				<p className={classes.description}>{t("pages.models.description")}</p>
+				<div className={classes.pins}>
+					<PinBar
+						pins={pins}
+						ready={pinsReady}
+						onOpen={openPin}
+						onUnpin={unpin}
+						onClear={clear}
+					/>
+				</div>
 				<div className={classes.toolbar}>
 					<label className={classes.search}>
 						<span className={classes.srOnly}>{t("pages.models.search")}</span>
@@ -247,20 +290,11 @@ export const ModelsPage = () => {
 						{t("pages.models.showKeys")}
 					</button>
 				</div>
-				<PinBar
-					pins={pins}
-					ready={pinsReady}
-					onOpen={openPin}
-					onUnpin={unpin}
-					onClear={clear}
-				/>
 				{loading && !ready ? (
 					<p className={classes.status}>{t("pages.models.loading")}</p>
 				) : null}
-				{error ? (
-					<p className={classes.error}>
-						{error || t("pages.models.unavailable")}
-					</p>
+				{error !== null ? (
+					<p className={classes.status}>{t("pages.models.unavailable")}</p>
 				) : null}
 				{ready && models.length === 0 ? (
 					<p className={classes.status}>{emptyLabel}</p>
@@ -269,8 +303,7 @@ export const ModelsPage = () => {
 					<ModelTable
 						models={models}
 						showKeys={showKeys}
-						showActive
-						activeShowsYes={filter === "all"}
+						showActive={filter === "all"}
 						selectedId={selected?.id ?? null}
 						onSelect={handleSelect}
 						onOpen={handleOpen}

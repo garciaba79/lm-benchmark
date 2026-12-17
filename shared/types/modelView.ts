@@ -19,7 +19,7 @@ export interface ModelView {
 	displayName: string | null;
 	architecture: string | null;
 	params: string | null;
-	paramEstimate: number | null;
+	paramsNumber: number | null;
 	quant: string | null;
 	sizeGb: number | null;
 	publisher: string | null;

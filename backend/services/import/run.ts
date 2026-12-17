@@ -30,6 +30,8 @@ import { collections, ensureIndexes } from "../../db/setup-indexes.js";
 import { jobStore } from "../../db/store.js";
 import { evaluationSection } from "../benchmark/transcriptView.js";
 import { config } from "../config.js";
+import { extractParamsNumber } from "../models/extractParamsNumber.js";
+import { profilesWithParamsNumber } from "../models/profileRecord.js";
 import { type JobHandle, JobType, startJob } from "../process/job.js";
 import { safeFilename } from "../scenarios/names.js";
 import { fileRunStorage } from "../storage/runFiles.js";
@@ -419,7 +421,7 @@ async function scenarioDocument(
 		source: DocumentSource.File,
 	};
 	if (Array.isArray(historic)) {
-		document.historic_models = historic;
+		document.historic_models = profilesWithParamsNumber(historic);
 	}
 	if (helper) {
 		document.helper_summary = helper;
@@ -1039,7 +1041,10 @@ function modelDocument(
 		publisher: row.publisher ?? null,
 		format: row.format ?? null,
 		max_context_length: row.max_context_length ?? null,
-		paramEstimate: row.paramEstimate ?? null,
+		params_number: extractParamsNumber(
+			typeof row.display_name === "string" ? row.display_name : null,
+			typeof row.params === "string" ? row.params : null,
+		),
 		active: false,
 		position: typeof row.position === "number" ? row.position : 1_000_000,
 		source: DocumentSource.File,
@@ -1114,7 +1119,14 @@ function modelSnapshot(
 		publisher: source.publisher ?? null,
 		format: source.format ?? null,
 		max_context_length: source.max_context_length ?? null,
-		paramEstimate: source.paramEstimate ?? null,
+		params_number: extractParamsNumber(
+			typeof source.display_name === "string"
+				? source.display_name
+				: typeof transcript.display_name === "string"
+					? transcript.display_name
+					: null,
+			typeof source.params === "string" ? source.params : null,
+		),
 		context_length:
 			typeof context === "number" ? context : (source.context_length ?? null),
 		inference: isRecord(transcript.inference) ? transcript.inference : {},

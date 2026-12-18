@@ -128,20 +128,33 @@ export {
 	ScenarioStatus,
 	scenarioModes,
 } from "./scenario.js";
+export {
+	isDocumentId,
+	nextScenarioKey,
+	normalizeCategory,
+	normalizeScenarioName,
+	scenarioKey,
+	scenarioPath,
+} from "./scenarioKey.js";
 export type {
 	InferenceControl,
 	InferenceOption,
 	InferenceOptionsPayload,
 	PurgeScope,
+	ScenarioCategory,
 	ScenarioDetail,
 	ScenarioDraft,
-	ScenarioInferenceLabel,
+	ScenarioEvaluationStatus,
 	ScenarioListFilter,
 	ScenarioListItem,
 	ScenarioListPayload,
 	ScenarioQuestionView,
 } from "./scenarioView.js";
-export { purgeScopes, scenarioListFilters } from "./scenarioView.js";
+export {
+	purgeScopes,
+	scenarioEvaluationStatus,
+	scenarioListFilters,
+} from "./scenarioView.js";
 export type {
 	ScoreBody,
 	ScoreDocument,

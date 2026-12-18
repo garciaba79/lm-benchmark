@@ -1,23 +1,58 @@
 /**
- * Public scenario list served to the Scenarios page.
- * One row is the current copy of a scenario path.
+ * Public scenario list and editor payloads.
+ * One row is one live scenario document.
  */
 
-export const scenarioListFilters = ["active", "deleted", "all"] as const;
+export const scenarioListFilters = [
+	"active",
+	"inactive",
+	"deleted",
+	"all",
+] as const;
 
 export type ScenarioListFilter = (typeof scenarioListFilters)[number];
 
-export type ScenarioInferenceLabel = "default" | "custom";
+export const scenarioEvaluationStatuses = [
+	"complete",
+	"partial",
+	"unstarted",
+] as const;
+
+export type ScenarioEvaluationStatus =
+	(typeof scenarioEvaluationStatuses)[number];
+
+/** Completed when every active model has an evaluation. Unstarted when none do. */
+export const scenarioEvaluationStatus = (
+	evaluated: number,
+	activeModels: number,
+): ScenarioEvaluationStatus => {
+	if (evaluated <= 0 || activeModels <= 0) {
+		return "unstarted";
+	}
+	if (evaluated >= activeModels) {
+		return "complete";
+	}
+	return "partial";
+};
 
 export interface ScenarioListItem {
 	id: string;
+	/** Business key. Category and name, such as `agentic/expense builder`. */
 	scenario: string;
 	name: string;
 	description: string;
-	version: number;
-	inference: ScenarioInferenceLabel;
+	category: string;
+	/** Same text shown under the name. */
+	path: string;
+	contextSize: number | null;
+	questionCount: number;
+	/** Results stored for active models. */
+	resultCount: number;
+	/** Active models in the catalog. The same count on every row. */
+	activeModelCount: number;
+	/** Active models named by the Settings evaluation model's score or evaluation. */
+	evaluation: ScenarioEvaluationStatus;
 	active: boolean;
-	deletedAt: string | null;
 }
 
 export interface ScenarioListPayload {
@@ -32,35 +67,39 @@ export type PurgeScope = (typeof purgeScopes)[number];
 
 export interface ScenarioQuestionView {
 	number: number;
-	file: string;
 	text: string;
 }
 
-/** The current unmarked copy of one scenario. */
+/** One scenario document, including an inactive one. */
 export interface ScenarioDetail {
 	id: string;
 	scenario: string;
 	name: string;
 	description: string;
-	version: number;
+	category: string;
+	path: string;
 	created: string;
 	systemPrompt: string;
 	questions: ScenarioQuestionView[];
-	inference: ScenarioInferenceLabel;
-	inferenceValues: Record<string, string | number>;
-	/** True when a result records this copy's created time. */
-	used: boolean;
+	contextSize: number | null;
+	active: boolean;
 	retentionDays: number;
 }
 
 export interface ScenarioDraft {
 	name: string;
 	description: string;
+	category: string;
 	systemPrompt: string;
 	questions: string[];
-	inference: Record<string, string | number> | null;
-	/** Omitted leaves the stored context size unchanged. Null clears it. */
-	contextSize?: number | null;
+	/** Null clears the stored context size. */
+	contextSize: number | null;
+}
+
+export interface ScenarioCategory {
+	name: string;
+	/** Scenarios that use this category, excluding the one being edited. */
+	count: number;
 }
 
 export type InferenceControl = "number" | "text";

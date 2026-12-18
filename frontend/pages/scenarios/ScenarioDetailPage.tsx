@@ -1,15 +1,20 @@
+import { Typography } from "@mantine/core";
+import { Markdown } from "@tanstack/markdown/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type { ScenarioDetail } from "shared/types";
 import { usePageChrome } from "../../code/pageChrome.tsx";
+import { reportScenarioFailure } from "../../code/scenarioFailure.ts";
 import {
 	scenarioEditPath,
 	scenarioListPath,
 } from "../../code/scenarioPaths.ts";
 import { loadScenario, markScenarioDeleted } from "../../code/scenariosApi.ts";
+import { useDataReady } from "../../hooks/useDataReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
-import { formatInference } from "./scenarioForm.ts";
+import { ScenarioDialog } from "./ScenarioDialog.tsx";
+import { formatContextSize } from "./scenarioForm.ts";
 import classes from "./scenarios.module.css";
 
 export const ScenarioDetailPage = () => {
@@ -19,18 +24,19 @@ export const ScenarioDetailPage = () => {
 	const navigate = useNavigate();
 	const { setCrumbLabel } = usePageChrome();
 	const running = useRunningJob();
+	const dataReady = useDataReady();
 	const [detail, setDetail] = useState<ScenarioDetail | null | undefined>(
 		undefined,
 	);
-	const [error, setError] = useState<string | null>(null);
+	const [failed, setFailed] = useState(false);
 	const [confirming, setConfirming] = useState(false);
 	const [busy, setBusy] = useState(false);
-	const [actionError, setActionError] = useState("");
+	const writesEnabled = !running && dataReady === true && !busy;
 
 	useEffect(() => {
 		let active = true;
 		setDetail(undefined);
-		setError(null);
+		setFailed(false);
 		setConfirming(false);
 		if (!id) {
 			setDetail(null);
@@ -42,11 +48,11 @@ export const ScenarioDetailPage = () => {
 					setDetail(next);
 				}
 			})
-			.catch((reason: unknown) => {
+			.catch(() => {
 				if (!active) {
 					return;
 				}
-				setError(reason instanceof Error ? reason.message : "");
+				setFailed(true);
 				setDetail(null);
 			});
 		return () => {
@@ -65,36 +71,27 @@ export const ScenarioDetailPage = () => {
 		};
 	}, [detail, setCrumbLabel]);
 
-	const handleDelete = (): void => {
-		setActionError("");
-		setConfirming(true);
-	};
-
-	const handleCancel = (): void => {
-		setConfirming(false);
+	const handleEdit = (): void => {
+		if (!detail || !writesEnabled || !detail.active) {
+			return;
+		}
+		navigate(scenarioEditPath(pathname, detail.id));
 	};
 
 	const handleConfirm = (): void => {
-		if (!detail) {
+		if (!detail || !writesEnabled) {
 			return;
 		}
 		setBusy(true);
-		setActionError("");
-		void markScenarioDeleted(detail.scenario)
+		void markScenarioDeleted(detail.id)
 			.then(() => {
 				navigate(scenarioListPath(pathname));
 			})
-			.catch((reason: unknown) => {
-				setActionError(reason instanceof Error ? reason.message : "");
+			.catch(() => {
+				reportScenarioFailure(t("pages.scenario.deleteFailed"));
 				setBusy(false);
+				setConfirming(false);
 			});
-	};
-
-	const handleEdit = (): void => {
-		if (!detail || running) {
-			return;
-		}
-		navigate(scenarioEditPath(pathname, detail.scenario));
 	};
 
 	if (detail === undefined) {
@@ -106,10 +103,9 @@ export const ScenarioDetailPage = () => {
 	}
 
 	if (!detail) {
-		const notice =
-			error === null
-				? t("pages.scenario.missing")
-				: error || t("pages.scenario.unavailable");
+		const notice = failed
+			? t("pages.scenario.unavailable")
+			: t("pages.scenario.missing");
 		return (
 			<div className={classes.page}>
 				<p className={classes.status}>{notice}</p>
@@ -117,101 +113,91 @@ export const ScenarioDetailPage = () => {
 		);
 	}
 
-	const promptCount =
-		detail.questions.length === 1
-			? t("pages.scenario.promptsOne", { count: 1 })
-			: t("pages.scenario.prompts", { count: detail.questions.length });
-	const settings = formatInference(detail.inferenceValues);
-	const locked = running || busy;
+	const context =
+		detail.contextSize == null
+			? t("pages.scenario.notSet")
+			: t("pages.scenario.contextValue", {
+					count: formatContextSize(detail.contextSize),
+				});
 
 	return (
 		<div className={`${classes.page} ${classes.narrow}`}>
-			<header className={classes.header}>
-				<div>
-					<div className={classes.heading}>
+			<div className={classes.detailTop}>
+				<header className={classes.header}>
+					<div>
 						<h1 className={classes.title}>{detail.name}</h1>
-						<span className={classes.chip}>v{detail.version}</span>
+						<p className={classes.path}>{detail.path}</p>
 					</div>
-					{detail.description ? (
-						<p className={classes.description}>{detail.description}</p>
+					{detail.active ? (
+						<div className={classes.headerActions}>
+							<button
+								type="button"
+								className={classes.secondary}
+								disabled={!writesEnabled}
+								onClick={handleEdit}
+							>
+								{t("pages.scenario.edit")}
+							</button>
+							<button
+								type="button"
+								className={classes.dangerOutline}
+								disabled={!writesEnabled}
+								onClick={() => {
+									setConfirming(true);
+								}}
+							>
+								{t("pages.scenario.delete")}
+							</button>
+						</div>
 					) : null}
-				</div>
-				<div className={classes.headerActions}>
-					<button
-						type="button"
-						className={classes.secondary}
-						disabled={locked}
-						onClick={handleDelete}
-					>
-						{t("pages.scenarios.delete")}
-					</button>
-					<button
-						type="button"
-						className={classes.button}
-						disabled={locked}
-						onClick={handleEdit}
-					>
-						{t("pages.scenario.edit")}
-					</button>
-				</div>
-			</header>
-			{confirming ? (
-				<div className={classes.confirm}>
-					<p className={classes.confirmText}>
-						{t("pages.scenarios.confirmDelete", {
-							name: detail.name,
-							days: detail.retentionDays,
-						})}
-					</p>
-					<button
-						type="button"
-						className={classes.confirmButton}
-						disabled={locked}
-						onClick={handleConfirm}
-					>
-						{t("pages.scenarios.delete")}
-					</button>
-					<button
-						type="button"
-						className={classes.cancelButton}
-						disabled={locked}
-						onClick={handleCancel}
-					>
-						{t("pages.scenarios.cancel")}
-					</button>
-				</div>
-			) : null}
-			{actionError ? <p className={classes.error}>{actionError}</p> : null}
+				</header>
+				{detail.description ? (
+					<p className={classes.subtitle}>{detail.description}</p>
+				) : null}
+			</div>
 			<section className={classes.section} aria-labelledby="system-prompt">
 				<h2 id="system-prompt" className={classes.sectionTitle}>
 					{t("pages.scenario.systemPrompt")}
 				</h2>
-				<div className={classes.reading}>
-					{detail.systemPrompt ? (
-						detail.systemPrompt
-					) : (
-						<span className={classes.muted}>
-							{t("pages.scenario.noSystemPrompt")}
-						</span>
-					)}
-				</div>
+				{detail.systemPrompt ? (
+					<p className={classes.readingPlain}>{detail.systemPrompt}</p>
+				) : (
+					<p className={classes.status}>{t("pages.scenario.noSystemPrompt")}</p>
+				)}
+			</section>
+			<section className={classes.section} aria-labelledby="scenario-context">
+				<h2 id="scenario-context" className={classes.sectionTitle}>
+					{t("pages.scenario.context")}
+				</h2>
+				<p
+					className={
+						detail.contextSize == null ? classes.status : classes.contextValue
+					}
+				>
+					{context}
+				</p>
 			</section>
 			<section className={classes.section} aria-labelledby="questions">
 				<div className={classes.sectionHead}>
 					<h2 id="questions" className={classes.sectionTitle}>
 						{t("pages.scenario.questions")}
 					</h2>
-					<span className={classes.caption}>{promptCount}</span>
+					<span className={classes.caption}>
+						{t("pages.scenario.questionCount", {
+							count: detail.questions.length,
+						})}
+					</span>
 				</div>
 				{detail.questions.length > 0 ? (
 					<ol className={classes.questions}>
 						{detail.questions.map((question) => (
-							<li key={question.file} className={classes.question}>
+							<li key={question.number} className={classes.question}>
 								<span className={classes.questionNumber}>
 									{question.number}.
 								</span>
-								<span className={classes.questionText}>{question.text}</span>
-								<span className={classes.questionFile}>{question.file}</span>
+								<Typography className={classes.questionBody}>
+									<Markdown>{question.text}</Markdown>
+								</Typography>
 							</li>
 						))}
 					</ol>
@@ -219,28 +205,19 @@ export const ScenarioDetailPage = () => {
 					<p className={classes.status}>{t("pages.scenario.noQuestions")}</p>
 				)}
 			</section>
-			<section className={classes.section} aria-labelledby="inference">
-				<div className={classes.inferenceLine}>
-					<div>
-						<h2 id="inference" className={classes.sectionTitle}>
-							{t("pages.scenario.inference")}
-						</h2>
-						<p className={classes.inferenceText}>
-							{detail.inference === "custom" ? (
-								<>
-									{t("pages.scenario.inferenceCustom")}{" "}
-									<span className={classes.mono}>{settings}</span>
-								</>
-							) : (
-								t("pages.scenario.inferenceDefault")
-							)}
-						</p>
-					</div>
-					<span className={classes.caption}>
-						{t("pages.scenario.savedWith", { version: detail.version })}
-					</span>
-				</div>
-			</section>
+			{confirming ? (
+				<ScenarioDialog
+					title={t("pages.scenario.deleteTitle")}
+					body={t("pages.scenario.deleteBody")}
+					confirmLabel={t("pages.scenario.delete")}
+					cancelLabel={t("pages.scenario.cancel")}
+					danger
+					onConfirm={handleConfirm}
+					onCancel={() => {
+						setConfirming(false);
+					}}
+				/>
+			) : null}
 		</div>
 	);
 };

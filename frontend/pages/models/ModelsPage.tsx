@@ -20,7 +20,11 @@ import { loadModelList } from "../../code/modelsApi.ts";
 import { PinBar } from "../../components/PinBar.tsx";
 import { useModelList } from "../../hooks/useModelList.ts";
 import { usePins } from "../../hooks/usePins.ts";
-import { modelSearchText } from "./formatModel.ts";
+import {
+	isModelSortColumn,
+	type ModelSortColumn,
+	modelSearchText,
+} from "./formatModel.ts";
 import { ModelDetailPanel } from "./ModelDetailPanel.tsx";
 import { ModelTable } from "./ModelTable.tsx";
 import classes from "./models.module.css";
@@ -32,6 +36,12 @@ const filterLabelKeys: Record<ModelFilter, string> = {
 };
 
 const selectedModelKey = "lm-benchmark.models.selectedId";
+const modelSortKey = "lm-benchmark.models.sort";
+
+interface ModelSortState {
+	column: ModelSortColumn;
+	ascending: boolean;
+}
 
 const readSelectedModel = (): string | null => {
 	try {
@@ -53,6 +63,37 @@ const writeSelectedModel = (id: string | null): void => {
 	}
 };
 
+const readModelSort = (): ModelSortState => {
+	const fallback = { column: "params" as const, ascending: false };
+	try {
+		const raw = sessionStorage.getItem(modelSortKey);
+		if (!raw) {
+			return fallback;
+		}
+		const parsed = JSON.parse(raw) as {
+			column?: unknown;
+			ascending?: unknown;
+		};
+		if (
+			!isModelSortColumn(parsed.column) ||
+			typeof parsed.ascending !== "boolean"
+		) {
+			return fallback;
+		}
+		return { column: parsed.column, ascending: parsed.ascending };
+	} catch {
+		return fallback;
+	}
+};
+
+const writeModelSort = (sort: ModelSortState): void => {
+	try {
+		sessionStorage.setItem(modelSortKey, JSON.stringify(sort));
+	} catch {
+		// The browser refused session storage. The sort still follows this visit.
+	}
+};
+
 export const ModelsPage = () => {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -62,6 +103,7 @@ export const ModelsPage = () => {
 	const [selectedId, setSelectedId] = useState<string | null>(
 		readSelectedModel,
 	);
+	const [sort, setSort] = useState<ModelSortState>(readModelSort);
 	const { payload, error, loading } = useModelList(filter);
 	const ready = payload?.filter === filter ? payload : null;
 
@@ -125,16 +167,19 @@ export const ModelsPage = () => {
 			if (!key) {
 				return false;
 			}
-			const found = ready.models.some((model) => model.key === key);
-			if (found) {
-				return true;
+			const found = ready.models.find((model) => model.key === key);
+			if (!found) {
+				if (filter === "inactive") {
+					return "unknown";
+				}
+				return false;
 			}
-			if (ready.filter !== "all") {
-				return "unknown";
+			if (!found.active) {
+				return false;
 			}
-			return false;
+			return true;
 		},
-		[ready],
+		[ready, filter],
 	);
 
 	const {
@@ -142,7 +187,6 @@ export const ModelsPage = () => {
 		ready: pinsReady,
 		pin,
 		unpin,
-		clear,
 		openPin,
 	} = usePins({
 		kind: "model",
@@ -152,6 +196,19 @@ export const ModelsPage = () => {
 		exists: modelExists,
 	});
 	unpinRef.current = unpin;
+
+	const visiblePins = useMemo(() => {
+		const keys = new Set<string>();
+		for (const model of models) {
+			if (model.active) {
+				keys.add(model.key);
+			}
+		}
+		return pins.filter((item) => {
+			const key = item.ref.key;
+			return typeof key === "string" && keys.has(key);
+		});
+	}, [pins, models]);
 
 	const pinnedKeys = useMemo(() => {
 		const keys = new Set<string>();
@@ -186,11 +243,17 @@ export const ModelsPage = () => {
 		};
 	}, []);
 
-	const handleFilterChange = (event: ChangeEvent<HTMLSelectElement>): void => {
-		const value = event.target.value;
-		if (isModelFilter(value)) {
-			setFilter(value);
-		}
+	const handleFilter = (next: ModelFilter): void => {
+		setFilter(next);
+	};
+
+	const handleSortState = (
+		column: ModelSortColumn,
+		ascending: boolean,
+	): void => {
+		const next = { column, ascending };
+		setSort(next);
+		writeModelSort(next);
 	};
 
 	const handleQueryChange = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -219,12 +282,21 @@ export const ModelsPage = () => {
 	};
 
 	const handleTogglePin = (model: ModelView): void => {
+		if (!model.active) {
+			return;
+		}
 		const ref: PinRef = { key: model.key };
 		if (pinnedKeys.has(model.key)) {
 			unpin(ref);
 			return;
 		}
 		pin(ref);
+	};
+
+	const handleClearPins = (): void => {
+		for (const item of visiblePins) {
+			unpin(item.ref);
+		}
 	};
 
 	const listClass = selected
@@ -244,11 +316,11 @@ export const ModelsPage = () => {
 				<p className={classes.description}>{t("pages.models.description")}</p>
 				<div className={classes.pins}>
 					<PinBar
-						pins={pins}
+						pins={visiblePins}
 						ready={pinsReady}
 						onOpen={openPin}
 						onUnpin={unpin}
-						onClear={clear}
+						onClear={handleClearPins}
 					/>
 				</div>
 				<div className={classes.toolbar}>
@@ -268,18 +340,24 @@ export const ModelsPage = () => {
 							onChange={handleQueryChange}
 						/>
 					</label>
-					<select
-						className={classes.filter}
+					<fieldset
+						className={classes.segmented}
 						aria-label={t("pages.models.filter")}
-						value={filter}
-						onChange={handleFilterChange}
 					>
 						{modelFilters.map((value) => (
-							<option key={value} value={value}>
+							<button
+								key={value}
+								type="button"
+								className={classes.segment}
+								aria-pressed={filter === value}
+								onClick={() => {
+									handleFilter(value);
+								}}
+							>
 								{t(filterLabelKeys[value])}
-							</option>
+							</button>
 						))}
-					</select>
+					</fieldset>
 					<button
 						type="button"
 						className={keysClass}
@@ -309,6 +387,9 @@ export const ModelsPage = () => {
 						onOpen={handleOpen}
 						pinnedKeys={pinnedKeys}
 						onTogglePin={handleTogglePin}
+						sortColumn={sort.column}
+						ascending={sort.ascending}
+						onSortState={handleSortState}
 					/>
 				) : null}
 			</div>
@@ -321,10 +402,6 @@ export const ModelsPage = () => {
 			) : null}
 		</div>
 	);
-};
-
-const isModelFilter = (value: string): value is ModelFilter => {
-	return modelFilters.some((filter) => filter === value);
 };
 
 const openStoredModel = async (

@@ -1,6 +1,6 @@
 import type {
-	InferenceOptionsPayload,
 	PurgeScope,
+	ScenarioCategory,
 	ScenarioDetail,
 	ScenarioDraft,
 	ScenarioListFilter,
@@ -28,9 +28,9 @@ export const loadScenarioList = async (
 };
 
 export const loadScenario = async (
-	scenario: string,
+	id: string,
 ): Promise<ScenarioDetail | null> => {
-	const response = await fetch(scenarioPath(scenario));
+	const response = await fetch(scenarioPath(id));
 	const body = await readBody(response);
 	if (response.status === 404) {
 		return null;
@@ -41,11 +41,38 @@ export const loadScenario = async (
 	return body;
 };
 
-export const saveScenario = async (
-	scenario: string,
+export const loadCategories = async (
+	exceptId?: string,
+): Promise<ScenarioCategory[]> => {
+	const query = exceptId ? `?except=${encodeURIComponent(exceptId)}` : "";
+	const response = await fetch(`/api/scenarios/categories${query}`);
+	const body = await readBody(response);
+	if (!response.ok || !isCategoryList(body)) {
+		throw new ScenariosRequestError(errorMessage(body), response.status);
+	}
+	return body;
+};
+
+export const createScenario = async (
 	draft: ScenarioDraft,
 ): Promise<ScenarioDetail> => {
-	const response = await fetch(scenarioPath(scenario), {
+	const response = await fetch("/api/scenarios", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(draft),
+	});
+	const body = await readBody(response);
+	if (!response.ok || !isScenarioDetail(body)) {
+		throw new ScenariosRequestError(errorMessage(body), response.status);
+	}
+	return body;
+};
+
+export const saveScenario = async (
+	id: string,
+	draft: ScenarioDraft,
+): Promise<ScenarioDetail> => {
+	const response = await fetch(scenarioPath(id), {
 		method: "PUT",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(draft),
@@ -57,22 +84,12 @@ export const saveScenario = async (
 	return body;
 };
 
-export const loadInferenceOptions =
-	async (): Promise<InferenceOptionsPayload> => {
-		const response = await fetch("/api/scenarios/inference-options");
-		const body = await readBody(response);
-		if (!response.ok || !isInferenceOptions(body)) {
-			throw new ScenariosRequestError(errorMessage(body), response.status);
-		}
-		return body;
-	};
-
-export const markScenarioDeleted = async (scenario: string): Promise<void> => {
-	await postScenario("/api/scenarios/delete", { scenario });
+export const markScenarioDeleted = async (id: string): Promise<void> => {
+	await postScenario("/api/scenarios/delete", { id });
 };
 
-export const restoreScenario = async (scenario: string): Promise<void> => {
-	await postScenario("/api/scenarios/restore", { scenario });
+export const restoreScenario = async (id: string): Promise<void> => {
+	await postScenario("/api/scenarios/restore", { id });
 };
 
 export const purgeDeleted = async (
@@ -90,13 +107,13 @@ export const purgeDeleted = async (
 	return body;
 };
 
-const scenarioPath = (scenario: string): string => {
-	return `/api/scenarios/${encodeURIComponent(scenario)}`;
+const scenarioPath = (id: string): string => {
+	return `/api/scenarios/${encodeURIComponent(id)}`;
 };
 
 const postScenario = async (
 	path: string,
-	body: { scenario: string },
+	body: { id: string },
 ): Promise<void> => {
 	const response = await fetch(path, {
 		method: "POST",
@@ -139,27 +156,25 @@ const isScenarioDetail = (body: unknown): body is ScenarioDetail => {
 		return false;
 	}
 	const record = body as {
+		id?: unknown;
 		scenario?: unknown;
 		name?: unknown;
-		version?: unknown;
+		category?: unknown;
 		questions?: unknown;
-		retentionDays?: unknown;
+		active?: unknown;
 	};
 	return (
+		typeof record.id === "string" &&
 		typeof record.scenario === "string" &&
 		typeof record.name === "string" &&
-		typeof record.version === "number" &&
+		typeof record.category === "string" &&
 		Array.isArray(record.questions) &&
-		typeof record.retentionDays === "number"
+		typeof record.active === "boolean"
 	);
 };
 
-const isInferenceOptions = (body: unknown): body is InferenceOptionsPayload => {
-	if (!body || typeof body !== "object") {
-		return false;
-	}
-	const record = body as { available?: unknown; options?: unknown };
-	return typeof record.available === "boolean" && Array.isArray(record.options);
+const isCategoryList = (body: unknown): body is ScenarioCategory[] => {
+	return Array.isArray(body);
 };
 
 const isPurgeResult = (body: unknown): body is { removed: number } => {

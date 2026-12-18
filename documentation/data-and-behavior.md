@@ -8,7 +8,7 @@ Benchmark and evaluation are different actions. A benchmark writes results. An e
 
 ## Keys and identity
 
-- **Scenario id**: The relative folder path under `scenarios/` with forward slashes, such as `function/fetch weather`. One live document per id.
+- **Scenario id**: The business key `category/name`. Both parts are lowercased, repeated spaces are collapsed, and slashes are removed from each part, so the key has one slash. Example: `agentic/expense builder`. A scenario that still comes from a question folder uses that folder path until the user changes the category or name. The page route uses the document UUID, not this key. One live document per key.
 - **Model key**: The unique string LM Studio uses for a model.
 - **Result**: Scenario id + model key. One live document. The document's `created` time identifies that run.
 - **Evaluation**: Scenario id + evaluation provider + evaluation model id. One live conversation.
@@ -24,13 +24,13 @@ A score or evaluation covers a model only when its result link matches that resu
 
 ### Scenarios
 
-One document per scenario id. It holds the id, name, description, questions, system prompt, an optional context size, and `deleted_at` when the user deletes it. It does not hold general inference settings.
+One document per scenario id. It holds the id, name, description, category, questions, system prompt, an optional context size, and `deleted_at` when the user marks it inactive. `active: false` is set at the same time. A missing `active` with no `deleted_at` means active. It does not hold general inference settings. Category is a field used for the business key and for later grouping. It is not its own collection.
 
-The running app reads and writes this document. It does not write the question folder. `pnpm scenarios` updates the document from the question folders. Import inserts the document when the id is missing. The editor updates the document in place. Whichever of those the user runs last is the stored document. Import does not replace an id that is already stored.
+The running app reads and writes this document. It does not write the question folder. The user can add a scenario from the Scenarios page. That document has `origin: "editor"` and no folder. `pnpm scenarios` updates a folder document from the question folders. After the user changes the category or name, the folder field keeps the original folder and a later `pnpm scenarios` still updates the questions, system prompt, context size, and description from that folder. It does not overwrite the business key, the name, or the category. Import inserts the document when the id is missing. The editor updates the document in place. Whichever of those the user runs last is the stored document. Import does not replace an id that is already stored.
 
 ### Models
 
-One document per model key. The collection is not versioned. A model LM Studio lists is `active: true`. A model that leaves is `active: false`. Inactive models stay while any associated data still references the key. The cleanup pass removes an inactive model that has no results, score rows, evaluation links, stats rows, inference overrides, or pins. A models refresh only marks models active or inactive.
+One document per model key. The collection is not versioned. A model LM Studio lists is `active: true`. A model that leaves is `active: false`. Inactive models stay while any associated data still references the key. A models refresh marks missing models inactive and removes model pins whose key is not in the active list. It does not delete model documents. The cleanup pass removes an inactive model that has no results, score rows, evaluation links, stats rows, inference overrides, or pins.
 
 `params` is the parameter label from LM Studio, such as `8B`, `35B-A3B`, or `64x1.4B`. `params_number` is the total parameter count, stored as an integer. The display name is read first. Active markers such as A2B, A3B, and A4B are not totals. `LFM2.5 24B A2B` is 24000000000 even when the label is `64x1.4B`. An expert pattern is used only when the name and the label have no plain size. The Models list and Update models show that count in Total as a short label such as 24B or 350M. Params stays the raw label. Both columns sort by `params_number`, then by file size. The list starts at the largest total, then the largest file. A models refresh orders the saved list by that same count, then by name, then by file size. The settings suggestion for a largest or smallest LM Studio model uses it too. Result snapshots and historic model lists store the count. The Params label shown in the table does not.
 
@@ -58,7 +58,7 @@ A separate collection keyed by scenario id + model key. The document holds only 
 
 ### Pins
 
-One collection. Each document is one pin: a kind (`result`, `evaluation`, `model`, or `scenario`), the business keys for that kind, an optional scroll position, and an order. The app keeps at most ten pins of each kind. The bar and the hook are shared. The view supplies the keys, the label, and what a click does. Data views keep pins. Action views do not, unless one is given pins later. Detail views do not pin. The Models data view pins models. A pin opens the model detail page. The list has a pin column before Details. That button pins or unpins the row and does not open the side panel.
+One collection. Each document is one pin: a kind (`result`, `evaluation`, `model`, or `scenario`), the business keys for that kind, an optional scroll position, and an order. The app keeps at most ten pins of each kind. The bar and the hook are shared. The view supplies the keys, the label, and what a click does. The bar shows only pins whose item is in the current filtered rows, and only when that item is active. An inactive model or scenario cannot be pinned. Marking it inactive removes its pin. Data views keep pins. Action views do not, unless one is given pins later. Detail views do not pin. The Models data view pins models. A pin opens the model detail page. The list has a pin column before Details. That button pins or unpins the row and does not open the side panel.
 
 ### Other collections
 
@@ -68,10 +68,13 @@ Jobs are status records for live runs. Events and notifications support the cons
 
 ### Scenarios
 
-- Edits update the one live document.
-- Changing the questions, the system prompt, or the context size hard-deletes every result, evaluation, score, scenario stats document, and pin for that scenario, and drops that scenario from the root stats. Inference overrides stay. Name and description changes do not.
-- Deleting a scenario sets `deleted_at` and hard-deletes every associated document: results, evaluations, scores, scenario stats, inference overrides, and pins. This includes data for inactive models. Restore clears `deleted_at` and does not bring the associated data back.
-- There is no copy-scenario action. This pass does not add a create-scenario button. New ids come from `pnpm scenarios` or import.
+- Edits update the one live document. The editor saves when the user leaves the page, not on each field.
+- Changing the questions, the system prompt, or the context size hard-deletes every result, evaluation, score, scenario stats document, and pin for that scenario, and drops that scenario from the root stats. Inference overrides stay. The edit page asks before that save. Staying writes nothing.
+- Changing the name, description, or category does not clear those documents. Changing the category or name updates the business key and every document that stores it: results, evaluations, scores, stats, inference overrides, jobs, pins, and the scenario ids inside root stats.
+- Deleting a scenario sets `deleted_at` and `active: false`, and hard-deletes every associated document: results, evaluations, scores, scenario stats, inference overrides, and pins. This includes data for inactive models. Restore sets `active: true`, clears `deleted_at`, and does not bring the associated data back. The Scenarios list can show inactive scenarios and restore them. An inactive scenario can be opened read-only. Its edit route fails.
+- There is no copy-scenario action. New scenarios come from the add page, `pnpm scenarios`, or import. A blank name or category is not stored.
+- The scenario list counts results for active models only. The cell is that count over the number of active models. Evaluation is completed when every active model is named by the Settings evaluation model's score table or evaluation record, partial when some are, and unstarted when none are or there are no active models. A model counts when its key is on a score row or in `evaluated_keys`. A missing result link does not hide that evaluation. Questions is the length of the scenario's question list. The list keeps the highlighted row and the column sort for the visit. A row click only highlights that row. A category control filters the rows. The pin bar follows that filtered list.
+- The add and edit pages are removed from the browser history stack when the user leaves them. Add's Delete asks for confirmation only when the draft has at least one question.
 
 ### Benchmark
 
@@ -122,7 +125,7 @@ The scenario context size applies to every model for that scenario until a pair 
 
 ### Models
 
-Views other than Models show active models and their data only. The Models page can show inactive models. That filter is part of this design. Other views do not grow an inactive filter in this pass. The Inference settings list shows saved settings for active scenarios and active models.
+Views other than Models show active models and their data only. The Models page can show inactive models. The Scenarios page can show inactive scenarios. Those filters are separate. The Inference settings list shows saved settings for active scenarios and active models.
 
 Inactive models are not removed when a scenario is removed. The cleanup pass, and the Remove inactive models action on Settings, remove an inactive model only when nothing still references its key.
 

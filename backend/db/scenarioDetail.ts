@@ -1,13 +1,16 @@
 /**
- * Read and save the current unmarked copy of one scenario.
+ * Read and save one scenario document.
  *
- * A copy that a result already records is left in place. The save inserts
- * the next dated copy. A copy with no result is updated in place.
+ * The route id is the document id. The stored `scenario` key is
+ * `category/name` and is updated when either changes. That change does not
+ * clear results. Questions, the system prompt, and context size do.
+ * The editor does not write the question folder and does not store inference.
  */
 
 import type { Document } from "mongodb";
 import type { ScenarioDocument } from "../../shared/types/scenario.js";
 import type {
+	ScenarioCategory,
 	ScenarioDetail,
 	ScenarioDraft,
 } from "../../shared/types/scenarioView.js";
@@ -15,11 +18,19 @@ import { messages } from "../services/messages.js";
 import { assertWorkflowIdle } from "../services/process/busy.js";
 import { wipeScenarioContent } from "./associated.js";
 import { getDb } from "./connection.js";
-import { versionMillis } from "./current.js";
+import { documentId } from "./documentId.js";
 import { isRecord } from "./documents.js";
 import { storedContextSize } from "./inferenceOverrides.js";
-import { liveFilter, retentionDays } from "./scenarioDeletion.js";
-import { describeInference } from "./scenarioViews.js";
+import { retentionDays, scenarioIsActive } from "./scenarioDeletion.js";
+import {
+	isDocumentId,
+	nextScenarioKey,
+	normalizeCategory,
+	normalizeScenarioName,
+	scenarioKey,
+	scenarioPath,
+} from "./scenarioKey.js";
+import { renameScenarioKey, ScenarioKeyError } from "./scenarioRename.js";
 import { collections } from "./setup-indexes.js";
 
 export class ScenarioDraftError extends Error {
@@ -30,24 +41,90 @@ export class ScenarioDraftError extends Error {
 }
 
 export async function getScenarioDetail(
-	scenarioId: string,
+	id: string,
 ): Promise<ScenarioDetail | null> {
-	const copies = await liveCopies(scenarioId);
-	const current = newest(copies);
-	if (!current) {
+	const current = await findScenario(id);
+	if (!current || current.catalog === false) {
 		return null;
 	}
-	return toDetail(
-		current,
-		scenarioId,
-		versionOf(copies, current),
-		await versionIsUsed(scenarioId, current.created),
-		await retentionDays(),
+	return toDetail(current, await retentionDays());
+}
+
+export async function listScenarioCategories(
+	exceptId?: string,
+): Promise<ScenarioCategory[]> {
+	const db = await getDb();
+	const documents = await db
+		.collection<ScenarioDocument>(collections.scenarios)
+		.find({ catalog: { $ne: false } }, { projection: { _id: 1, category: 1 } })
+		.toArray();
+	const counts = new Map<string, number>();
+	for (const document of documents) {
+		if (exceptId && document._id === exceptId) {
+			continue;
+		}
+		const name = normalizeCategory(document.category ?? "");
+		if (!name) {
+			continue;
+		}
+		counts.set(name, (counts.get(name) ?? 0) + 1);
+	}
+	return [...counts.entries()]
+		.sort((left, right) => left[0].localeCompare(right[0]))
+		.map(([name, count]) => ({ name, count }));
+}
+
+export async function createScenario(body: unknown): Promise<ScenarioDetail> {
+	await assertWorkflowIdle();
+	const draft = parseDraft(body);
+	if (!draft) {
+		throw new ScenarioDraftError(messages.scenarios.invalidDraft);
+	}
+	const key = scenarioKey(draft.category, draft.name);
+	if (!key) {
+		throw new ScenarioDraftError(messages.scenarios.invalidDraft);
+	}
+	const db = await getDb();
+	const scenarios = db.collection(collections.scenarios);
+	const taken = await scenarios.findOne(
+		{ scenario: key },
+		{ projection: { _id: 1 } },
 	);
+	if (taken) {
+		throw new ScenarioKeyError(messages.scenarios.keyTaken);
+	}
+	const id = documentId();
+	const now = new Date().toISOString();
+	await scenarios.insertOne({
+		_id: id,
+		scenario: key,
+		name: draft.name,
+		description: draft.description,
+		category: normalizeCategory(draft.category),
+		scenario_name: normalizeScenarioName(draft.name),
+		ready: false,
+		status: "none",
+		last_run: null,
+		created: now,
+		catalog: true,
+		position: null,
+		questions: draft.questions,
+		test: nextTest(null, draft.name, draft.description, draft.systemPrompt),
+		system_prompt: draft.systemPrompt.trim() || null,
+		context_size: draft.contextSize,
+		folder: null,
+		origin: "editor",
+		active: true,
+	} as unknown as Document);
+	const detail = await getScenarioDetail(id);
+	if (!detail) {
+		throw new ScenarioDraftError(messages.scenarios.saveUnavailable);
+	}
+	return detail;
 }
 
 export async function saveScenarioDraft(
-	scenarioId: string,
+	id: string,
 	body: unknown,
 ): Promise<ScenarioDetail | null> {
 	await assertWorkflowIdle();
@@ -55,44 +132,63 @@ export async function saveScenarioDraft(
 	if (!draft) {
 		throw new ScenarioDraftError(messages.scenarios.invalidDraft);
 	}
-	const copies = await liveCopies(scenarioId);
-	const current = newest(copies);
-	if (!current) {
+	const current = await findScenario(id);
+	if (!current || current.catalog === false) {
 		return null;
+	}
+	if (!scenarioIsActive(current)) {
+		throw new ScenarioDraftError(messages.scenarios.inactive);
+	}
+	const key = nextScenarioKey(current, draft);
+	if (!key) {
+		throw new ScenarioDraftError(messages.scenarios.invalidDraft);
 	}
 	const prompt = draft.systemPrompt.trim();
 	const questions = draft.questions.map((question) => question.trim());
 	const storedSystem = prompt || null;
-	const test = nextTest(current.test, draft.name, draft.description, prompt);
-	const contextSize =
-		draft.contextSize !== undefined
-			? draft.contextSize
-			: storedContextSize(current);
-	const fields: Record<string, unknown> = {
-		name: draft.name,
-		description: draft.description,
+	const next = {
 		questions,
-		test,
-		system_prompt: storedSystem,
-		context_size: contextSize,
+		systemPrompt: storedSystem,
+		contextSize: draft.contextSize,
 	};
-	if (
-		contentChanged(current, {
-			questions,
-			systemPrompt: storedSystem,
-			contextSize,
-		})
-	) {
-		await wipeScenarioContent(scenarioId);
+	if (contentChanged(current, next)) {
+		await wipeScenarioContent(current.scenario);
+	}
+	if (key !== current.scenario) {
+		await renameScenarioKey(current.scenario, key);
 	}
 	const db = await getDb();
-	await db
-		.collection(collections.scenarios)
-		.updateOne(
-			{ _id: current._id as unknown as Document["_id"] },
-			{ $set: fields, $unset: { inference: "", mode: "" } },
-		);
-	return getScenarioDetail(scenarioId);
+	await db.collection(collections.scenarios).updateOne(
+		{ _id: current._id as unknown as Document["_id"] },
+		{
+			$set: {
+				scenario: key,
+				name: draft.name,
+				description: draft.description,
+				category: normalizeCategory(draft.category),
+				scenario_name: normalizeScenarioName(draft.name),
+				questions,
+				test: nextTest(current.test, draft.name, draft.description, prompt),
+				system_prompt: storedSystem,
+				context_size: draft.contextSize,
+				active: true,
+			},
+			$unset: { inference: "", mode: "" },
+		},
+	);
+	return getScenarioDetail(current._id);
+}
+
+async function findScenario(id: string): Promise<ScenarioDocument | null> {
+	const db = await getDb();
+	const scenarios = db.collection<ScenarioDocument>(collections.scenarios);
+	if (isDocumentId(id)) {
+		const byId = await scenarios.findOne({ _id: id });
+		if (byId) {
+			return byId;
+		}
+	}
+	return scenarios.findOne({ scenario: id });
 }
 
 function contentChanged(
@@ -103,73 +199,46 @@ function contentChanged(
 		contextSize: number | null;
 	},
 ): boolean {
-	const questions = Array.isArray(current.questions) ? current.questions : [];
+	const storedQuestions = (
+		Array.isArray(current.questions) ? current.questions : []
+	).map((question) => displayText(question));
+	const nextQuestions = next.questions.map((question) => displayText(question));
 	if (
-		questions.length !== next.questions.length ||
-		questions.some(
-			(question, index) => question.trim() !== next.questions[index],
-		)
+		storedQuestions.length !== nextQuestions.length ||
+		storedQuestions.some((question, index) => question !== nextQuestions[index])
 	) {
 		return true;
 	}
-	const prompt =
-		typeof current.system_prompt === "string" && current.system_prompt.trim()
-			? current.system_prompt.trim()
-			: null;
-	if (prompt !== next.systemPrompt) {
+	const storedPrompt = displayText(effectiveSystemPrompt(current));
+	const nextPrompt = displayText(next.systemPrompt ?? "");
+	if (storedPrompt !== nextPrompt) {
 		return true;
 	}
 	return storedContextSize(current) !== next.contextSize;
 }
 
-async function liveCopies(scenarioId: string): Promise<ScenarioDocument[]> {
-	const db = await getDb();
-	return db
-		.collection<ScenarioDocument>(collections.scenarios)
-		.find(liveFilter({ scenario: scenarioId, catalog: { $ne: false } }))
-		.toArray();
-}
-
-async function versionIsUsed(
-	scenarioId: string,
-	created: string,
-): Promise<boolean> {
-	const db = await getDb();
-	const found = await db.collection(collections.results).findOne(
-		liveFilter({
-			scenario: scenarioId,
-			"scenario_version.created": created,
-		}),
-		{ projection: { _id: 1 } },
-	);
-	return found !== null;
-}
-
-function toDetail(
-	document: ScenarioDocument,
-	scenarioId: string,
-	version: number,
-	used: boolean,
-	days: number,
-): ScenarioDetail {
+function toDetail(document: ScenarioDocument, days: number): ScenarioDetail {
 	const questions = Array.isArray(document.questions) ? document.questions : [];
-	const inference = describeInference(document.inference);
+	const name =
+		document.name.trim() || document.scenario_name.trim() || document.scenario;
+	const category = document.category?.trim() ?? "";
 	return {
 		id: document._id,
-		scenario: scenarioId,
-		name: document.name,
+		scenario: document.scenario,
+		name,
 		description: document.description,
-		version,
+		category,
+		path:
+			document.scenario.trim() ||
+			scenarioPath(category, name, document.scenario),
 		created: document.created,
 		systemPrompt: displayText(effectiveSystemPrompt(document)),
 		questions: questions.map((text, index) => ({
 			number: index + 1,
-			file: `question${index + 1}.md`,
 			text: displayText(text),
 		})),
-		inference: inference.label,
-		inferenceValues: inference.values,
-		used,
+		contextSize: storedContextSize(document),
+		active: scenarioIsActive(document),
 		retentionDays: days,
 	};
 }
@@ -219,6 +288,9 @@ function parseDraft(body: unknown): ScenarioDraft | null {
 	if (typeof body.name !== "string" || !body.name.trim()) {
 		return null;
 	}
+	if (typeof body.category !== "string" || !normalizeCategory(body.category)) {
+		return null;
+	}
 	if (typeof body.description !== "string") {
 		return null;
 	}
@@ -233,98 +305,28 @@ function parseDraft(body: unknown): ScenarioDraft | null {
 		if (typeof question !== "string") {
 			return null;
 		}
-		questions.push(question);
+		questions.push(displayText(question));
 	}
-	const inference = cleanInference("inference" in body ? body.inference : null);
-	if (inference === undefined) {
-		return null;
-	}
-	const contextSize = readContextSize(body);
-	if (contextSize === undefined && "contextSize" in body) {
+	const contextSize = readContextSize(body.contextSize);
+	if (contextSize === undefined) {
 		return null;
 	}
 	return {
 		name: body.name.trim(),
 		description: body.description.trim(),
-		systemPrompt: body.systemPrompt,
+		category: normalizeCategory(body.category),
+		systemPrompt: displayText(body.systemPrompt),
 		questions,
-		inference: inference ?? {},
-		...(contextSize !== undefined ? { contextSize } : {}),
+		contextSize,
 	};
 }
 
-function readContextSize(
-	body: Record<string, unknown>,
-): number | null | undefined {
-	if (!("contextSize" in body)) {
-		return undefined;
-	}
-	if (body.contextSize === null) {
+function readContextSize(value: unknown): number | null | undefined {
+	if (value === null || value === "") {
 		return null;
 	}
-	if (
-		typeof body.contextSize === "number" &&
-		Number.isFinite(body.contextSize) &&
-		body.contextSize > 0
-	) {
-		return body.contextSize;
+	if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+		return value;
 	}
 	return undefined;
-}
-
-function cleanInference(
-	value: unknown,
-): Record<string, string | number> | null | undefined {
-	if (value === null) {
-		return null;
-	}
-	if (!isRecord(value)) {
-		return undefined;
-	}
-	const next: Record<string, string | number> = {};
-	for (const [key, item] of Object.entries(value)) {
-		if (!key.trim() || key.startsWith("$")) {
-			return undefined;
-		}
-		if (typeof item === "number" && Number.isFinite(item)) {
-			next[key] = item;
-			continue;
-		}
-		if (typeof item === "string") {
-			if (item.trim()) {
-				next[key] = item.trim();
-			}
-			continue;
-		}
-		return undefined;
-	}
-	return Object.keys(next).length > 0 ? next : null;
-}
-
-function newest(documents: ScenarioDocument[]): ScenarioDocument | null {
-	let selected: ScenarioDocument | null = null;
-	for (const document of documents) {
-		if (!selected || copyMillis(document) >= copyMillis(selected)) {
-			selected = document;
-		}
-	}
-	return selected;
-}
-
-function versionOf(
-	documents: ScenarioDocument[],
-	current: ScenarioDocument,
-): number {
-	const ordered = [...documents].sort(
-		(left, right) => copyMillis(left) - copyMillis(right),
-	);
-	const index = ordered.findIndex((document) => document._id === current._id);
-	return index >= 0 ? index + 1 : ordered.length;
-}
-
-function copyMillis(document: ScenarioDocument): number {
-	return versionMillis({
-		created: document.created,
-		last_run: document.last_run,
-	});
 }

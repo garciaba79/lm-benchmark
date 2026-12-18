@@ -114,7 +114,7 @@ export const InferencePage = () => {
 	const scenarioOptions = useMemo((): SearchOption[] => {
 		const rows = scenarios.payload?.scenarios ?? [];
 		return rows
-			.filter((item) => item.deletedAt === null)
+			.filter((item) => item.active)
 			.map((item) => ({
 				id: item.scenario,
 				label: item.name || item.scenario,

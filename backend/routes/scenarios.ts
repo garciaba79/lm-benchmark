@@ -16,10 +16,13 @@ import {
 	restoreScenario,
 } from "../db/scenarioDeletion.js";
 import {
+	createScenario,
 	getScenarioDetail,
+	listScenarioCategories,
 	ScenarioDraftError,
 	saveScenarioDraft,
 } from "../db/scenarioDetail.js";
+import { ScenarioKeyError } from "../db/scenarioRename.js";
 import { listScenarioViews } from "../db/scenarioViews.js";
 import { messages } from "../services/messages.js";
 import { WorkflowBusyError } from "../services/process/busy.js";
@@ -37,12 +40,33 @@ export function registerScenarioRoutes(app: Hono): void {
 			return unavailable(c, error);
 		}
 	});
-	app.post("/api/scenarios/delete", async (c) => {
-		const scenario = await readScenario(c);
-		if (!scenario) {
-			return c.json({ error: messages.scenarios.missing }, 400);
+	app.post("/api/scenarios", async (c) => {
+		let body: unknown;
+		try {
+			body = await c.req.json();
+		} catch {
+			return c.json({ error: messages.scenarios.invalidDraft }, 400);
 		}
 		try {
+			return c.json(await createScenario(body));
+		} catch (error) {
+			return saveError(c, error);
+		}
+	});
+	app.get("/api/scenarios/categories", async (c) => {
+		try {
+			const except = c.req.query("except")?.trim();
+			return c.json(await listScenarioCategories(except || undefined));
+		} catch (error) {
+			return unavailable(c, error);
+		}
+	});
+	app.post("/api/scenarios/delete", async (c) => {
+		try {
+			const scenario = await readScenarioKey(c);
+			if (!scenario) {
+				return c.json({ error: messages.scenarios.missing }, 400);
+			}
 			const marked = await markScenario(scenario);
 			if (!marked) {
 				return c.json({ error: messages.scenarios.missing }, 404);
@@ -53,11 +77,11 @@ export function registerScenarioRoutes(app: Hono): void {
 		}
 	});
 	app.post("/api/scenarios/restore", async (c) => {
-		const scenario = await readScenario(c);
-		if (!scenario) {
-			return c.json({ error: messages.scenarios.missing }, 400);
-		}
 		try {
+			const scenario = await readScenarioKey(c);
+			if (!scenario) {
+				return c.json({ error: messages.scenarios.missing }, 400);
+			}
 			const restored = await restoreScenario(scenario);
 			if (!restored) {
 				return c.json({ error: messages.scenarios.missing }, 404);
@@ -118,16 +142,24 @@ export function registerScenarioRoutes(app: Hono): void {
 			}
 			return c.json(detail);
 		} catch (error) {
-			if (error instanceof ScenarioDraftError) {
-				return c.json({ error: error.message }, 400);
-			}
-			const blocked = busyResponse(c, error);
-			if (blocked) {
-				return blocked;
-			}
-			return failed(c, error, messages.scenarios.saveUnavailable);
+			return saveError(c, error);
 		}
 	});
+}
+
+function saveError(c: Context, error: unknown): Response {
+	if (
+		error instanceof ScenarioDraftError ||
+		error instanceof ScenarioKeyError
+	) {
+		const status = error.message === messages.scenarios.inactive ? 409 : 400;
+		return c.json({ error: error.message }, status);
+	}
+	const blocked = busyResponse(c, error);
+	if (blocked) {
+		return blocked;
+	}
+	return failed(c, error, messages.scenarios.saveUnavailable);
 }
 
 function readScenarioId(value: string | undefined): string | null {
@@ -157,21 +189,26 @@ function readFilter(value: string | undefined): ScenarioListFilter | null {
 	return null;
 }
 
-async function readScenario(c: Context): Promise<string | null> {
+async function readScenarioKey(c: Context): Promise<string | null> {
 	let body: unknown;
 	try {
 		body = await c.req.json();
 	} catch {
 		return null;
 	}
-	if (!body || typeof body !== "object" || !("scenario" in body)) {
+	if (!body || typeof body !== "object") {
 		return null;
 	}
-	const scenario = (body as { scenario?: unknown }).scenario;
-	if (typeof scenario !== "string") {
+	const record = body as { scenario?: unknown; id?: unknown };
+	const id = typeof record.id === "string" ? record.id.trim() : "";
+	if (id) {
+		const detail = await getScenarioDetail(id);
+		return detail?.scenario ?? null;
+	}
+	if (typeof record.scenario !== "string") {
 		return null;
 	}
-	const trimmed = scenario.trim();
+	const trimmed = record.scenario.trim();
 	if (!trimmed) {
 		return null;
 	}

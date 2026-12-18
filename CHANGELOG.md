@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 2026-12-18
+
+### Scenarios
+
+The Scenarios list columns are Scenario, Description, Questions, Results, Evaluation, Pin, and Details. Scenario is at least 320px wide and Description is at least 500px wide. Questions is the question count. Results is the count of results for active models over the active-model count, such as 17/40. Evaluation is completed, partial, or unstarted. A model counts when the Settings evaluation model's score row or evaluation record names that active model. A score without a result link still counts. Context size is not a column. Search matches the name, the business key, the description, and the category. Headers sort, starting by name, and that sort stays when the user leaves the list and comes back. A row click highlights the row and does nothing else. The highlight stays across navigation. The pin bar sits on the list. A pin opens the scenario detail page. Active and Inactive are a segmented control between search and Add. The inactive list hides Results, Evaluation, and Pin, and shows Status and Restore. Status reads active or inactive. Restore clears the mark and leaves the row in place as active. Pin and Details are centered. An inactive scenario opens read-only. Detail questions show the full text, rendered as Markdown when the question uses it.
+
+The Models list uses the same kind of segmented control for Active, Inactive, and All. Its column sort stays when the user leaves the list and comes back.
+
+The Models and Scenarios pin bars show only pins for active rows in the current filtered list. An inactive model or scenario cannot be pinned, and marking it inactive removes the saved pin. The Scenarios list has a category MultiSelect between Inactive and Add. Question markdown uses Mantine typography, so heading levels differ in size and the weight stays at 500. The context size field is 200px wide. A selected list row changes color only. The name keeps its own color and weight. The other cells use the primary ink at the same weight as an unselected row.
+
+Add and edit share one form and save when the user leaves. The form has no section headings. Name is a short field. Description and the system prompt line up at the form width. Category and context size share a row. Placeholders are "e.g. Expense Builder", "Describe what this scenario tests...", "Optional system prompt for all questions in this scenario...", "Single-level category...", "Optional (0–128000)", and "Enter question text or Markdown...". The question box stretches down to the console. Name and category are required. The business key is `category/name`. Changing either updates that key and the documents that store it, and does not clear results. Changing questions, the system prompt, or context size asks before saving, then clears results, evaluations, scores, scenario stats, and pins. Inference overrides stay. Edit Cancel discards changes. Add Delete asks only after a question has been added, then discards the scenario that has not been saved. Add and edit do not stay on the browser history stack after the user leaves. The edit route for an inactive scenario fails. Routes use the document id. The detail page is where an active scenario is deleted. Edit and Delete there are outline buttons, with the description under the title. The system prompt uses the same text style as a question.
+
 ## 2026-12-17
 
 ### Console

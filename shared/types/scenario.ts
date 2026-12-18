@@ -46,7 +46,7 @@ export function asScenarioStatus(value: unknown): ScenarioStatus {
 	return ScenarioStatus.None;
 }
 
-/** One saved state of a scenario. The newest `created` is current. */
+/** One live scenario document. The business key is `scenario`. */
 export interface ScenarioDocument {
 	_id: DocumentId;
 	scenario: string;
@@ -73,7 +73,16 @@ export interface ScenarioDocument {
 	historic_models?: ModelProfile[];
 	evaluation_section?: string;
 	results_placeholder?: boolean;
-	/** ISO time. Set while this copy is marked for deletion. */
+	/**
+	 * False while the scenario is inactive. Missing means active unless
+	 * `deleted_at` is set. Retention still uses `deleted_at`.
+	 */
+	active?: boolean;
+	/** Question folder this document was synced from. Null for a scenario added in the app. */
+	folder?: string | null;
+	/** `editor` scenarios are not removed when the question folder is absent. */
+	origin?: "folder" | "editor";
+	/** ISO time. Set while this scenario is inactive. Retention uses this age. */
 	deleted_at?: string | null;
 	source?: DocumentSource;
 }

@@ -30,15 +30,22 @@ export const formatParamsTotal = (count: number | null): string => {
 	return String(Math.round(count));
 };
 
-export type ModelSortColumn =
-	| "name"
-	| "architecture"
-	| "params"
-	| "total"
-	| "quant"
-	| "size"
-	| "publisher"
-	| "active";
+export const modelSortColumns = [
+	"name",
+	"architecture",
+	"params",
+	"total",
+	"quant",
+	"size",
+	"publisher",
+	"active",
+] as const;
+
+export type ModelSortColumn = (typeof modelSortColumns)[number];
+
+export const isModelSortColumn = (value: unknown): value is ModelSortColumn => {
+	return modelSortColumns.some((column) => column === value);
+};
 
 const displayName = (model: ModelView): string => {
 	return model.displayName || model.key;

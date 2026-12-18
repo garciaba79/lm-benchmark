@@ -1,10 +1,4 @@
-import {
-	ArrowDown,
-	ArrowUp,
-	ArrowUpDown,
-	ArrowUpRight,
-	Pin,
-} from "lucide-react";
+import { ArrowUpRight, Pin } from "lucide-react";
 import {
 	type KeyboardEvent,
 	type MouseEvent,
@@ -32,6 +26,9 @@ interface ModelTableProps {
 	onOpen: ((model: ModelView) => void) | null;
 	pinnedKeys?: ReadonlySet<string>;
 	onTogglePin?: (model: ModelView) => void;
+	sortColumn?: ModelSortColumn;
+	ascending?: boolean;
+	onSortState?: (column: ModelSortColumn, ascending: boolean) => void;
 }
 
 export const ModelTable = ({
@@ -43,37 +40,40 @@ export const ModelTable = ({
 	onOpen,
 	pinnedKeys,
 	onTogglePin,
+	sortColumn: sortColumnProp,
+	ascending: ascendingProp,
+	onSortState,
 }: ModelTableProps) => {
 	const { t } = useTranslation();
-	const [sortColumn, setSortColumn] = useState<ModelSortColumn>("params");
-	const [ascending, setAscending] = useState(false);
+	const [storedColumn, setStoredColumn] = useState<ModelSortColumn>("params");
+	const [storedAscending, setStoredAscending] = useState(false);
+	const sortColumn = onSortState ? (sortColumnProp ?? "params") : storedColumn;
+	const ascending = onSortState ? (ascendingProp ?? false) : storedAscending;
 
 	useEffect(() => {
-		if (!showActive && sortColumn === "active") {
-			setSortColumn("params");
-			setAscending(false);
+		if (showActive || sortColumn !== "active") {
+			return;
 		}
-	}, [showActive, sortColumn]);
+		if (onSortState) {
+			onSortState("params", false);
+			return;
+		}
+		setStoredColumn("params");
+		setStoredAscending(false);
+	}, [showActive, sortColumn, onSortState]);
 
 	const sorted = useMemo(() => {
 		return sortModelRows(models, sortColumn, ascending);
 	}, [models, sortColumn, ascending]);
 
 	const handleSort = (column: ModelSortColumn): void => {
-		if (sameCountSort(sortColumn, column)) {
-			if (sortColumn === column) {
-				setAscending((current) => !current);
-				return;
-			}
-			setSortColumn(column);
+		const next = nextSort(column, sortColumn, ascending);
+		if (onSortState) {
+			onSortState(next.column, next.ascending);
 			return;
 		}
-		if (sortColumn === column) {
-			setAscending((current) => !current);
-			return;
-		}
-		setSortColumn(column);
-		setAscending(!countsByParams(column));
+		setStoredColumn(next.column);
+		setStoredAscending(next.ascending);
 	};
 
 	const columns: { id: ModelSortColumn; label: string }[] = [
@@ -106,10 +106,14 @@ export const ModelTable = ({
 							/>
 						))}
 						{onTogglePin ? (
-							<th scope="col">{t("pages.models.columns.pin")}</th>
+							<th scope="col" className={classes.colAction}>
+								{t("pages.models.columns.pin")}
+							</th>
 						) : null}
 						{onOpen ? (
-							<th scope="col">{t("pages.models.columns.details")}</th>
+							<th scope="col" className={classes.colAction}>
+								{t("pages.models.columns.details")}
+							</th>
 						) : null}
 					</tr>
 				</thead>
@@ -190,10 +194,11 @@ export const ModelTable = ({
 								<td>{model.publisher ?? ""}</td>
 								{showActive ? <td>{activeCell}</td> : null}
 								{onTogglePin ? (
-									<td>
+									<td className={classes.colAction}>
 										<button
 											type="button"
 											className={pinClass}
+											disabled={!model.active}
 											aria-pressed={pinned}
 											aria-label={pinLabel}
 											title={pinLabel}
@@ -210,7 +215,7 @@ export const ModelTable = ({
 									</td>
 								) : null}
 								{onOpen ? (
-									<td>
+									<td className={classes.colAction}>
 										<button
 											type="button"
 											className={`${classes.iconButton} ${selected ? classes.selectedIcon : ""}`}
@@ -242,19 +247,11 @@ const SortHeader = ({
 	ascending: boolean;
 	onSort: () => void;
 }) => {
-	let Icon = ArrowUpDown;
-	if (active && ascending) {
-		Icon = ArrowUp;
-	}
-	if (active && !ascending) {
-		Icon = ArrowDown;
-	}
 	const ariaSort = active ? (ascending ? "ascending" : "descending") : "none";
 	return (
 		<th scope="col" aria-sort={ariaSort}>
 			<button type="button" className={classes.sort} onClick={onSort}>
-				<span>{label}</span>
-				<Icon size={12} strokeWidth={1.65} aria-hidden />
+				{label}
 			</button>
 		</th>
 	);
@@ -262,6 +259,23 @@ const SortHeader = ({
 
 const countsByParams = (column: ModelSortColumn): boolean => {
 	return column === "params" || column === "total";
+};
+
+const nextSort = (
+	column: ModelSortColumn,
+	currentColumn: ModelSortColumn,
+	currentAscending: boolean,
+): { column: ModelSortColumn; ascending: boolean } => {
+	if (sameCountSort(currentColumn, column)) {
+		if (currentColumn === column) {
+			return { column, ascending: !currentAscending };
+		}
+		return { column, ascending: currentAscending };
+	}
+	if (currentColumn === column) {
+		return { column, ascending: !currentAscending };
+	}
+	return { column, ascending: !countsByParams(column) };
 };
 
 const sameCountSort = (

@@ -8,6 +8,7 @@
  * Markdown is not stored. A missing catalog document is missing.
  */
 
+import type { Collection, Document } from "mongodb";
 import { MetaName } from "../../shared/types/meta.js";
 import { asScenarioStatus } from "../../shared/types/scenario.js";
 import { fileRunStorage } from "../services/storage/runFiles.js";
@@ -160,9 +161,7 @@ export const mongoScenarioStorage = {
 				system_prompt: inputs.systemText,
 				context_size: contextSize,
 			};
-			const current = await findNewest(scenarios, {
-				scenario: record.scenario,
-			});
+			const current = await findCatalogScenario(scenarios, record.scenario);
 			if (!current && purged.has(record.scenario)) {
 				continue;
 			}
@@ -177,20 +176,48 @@ export const mongoScenarioStorage = {
 				await insertNewDocument(scenarios, {
 					...replacement,
 					...labels,
+					folder: record.scenario,
+					origin: "folder",
+					active: true,
 					created: new Date().toISOString(),
 				});
 				continue;
 			}
+			const currentKey = text(current.scenario) || record.scenario;
+			const renamed =
+				typeof current.folder === "string" &&
+				current.folder.length > 0 &&
+				currentKey !== current.folder;
 			if (!sameContent(current, content)) {
 				changed += 1;
-				await wipeScenarioContent(record.scenario);
-			} else if (surfaceChanged(current, replacement)) {
+				await wipeScenarioContent(currentKey);
+			} else if (!renamed && surfaceChanged(current, replacement)) {
 				changed += 1;
 			}
+			const fields = renamed
+				? {
+						catalog: true,
+						position,
+						questions: inputs.questions,
+						test: inputs.testInfo,
+						system_prompt: inputs.systemText,
+						context_size: contextSize,
+						folder: record.scenario,
+						description: replacement.description,
+						ready: replacement.ready,
+						status: replacement.status,
+						last_run: replacement.last_run,
+					}
+				: {
+						...replacement,
+						...labels,
+						folder: record.scenario,
+						origin: current.origin === "editor" ? "editor" : "folder",
+					};
 			await scenarios.updateOne(
 				{ _id: current._id },
 				{
-					$set: { ...replacement, ...labels },
+					$set: fields,
 					$unset: { inference: "", mode: "" },
 				},
 			);
@@ -205,7 +232,15 @@ export const mongoScenarioStorage = {
 			}
 		}
 		await scenarios.updateMany(
-			{ catalog: true, scenario: { $nin: ids } },
+			{
+				catalog: true,
+				origin: { $ne: "editor" },
+				$or: [
+					{ folder: { $type: "string", $nin: ids } },
+					{ folder: { $exists: false }, scenario: { $nin: ids } },
+					{ folder: null, scenario: { $nin: ids } },
+				],
+			},
 			{ $set: { catalog: false } },
 		);
 		await replaceNamed(db.collection(collections.meta), catalogMarker, {
@@ -214,6 +249,20 @@ export const mongoScenarioStorage = {
 		return { added, changed, removed };
 	},
 };
+
+async function findCatalogScenario(
+	scenarios: Collection<Document>,
+	folderId: string,
+): Promise<Document | null> {
+	const byFolder = await findNewest(scenarios, { folder: folderId });
+	if (byFolder) {
+		return byFolder;
+	}
+	return findNewest(scenarios, {
+		scenario: folderId,
+		origin: { $ne: "editor" },
+	});
+}
 
 function catalogRecords(
 	json: string,

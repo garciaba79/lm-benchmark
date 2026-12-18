@@ -16,7 +16,9 @@
 }
 
 .content {
+	display: flex;
 	flex: 1;
+	flex-direction: column;
 	min-height: 0;
 	overflow: auto;
 	padding: 24px 32px;

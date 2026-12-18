@@ -4,7 +4,11 @@
  */
 
 import type { Context, Hono } from "hono";
-import type { NotificationDocument } from "../../shared/types/notification.js";
+import type {
+	NotificationDocument,
+	NotificationLevel,
+} from "../../shared/types/notification.js";
+import { notificationLevels } from "../../shared/types/notification.js";
 import {
 	deleteNotification,
 	deleteNotifications,
@@ -12,6 +16,10 @@ import {
 	markNotificationsSeen,
 } from "../db/notifications.js";
 import { messages } from "../services/messages.js";
+import {
+	type NotificationDraft,
+	recordNotification,
+} from "../services/notifications/record.js";
 
 const recentLimit = 50;
 const maxLimit = 200;
@@ -22,6 +30,24 @@ export function registerNotificationRoutes(app: Hono): void {
 			const limit = readLimit(c.req.query("limit"));
 			const rows = await listRecentNotifications(limit);
 			return c.json(rows.map(toNotificationRow));
+		} catch (error) {
+			return storageFailure(c, error);
+		}
+	});
+	app.post("/api/notifications", async (c) => {
+		let body: unknown;
+		try {
+			body = await c.req.json();
+		} catch {
+			return c.json({ error: messages.notifications.invalidBody }, 400);
+		}
+		const draft = readDraft(body);
+		if (!draft) {
+			return c.json({ error: messages.notifications.invalidBody }, 400);
+		}
+		try {
+			await recordNotification(draft);
+			return c.json({ ok: true });
 		} catch (error) {
 			return storageFailure(c, error);
 		}
@@ -68,6 +94,30 @@ function toNotificationRow(row: NotificationDocument) {
 		body: row.body,
 		source: row.source,
 		seen: row.seen,
+	};
+}
+
+function readDraft(body: unknown): NotificationDraft | null {
+	if (!body || typeof body !== "object" || Array.isArray(body)) {
+		return null;
+	}
+	const record = body as {
+		level?: unknown;
+		title?: unknown;
+		body?: unknown;
+		source?: unknown;
+	};
+	if (typeof record.title !== "string" || !record.title.trim()) {
+		return null;
+	}
+	if (!notificationLevels.includes(record.level as NotificationLevel)) {
+		return null;
+	}
+	return {
+		level: record.level as NotificationLevel,
+		title: record.title.trim(),
+		body: typeof record.body === "string" ? record.body : null,
+		source: typeof record.source === "string" ? record.source : "frontend",
 	};
 }
 

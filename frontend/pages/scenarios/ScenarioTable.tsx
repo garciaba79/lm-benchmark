@@ -1,15 +1,39 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Pin, RotateCcw } from "lucide-react";
+import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ScenarioListItem } from "shared/types";
+import type { ScenarioSortKey, SortDirection } from "./scenarioList.ts";
 import classes from "./scenarios.module.css";
+
+interface ScenarioTableProps {
+	scenarios: ScenarioListItem[];
+	inactive: boolean;
+	pinnedKeys: ReadonlySet<string>;
+	writesEnabled: boolean;
+	sortKey: ScenarioSortKey;
+	sortDirection: SortDirection;
+	selectedId: string | null;
+	onSort: (key: ScenarioSortKey) => void;
+	onSelect: (scenario: ScenarioListItem) => void;
+	onOpen: (scenario: ScenarioListItem) => void;
+	onTogglePin: (scenario: ScenarioListItem) => void;
+	onRestore: (scenario: ScenarioListItem) => void;
+}
 
 export const ScenarioTable = ({
 	scenarios,
+	inactive,
+	pinnedKeys,
+	writesEnabled,
+	sortKey,
+	sortDirection,
+	selectedId,
+	onSort,
+	onSelect,
 	onOpen,
-}: {
-	scenarios: ScenarioListItem[];
-	onOpen: (scenario: ScenarioListItem) => void;
-}) => {
+	onTogglePin,
+	onRestore,
+}: ScenarioTableProps) => {
 	const { t } = useTranslation();
 
 	return (
@@ -17,54 +41,305 @@ export const ScenarioTable = ({
 			<table className={classes.table}>
 				<thead>
 					<tr>
-						<th scope="col">{t("pages.scenarios.columns.scenario")}</th>
-						<th scope="col">{t("pages.scenarios.columns.description")}</th>
-						<th scope="col">{t("pages.scenarios.columns.version")}</th>
-						<th scope="col">{t("pages.scenarios.columns.inference")}</th>
-						<th scope="col" className={classes.actions}>
-							<span className={classes.srOnly}>
-								{t("pages.scenarios.columns.actions")}
-							</span>
+						<SortHeader
+							label={t("pages.scenarios.columns.scenario")}
+							column="name"
+							className={classes.colScenario}
+							sortKey={sortKey}
+							sortDirection={sortDirection}
+							onSort={onSort}
+						/>
+						<SortHeader
+							label={t("pages.scenarios.columns.description")}
+							column="description"
+							className={classes.colDescription}
+							sortKey={sortKey}
+							sortDirection={sortDirection}
+							onSort={onSort}
+						/>
+						<SortHeader
+							label={t("pages.scenarios.columns.questions")}
+							column="questions"
+							sortKey={sortKey}
+							sortDirection={sortDirection}
+							onSort={onSort}
+						/>
+						{inactive ? null : (
+							<SortHeader
+								label={t("pages.scenarios.columns.results")}
+								column="results"
+								sortKey={sortKey}
+								sortDirection={sortDirection}
+								onSort={onSort}
+							/>
+						)}
+						{inactive ? null : (
+							<SortHeader
+								label={t("pages.scenarios.columns.evaluation")}
+								column="evaluation"
+								sortKey={sortKey}
+								sortDirection={sortDirection}
+								onSort={onSort}
+							/>
+						)}
+						{inactive ? (
+							<SortHeader
+								label={t("pages.scenarios.columns.status")}
+								column="status"
+								sortKey={sortKey}
+								sortDirection={sortDirection}
+								onSort={onSort}
+							/>
+						) : null}
+						{inactive ? (
+							<th scope="col" className={classes.colAction}>
+								{t("pages.scenarios.columns.restore")}
+							</th>
+						) : (
+							<th scope="col" className={classes.colAction}>
+								{t("pages.scenarios.columns.pin")}
+							</th>
+						)}
+						<th scope="col" className={classes.colAction}>
+							{t("pages.scenarios.columns.details")}
 						</th>
 					</tr>
 				</thead>
 				<tbody>
 					{scenarios.map((scenario) => {
 						return (
-							<tr key={scenario.id} className={classes.row}>
-								<td>
-									<div className={classes.name}>{scenario.name}</div>
-									<div className={classes.path}>
-										scenarios/{scenario.scenario}
-									</div>
-								</td>
-								<td className={classes.summary}>{scenario.description}</td>
-								<td className={classes.numeric}>{scenario.version}</td>
-								<td>
-									{scenario.inference === "custom"
-										? t("pages.scenarios.inferenceCustom")
-										: t("pages.scenarios.inferenceDefault")}
-								</td>
-								<td className={classes.actions}>
-									<button
-										type="button"
-										className={classes.iconButton}
-										title={t("pages.scenarios.open")}
-										aria-label={t("pages.scenarios.openNamed", {
-											name: scenario.name,
-										})}
-										onClick={() => {
-											onOpen(scenario);
-										}}
-									>
-										<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
-									</button>
-								</td>
-							</tr>
+							<ScenarioRow
+								key={scenario.id}
+								scenario={scenario}
+								inactive={inactive}
+								pinned={pinnedKeys.has(scenario.scenario)}
+								writesEnabled={writesEnabled}
+								selected={scenario.id === selectedId}
+								onSelect={onSelect}
+								onOpen={onOpen}
+								onTogglePin={onTogglePin}
+								onRestore={onRestore}
+							/>
 						);
 					})}
 				</tbody>
 			</table>
 		</div>
 	);
+};
+
+const SortHeader = ({
+	label,
+	column,
+	className,
+	sortKey,
+	sortDirection,
+	onSort,
+}: {
+	label: string;
+	column: ScenarioSortKey;
+	className?: string;
+	sortKey: ScenarioSortKey;
+	sortDirection: SortDirection;
+	onSort: (key: ScenarioSortKey) => void;
+}) => {
+	const active = sortKey === column;
+	const ariaSort = active
+		? sortDirection === "asc"
+			? "ascending"
+			: "descending"
+		: "none";
+
+	return (
+		<th scope="col" className={className} aria-sort={ariaSort}>
+			<button
+				type="button"
+				className={classes.sortButton}
+				onClick={() => {
+					onSort(column);
+				}}
+			>
+				{label}
+			</button>
+		</th>
+	);
+};
+
+const ScenarioRow = ({
+	scenario,
+	inactive,
+	pinned,
+	writesEnabled,
+	selected,
+	onSelect,
+	onOpen,
+	onTogglePin,
+	onRestore,
+}: {
+	scenario: ScenarioListItem;
+	inactive: boolean;
+	pinned: boolean;
+	writesEnabled: boolean;
+	selected: boolean;
+	onSelect: (scenario: ScenarioListItem) => void;
+	onOpen: (scenario: ScenarioListItem) => void;
+	onTogglePin: (scenario: ScenarioListItem) => void;
+	onRestore: (scenario: ScenarioListItem) => void;
+}) => {
+	const { t } = useTranslation();
+	const pinClass = pinned
+		? `${classes.iconButton} ${classes.pinnedIcon}`
+		: classes.iconButton;
+
+	const handleClick = (event: MouseEvent<HTMLTableRowElement>): void => {
+		if (event.detail > 1) {
+			return;
+		}
+		const target = event.target;
+		if (!(target instanceof Element)) {
+			return;
+		}
+		if (target.closest("button, a, input")) {
+			return;
+		}
+		onSelect(scenario);
+	};
+
+	const handleDoubleClick = (event: MouseEvent<HTMLTableRowElement>): void => {
+		const target = event.target;
+		if (!(target instanceof Element)) {
+			return;
+		}
+		if (target.closest("button, a, input")) {
+			return;
+		}
+		onOpen(scenario);
+	};
+
+	const handleOpen = (event: MouseEvent<HTMLButtonElement>): void => {
+		event.stopPropagation();
+		onOpen(scenario);
+	};
+
+	const handlePin = (event: MouseEvent<HTMLButtonElement>): void => {
+		event.stopPropagation();
+		onTogglePin(scenario);
+	};
+
+	const handleRestore = (event: MouseEvent<HTMLButtonElement>): void => {
+		event.stopPropagation();
+		onRestore(scenario);
+	};
+
+	return (
+		<tr
+			className={rowClassName(selected)}
+			aria-selected={selected || undefined}
+			onClick={handleClick}
+			onDoubleClick={handleDoubleClick}
+		>
+			<td className={classes.colScenario}>
+				<div className={classes.name}>{scenario.name}</div>
+				<div className={classes.path}>{scenario.path}</div>
+			</td>
+			<td className={`${classes.summary} ${classes.colDescription}`}>
+				{scenario.description}
+			</td>
+			<td className={classes.numeric}>{scenario.questionCount}</td>
+			{inactive ? null : (
+				<td className={classes.numeric}>
+					{t("pages.scenarios.resultsCount", {
+						count: scenario.resultCount,
+						total: scenario.activeModelCount,
+					})}
+				</td>
+			)}
+			{inactive ? null : (
+				<td
+					className={
+						scenario.evaluation === "complete"
+							? classes.evalComplete
+							: undefined
+					}
+				>
+					{t(`pages.scenarios.evaluationStatus.${scenario.evaluation}`)}
+				</td>
+			)}
+			{inactive ? (
+				<td
+					className={
+						scenario.active ? classes.statusActive : classes.statusInactive
+					}
+				>
+					{scenario.active
+						? t("pages.scenarios.statusActive")
+						: t("pages.scenarios.inactiveStatus")}
+				</td>
+			) : null}
+			<td className={classes.colAction}>
+				{inactive ? (
+					<button
+						type="button"
+						className={classes.iconButton}
+						disabled={!writesEnabled || scenario.active}
+						title={t("pages.scenarios.restore")}
+						aria-label={t("pages.scenarios.restoreNamed", {
+							name: scenario.name,
+						})}
+						onClick={handleRestore}
+						onDoubleClick={(event) => {
+							event.stopPropagation();
+						}}
+					>
+						<RotateCcw size={14} strokeWidth={1.65} aria-hidden />
+					</button>
+				) : (
+					<button
+						type="button"
+						className={pinClass}
+						disabled={!writesEnabled}
+						title={
+							pinned
+								? t("pages.scenarios.unpin", { name: scenario.name })
+								: t("pages.scenarios.pin", { name: scenario.name })
+						}
+						aria-label={
+							pinned
+								? t("pages.scenarios.unpin", { name: scenario.name })
+								: t("pages.scenarios.pin", { name: scenario.name })
+						}
+						aria-pressed={pinned}
+						onClick={handlePin}
+						onDoubleClick={(event) => {
+							event.stopPropagation();
+						}}
+					>
+						<Pin size={14} strokeWidth={1.65} aria-hidden />
+					</button>
+				)}
+			</td>
+			<td className={classes.colAction}>
+				<button
+					type="button"
+					className={classes.iconButton}
+					title={t("pages.scenarios.open")}
+					aria-label={t("pages.scenarios.openNamed", { name: scenario.name })}
+					onClick={handleOpen}
+					onDoubleClick={(event) => {
+						event.stopPropagation();
+					}}
+				>
+					<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
+				</button>
+			</td>
+		</tr>
+	);
+};
+
+const rowClassName = (selected: boolean): string => {
+	const names = [classes.row, classes.clickable];
+	if (selected) {
+		names.push(classes.selected);
+	}
+	return names.join(" ");
 };

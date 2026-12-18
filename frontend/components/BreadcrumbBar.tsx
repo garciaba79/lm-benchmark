@@ -1,7 +1,8 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, matchPath, useLocation } from "react-router-dom";
+import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
 import { usePageChrome } from "../code/pageChrome.tsx";
+import { scenarioDetailPath, scenarioListPath } from "../code/scenarioPaths.ts";
 import { getCrumbs } from "../code/shellRoutes.ts";
 import classes from "./BreadcrumbBar.module.css";
 
@@ -24,6 +25,7 @@ const crumbText = (
 export const BreadcrumbBar = () => {
 	const { t } = useTranslation();
 	const { pathname } = useLocation();
+	const navigate = useNavigate();
 	const { crumbLabel } = usePageChrome();
 	const crumbs = getCrumbs(pathname);
 	const lastIndex = crumbs.length - 1;
@@ -34,6 +36,37 @@ export const BreadcrumbBar = () => {
 		matchPath({ path: "/benchmark/models/:id", end: true }, pathname),
 	);
 	const isModelDetail = onModelsDetail || onBenchmarkModel;
+	const onScenarioAdd = Boolean(
+		matchPath({ path: "/scenarios/add", end: true }, pathname),
+	);
+	const scenarioEdit = onScenarioAdd
+		? null
+		: (matchPath({ path: "/scenarios/:id/edit", end: true }, pathname) ??
+			matchPath(
+				{ path: "/benchmark/scenarios/:id/edit", end: true },
+				pathname,
+			));
+	const scenarioDetail = onScenarioAdd
+		? null
+		: (matchPath({ path: "/scenarios/:id", end: true }, pathname) ??
+			matchPath({ path: "/benchmark/scenarios/:id", end: true }, pathname));
+	const scenarioBack = scenarioBackTarget(
+		pathname,
+		onScenarioAdd,
+		scenarioEdit?.params.id,
+		scenarioDetail?.params.id,
+	);
+	const editorBack = onScenarioAdd || Boolean(scenarioEdit);
+	const handleEditorBack = (): void => {
+		if (!scenarioBack) {
+			return;
+		}
+		if (historyIndex() > 0) {
+			navigate(-1);
+			return;
+		}
+		navigate(scenarioBack, { replace: true });
+	};
 
 	return (
 		<header className={classes.bar}>
@@ -87,6 +120,56 @@ export const BreadcrumbBar = () => {
 					{t("pages.models.backToBenchmark")}
 				</Link>
 			) : null}
+			{scenarioBack && editorBack ? (
+				<button
+					type="button"
+					className={classes.back}
+					onClick={handleEditorBack}
+				>
+					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
+					{t("pages.scenario.back")}
+				</button>
+			) : null}
+			{scenarioBack && !editorBack ? (
+				<Link className={classes.back} to={scenarioBack}>
+					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
+					{t("pages.scenario.back")}
+				</Link>
+			) : null}
 		</header>
 	);
+};
+
+const scenarioBackTarget = (
+	pathname: string,
+	adding: boolean,
+	editId: string | undefined,
+	detailId: string | undefined,
+): string | null => {
+	if (adding) {
+		return scenarioListPath(pathname);
+	}
+	if (editId) {
+		return scenarioDetailPath(pathname, decodeRouteId(editId));
+	}
+	if (detailId) {
+		return scenarioListPath(pathname);
+	}
+	return null;
+};
+
+const historyIndex = (): number => {
+	const state = window.history.state as { idx?: number } | null;
+	if (!state || typeof state.idx !== "number") {
+		return 0;
+	}
+	return state.idx;
+};
+
+const decodeRouteId = (value: string): string => {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		return value;
+	}
 };

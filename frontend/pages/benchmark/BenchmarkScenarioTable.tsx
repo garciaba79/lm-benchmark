@@ -63,7 +63,7 @@ export const BenchmarkScenarioTable = ({
 						};
 						const handleOpen = (event: MouseEvent<HTMLButtonElement>): void => {
 							event.stopPropagation();
-							onOpen(scenario.scenario);
+							onOpen(scenario.id);
 						};
 
 						return (

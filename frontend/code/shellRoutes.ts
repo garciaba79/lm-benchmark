@@ -127,6 +127,16 @@ const encodedScenarioPath = (root: string, id: string | undefined): string => {
 
 const crumbPatterns: CrumbPattern[] = [
 	{
+		pattern: "/scenarios/add",
+		crumbs: () => {
+			return [
+				dataGroup,
+				{ labelKey: "nav.scenarios", to: "/scenarios" },
+				{ labelKey: "pages.scenarioEdit.addTitle", to: null },
+			];
+		},
+	},
+	{
 		pattern: "/scenarios/:id/edit",
 		crumbs: (params) => {
 			const scenarioPath = encodedScenarioPath("/scenarios", params.id);

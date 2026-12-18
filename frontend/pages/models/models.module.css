@@ -84,8 +84,7 @@
 	pointer-events: none;
 }
 
-.searchInput,
-.filter {
+.searchInput {
 	height: 32px;
 	border: 1px solid var(--app-border-strong);
 	border-radius: var(--radius-sm);
@@ -94,22 +93,56 @@
 	font: inherit;
 	font-size: 13px;
 	line-height: 18px;
-}
-
-.searchInput {
 	width: 100%;
 	padding: 0 12px 0 32px;
 }
 
-.filter {
-	padding: 0 28px 0 10px;
+.searchInput:focus {
+	outline: none;
+	border-color: var(--app-accent);
+}
+
+.segmented {
+	display: inline-flex;
+	height: 32px;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--app-border-strong);
+	border-radius: var(--radius-sm);
+	background: var(--app-bg);
+	min-inline-size: 0;
+}
+
+.segment {
+	display: inline-flex;
+	align-items: center;
+	height: 100%;
+	padding: 0 12px;
+	border: none;
+	border-right: 1px solid var(--app-border-strong);
+	background: transparent;
+	color: var(--app-ink-secondary);
+	font: inherit;
+	font-size: 13px;
+	font-weight: var(--weight-regular);
+	line-height: 17px;
 	cursor: pointer;
 }
 
-.searchInput:focus,
-.filter:focus {
-	outline: none;
-	border-color: var(--app-accent);
+.segment:last-child {
+	border-right: none;
+}
+
+.segment:hover:not([aria-pressed="true"]) {
+	background: var(--app-surface-hover);
+	color: var(--app-ink-primary);
+}
+
+.segment[aria-pressed="true"] {
+	background: var(--app-nav-active-bg);
+	color: var(--app-accent);
+	font-weight: var(--weight-medium);
 }
 
 .searchInput::placeholder {
@@ -276,6 +309,14 @@
 
 .selected td {
 	color: var(--app-ink-primary);
+	font-weight: var(--weight-regular);
+}
+
+.colAction {
+	width: 68px;
+	text-align: center;
+	vertical-align: middle;
+	white-space: nowrap;
 }
 
 .iconButton {
@@ -291,13 +332,18 @@
 	cursor: pointer;
 }
 
-.iconButton:hover {
+.iconButton:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.iconButton:hover:not(:disabled) {
 	background: var(--app-surface-subtle);
 	color: var(--app-ink-primary);
 }
 
 .iconButton.pinnedIcon,
-.iconButton.pinnedIcon:hover {
+.iconButton.pinnedIcon:hover:not(:disabled) {
 	color: var(--app-accent);
 }
 

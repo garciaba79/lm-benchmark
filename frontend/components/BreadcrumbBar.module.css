@@ -51,11 +51,16 @@
 	align-items: center;
 	gap: 6px;
 	flex-shrink: 0;
+	padding: 0;
+	border: none;
+	background: transparent;
 	color: var(--app-ink-secondary);
+	font: inherit;
 	font-size: 13px;
 	font-weight: var(--weight-regular);
 	line-height: 18px;
 	text-decoration: none;
+	cursor: pointer;
 }
 
 .back:hover {

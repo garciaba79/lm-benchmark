@@ -30,7 +30,7 @@ The shell supports dark and light mode. The choice is remembered.
 
 While a global process lock is held, the user can still open pages and read data. Buttons that start a long-running process are disabled. Controls that write scenarios, results, evaluations, inference overrides, or the settings a run reads are disabled.
 
-Views other than Models show active models and their data only. They do not use the word inactive. The Models page is the exception and has its own filter.
+Views other than Models show active models and their data only. The Models page is the exception and has its own filter. The Scenarios page has a separate Inactive control for scenarios.
 
 ## Every view
 
@@ -80,11 +80,11 @@ Results and Evaluations need the data server and MongoDB. Update models and Benc
 
 ## Models (Data)
 
-The page title is "Models". The pin bar sits under the description. A search box, a filter, and Show Keys sit above the table. The search placeholder is "Search models...". The filter choices are Active (the default), Inactive, and All. This is the only view that lists inactive models. Show Keys is off until the user turns it on. On this list it shows the model key under the display name. It does not add columns.
+The page title is "Models". The pin bar sits under the description. A search box, a segmented Active, Inactive, and All control, and Show Keys sit above the table. The search placeholder is "Search models...". Active is the default. This is the only view that lists inactive models. Show Keys is off until the user turns it on. On this list it shows the model key under the display name. It does not add columns.
 
-The columns, in order, are Display Name, Architecture, Params, Total, Quant, Size, Publisher, Active, Pin, and Details. Params is the raw label. Total is the short form of `params_number`, such as 24B, 35B, 8B, or 350M. A column header sorts that column. The next click reverses the order. Params and Total both sort by `params_number`. The count is taken from the display name. The list starts at the largest total, then the largest file. Equal totals keep the larger file first when the order reverses. Pin and Details do not sort. The Active column is shown only when the filter is All. An active cell says "Yes". An inactive cell is empty. The Pin column sits before Details. Its button pins or unpins that model and does not open the side panel or the detail page. The Details header is the word "Details". That button, or a double-click, opens the model detail page.
+The columns, in order, are Display Name, Architecture, Params, Total, Quant, Size, Publisher, Active, Pin, and Details. Params is the raw label. Total is the short form of `params_number`, such as 24B, 35B, 8B, or 350M. A column header sorts that column. The next click reverses the order. Params and Total both sort by `params_number`. The count is taken from the display name. The list starts at the largest total, then the largest file. That sort stays when the user opens a detail page or another view and comes back. Equal totals keep the larger file first when the order reverses. Pin and Details do not sort. The Active column is shown only when the filter is All. An active cell says "Yes". An inactive cell is empty. The Pin column sits before Details. Its button pins or unpins that model and does not open the side panel or the detail page. The Details header is the word "Details". That button, or a double-click, opens the model detail page.
 
-The shared pin bar on this data view remembers up to ten models. Clicking a pin opens the model detail page.
+The shared pin bar on this data view remembers up to ten models. It shows a pin only when that model is in the current filtered rows and the model is active. Inactive models cannot be pinned. A model that becomes inactive loses its pin. Clicking a pin opens the model detail page. A selected row keeps each cell's weight. The name keeps its own color. The other cells use the primary ink.
 
 Click a row to open a side panel. That click does not pin the model. Click the same row again, or press Esc, to close the panel. Another row switches the panel. A double-click keeps that row selected and opens the detail page. Back to Models returns with the same row selected and the panel open. The panel shows Architecture, Params, Quantization, Size on Disk, Publisher, and Active ("Yes" or "No"). Show Keys adds the model key and the document id. Its overview labels are Test Results, Evaluations, and Avg Speed. Those numbers are read from stored data. A link opens the detail page.
 
@@ -104,54 +104,51 @@ Both buttons are disabled while the global process lock is held, and while the m
 
 ## Scenarios
 
-There is one live document per scenario id. Edits update that document.
+There is one live document per scenario id. The page route is `/scenarios/` plus the document id. The text under the name is the business key, `category/name`, such as `agentic/expense builder`. The category is not part of the route or the breadcrumb.
 
 ### List
 
-Search and a filter sit above the table. The filter choices are Active and Deleted. Active is the default and means not marked for deletion. The names of those choices can change later.
+The title is "Scenarios". The subtitle is "Browse, search, and manage benchmark scenarios." The pin bar sits under the subtitle. Search, an Active and Inactive control, a category MultiSelect, and Add sit above the table. The search placeholder is "Search scenarios...". The category placeholder is "Categories". No selected category means every category. Active is selected by default and the list shows active scenarios. Inactive shows only inactive scenarios. Add is an outline button. Active and Inactive are one segmented control.
 
-The columns, in order, are Scenario, Description, Context size, Results, and Details. The Scenario cell shows the name, with the scenario id under it. Results says whether any results exist. There is no Version column and no Inference column.
+The columns, in order, are Scenario, Description, Questions, Results, Evaluation, Pin, and Details. The Scenario cell shows the name, with the business key under it. Scenario is at least 320px wide. Description is at least 500px wide. Questions is how many questions the scenario has. Results is how many of the active models have a result, written as a count over the active-model count, such as 17/40, 0/40, 40/40, or 0/0. Evaluation is completed, partial, or unstarted for those active models. Completed means every active model is named by the Settings evaluation model's score table or evaluation record. Partial means some are. Unstarted means none are, or there are no active models. A model counts when its key is on a score row or in the evaluation's evaluated keys. There is no Context size column, no Version column, and no Inference column. Pin and Details are centered icon buttons.
 
-The list starts by scenario name. A column header sorts that column. The next click reverses the order. The Details column does not sort.
+When Inactive is selected, Results, Evaluation, and Pin are hidden. A Status column and a Restore column appear before Details. Status says active or inactive. Restore clears the inactive mark. The row stays on the current list, Status becomes active, and Restore is disabled. The user cannot pin an inactive scenario.
 
-The Details header is the word "Details". That button, or a double-click, opens the scenario detail page.
+The list starts by scenario name. A column header sorts that column. The next click reverses the order. That sort stays when the user opens a detail page or another view and comes back. Switching Active and Inactive returns the sort to name. Pin, Restore, and Details do not sort.
 
-The shared pin bar on this data view remembers up to ten scenarios. A pin opens the scenario detail page.
+A click highlights the row and does nothing else. Clicking the highlighted row clears the highlight. The highlight stays when the user leaves the list and comes back. A selected row keeps each cell's weight. The name keeps its own color. The other cells use the primary ink. The Details header is the word "Details". That button, or a double-click, opens the scenario detail page. Search matches the name, the business key, the description, and the category. The category control narrows the same list.
 
-Actions on a row:
+The shared pin bar on this data view remembers up to ten scenarios. It shows a pin only when that scenario is in the current filtered rows and the scenario is active. An inactive scenario cannot be pinned. Marking a scenario inactive removes its pin. A pin opens the scenario detail page.
 
-- Delete scenario, when it is not marked. This marks the scenario and hard-deletes its results, evaluations, scores, inference overrides, and pins.
-- Restore, when it is marked. This clears the mark. The associated data stays deleted.
-
-Delete asks for confirmation.
+Add opens the add page. A list that cannot load shows one muted line: "The scenario list is unavailable." Delete, Restore, Edit, and Add are disabled while the global lock is held or the data server or MongoDB is not ready. A failed restore is one console notification.
 
 ### Detail
 
-A readable page with these sections:
+A readable page. Back returns to Scenarios, or to Benchmark when the page was opened from there. The header row is the name and the business key, with Edit and then Delete on the right. The description sits under that row. Then:
 
-- Name and short description
-- System prompt
-- Questions, as numbered short previews
-- Context size
+- System prompt, in the same sans text as a question
+- Context size. Unset reads "Not set". A set value reads as tokens, such as "8,192 tokens".
+- Questions, the full text of each question, with a count beside the heading. Markdown is rendered with Mantine typography, so heading levels keep distinct sizes. Heading weight stays at 500. Plain text stays text.
 
 The page does not show a version and does not show general inference settings. Inference for a scenario and a model is edited on Inference settings.
 
-Edit opens the editor. Delete this scenario is the page action. If the scenario is already marked, Restore is shown instead. Back returns to Scenarios, or to Benchmark when the page was opened from there.
+Edit and Delete are outline buttons. Edit is not a solid primary button. Delete asks for confirmation, then marks the scenario inactive and hard-deletes its results, evaluations, scores, scenario stats, inference overrides, and pins. An inactive scenario is read-only. Edit and Delete are hidden. No action on that page changes it. A missing scenario is one muted line.
 
-### Edit
+### Add and edit
 
-Stacked sections. The edit is saved when the user leaves the page.
+Add is `/scenarios/add`. Edit is `/scenarios/:id/edit`, and the same page under Benchmark. They share one form. Add creates a scenario. Edit updates one. The editor does not write the question folder.
 
-- Name and description. A blank name is not stored.
-- System prompt
-- Questions. The user can select, edit, add, remove, and reorder them. A removed question can be undone until the user leaves the editor.
-- Context size
+The form has no section headings. The fields are Name, Description, System prompt, then Category and Context size on one row, then Questions. Name and category are required. The name box is at most 380px wide and its placeholder is "e.g. Expense Builder". Description and the system prompt are the full width of the form, about five rows. Their placeholders are "Describe what this scenario tests..." and "Optional system prompt for all questions in this scenario...". Category is a 220px select, a plus button that opens an inline name row, and a trash button. The new-category placeholder is "Single-level category...". Removing a category is disabled when other scenarios use it, with the tooltip "Can't remove a category when used by other scenarios." Context size is a 200px number, greater than zero, or empty to leave it unset. Its placeholder is "Optional (0–128000)". Questions are a 270px list and an editor. The question placeholder is "Enter question text or Markdown...". The question box stretches to the bottom of the page, just above the console. The list stays when there are no questions. Questions can be selected, edited, added, removed, and reordered. The latest removal can be undone until the user leaves. The path line shows the business key. Edit's button is Cancel. Add's button is Delete. Neither is a solid primary button. Add and edit use the same placeholders.
 
-Changing the questions, the system prompt, or the context size hard-deletes every result, evaluation, score, scenario stats document, and pin for the scenario. Inference overrides stay. The page asks the user to confirm before that save. Staying keeps the edits on the page and writes nothing. Leaving saves and clears that associated data. Changing the name or description does not.
+The form saves when the user leaves the page. It does not save on each field. Leaving with a blank name or category, or an invalid context size, stays on the page and shows the validation. Nothing is written.
 
-The editor updates the scenario document only. It does not write the question folder.
+On edit, changing the questions, the system prompt, or the context size asks "Save changes and clear results?" before that save. Staying writes nothing. Leaving saves, then hard-deletes every result, evaluation, score, scenario stats document, and pin for the scenario, and drops the scenario from root stats. Inference overrides stay. Changing the name, description, or category saves with no confirm and does not clear those documents. The business key and every document that stores it are updated.
 
-This pass does not add a create-scenario button or a copy-scenario action. Back returns to the detail page.
+Edit's action is Cancel. With no changes, Cancel returns to the detail page. With changes, it asks "Are you sure you want to cancel editing the scenario and undo your changes?" Yes discards and goes back. No stays. Add's action is Delete. It asks "Are you sure you want to delete the scenario?" only after the user has added a question. With no questions, Delete discards and returns to the list without asking. Yes discards the unsaved scenario and returns to the list. No stays. There is no copy action.
+
+Add and edit are not left on the browser history stack. Cancel, Delete, and Back pop that entry when the page was opened from the previous one. A link or sidebar move replaces the add or edit entry, so Back does not return to the form. A browser Back from the form still returns to the page that opened it, after the leave rules.
+
+An edit route for an inactive scenario fails. The page shows that the scenario is inactive and does not offer the form. Add has no scenario id. Back on edit returns to the detail page and follows the leave rules. Back on add returns to the list and follows the same rules.
 
 ## Inference settings (Action)
 

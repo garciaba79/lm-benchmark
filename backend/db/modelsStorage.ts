@@ -3,7 +3,8 @@
  *
  * save() receives the models currently in LM Studio. Each one is stored
  * complete, with active true. Models already in the collection but missing
- * from that list are marked inactive. Nothing is deleted.
+ * from that list are marked inactive. Model documents are not deleted.
+ * Model pins for keys that are not in that active list are removed.
  */
 
 import type { AnyBulkWriteOperation } from "mongodb";
@@ -91,6 +92,10 @@ export async function saveActiveModels(
 		{ key: { $nin: keys } },
 		{ $set: { active: false } },
 	);
+	await db.collection(collections.pins).deleteMany({
+		kind: "model",
+		"ref.key": { $nin: keys },
+	});
 }
 
 function modelDocument(

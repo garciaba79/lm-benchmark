@@ -5,13 +5,20 @@ export const scenarioListPath = (pathname: string): string => {
 	return "/scenarios";
 };
 
-export const scenarioEditPath = (
-	pathname: string,
-	scenarioId: string,
-): string => {
-	const id = encodeURIComponent(scenarioId);
+export const scenarioDetailPath = (pathname: string, id: string): string => {
 	if (pathname.startsWith("/benchmark")) {
-		return `/benchmark/scenarios/${id}/edit`;
+		return `/benchmark/scenarios/${encodeURIComponent(id)}`;
 	}
-	return `/scenarios/${id}/edit`;
+	return `/scenarios/${encodeURIComponent(id)}`;
+};
+
+export const scenarioEditPath = (pathname: string, id: string): string => {
+	if (pathname.startsWith("/benchmark")) {
+		return `/benchmark/scenarios/${encodeURIComponent(id)}/edit`;
+	}
+	return `/scenarios/${encodeURIComponent(id)}/edit`;
+};
+
+export const scenarioAddPath = (): string => {
+	return "/scenarios/add";
 };

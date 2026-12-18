@@ -33,6 +33,17 @@ export function liveFilter(
 	return { $and: [filter, notDeleted] };
 }
 
+/** Active unless `active` is false or `deleted_at` is set. */
+export function scenarioIsActive(document: {
+	active?: boolean | null;
+	deleted_at?: unknown;
+}): boolean {
+	if (document.active === false) {
+		return false;
+	}
+	return !deletedAt(document.deleted_at);
+}
+
 const purgedName = MetaName.PurgedScenarios;
 
 export async function retentionDays(): Promise<number> {
@@ -93,7 +104,7 @@ export async function markScenario(scenarioId: string): Promise<boolean> {
 	}
 	const stamp = new Date().toISOString();
 	await scenarios.updateMany(unmarkedQuery(scenarioId), {
-		$set: { deleted_at: stamp },
+		$set: { deleted_at: stamp, active: false },
 	});
 	await removeScenarioData(scenarioId, true);
 	await detachRootStats(db, new Set([scenarioId]));
@@ -112,6 +123,7 @@ export async function restoreScenario(scenarioId: string): Promise<boolean> {
 		return false;
 	}
 	await scenarios.updateMany(markedScenarioQuery(scenarioId), {
+		$set: { active: true },
 		$unset: { deleted_at: "" },
 	});
 	return true;

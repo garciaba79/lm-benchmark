@@ -34,7 +34,7 @@ export async function loadBenchmarkCatalog(): Promise<BenchmarkCatalog> {
 			scenario: item.scenario,
 			name: item.name,
 			description: item.description,
-			version: item.version,
+			version: 1,
 			hasResult: run?.hasResult ?? false,
 			lastRun: run?.lastRun ?? null,
 		});

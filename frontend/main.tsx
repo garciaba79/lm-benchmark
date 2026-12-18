@@ -4,7 +4,6 @@ import { MantineProvider } from "@mantine/core";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
-import { BrowserRouter } from "react-router-dom";
 import App from "./App.tsx";
 import { i18n, i18nReady } from "./lib/i18n.ts";
 import { theme } from "./theme.ts";
@@ -20,9 +19,7 @@ const renderApp = (): void => {
 		<StrictMode>
 			<I18nextProvider i18n={i18n}>
 				<MantineProvider theme={theme} defaultColorScheme="light">
-					<BrowserRouter>
-						<App />
-					</BrowserRouter>
+					<App />
 				</MantineProvider>
 			</I18nextProvider>
 		</StrictMode>,

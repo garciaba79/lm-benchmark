@@ -321,9 +321,13 @@
 }
 
 .detailCell {
-	width: 40px;
-	padding-right: 8px;
-	text-align: right;
+	width: 68px;
+	text-align: center;
+	white-space: nowrap;
+}
+
+.table td.detailCell {
+	vertical-align: middle;
 }
 
 .check {

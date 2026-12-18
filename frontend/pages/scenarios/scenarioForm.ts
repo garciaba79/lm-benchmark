@@ -1,143 +1,110 @@
-import type {
-	InferenceOption,
-	ScenarioDetail,
-	ScenarioDraft,
+import {
+	normalizeCategory,
+	type ScenarioDetail,
+	type ScenarioDraft,
+	scenarioKey,
 } from "shared/types";
 
-export const draftFromDetail = (detail: ScenarioDetail): ScenarioDraft => {
-	const values = detail.inferenceValues;
+export const emptyDraft = (): ScenarioDraft => {
 	return {
-		name: detail.name,
-		description: detail.description,
-		systemPrompt: detail.systemPrompt,
-		questions: detail.questions.map((question) => question.text),
-		inference: Object.keys(values).length > 0 ? { ...values } : null,
+		name: "",
+		description: "",
+		category: "",
+		systemPrompt: "",
+		questions: [],
+		contextSize: null,
 	};
 };
 
-export const serializeDraft = (draft: ScenarioDraft): string => {
+export const draftFromDetail = (detail: ScenarioDetail): ScenarioDraft => {
+	return {
+		name: detail.name,
+		description: detail.description,
+		category: normalizeCategory(detail.category),
+		systemPrompt: detail.systemPrompt,
+		questions: detail.questions.map((question) => question.text),
+		contextSize: detail.contextSize,
+	};
+};
+
+export const contextRawFrom = (size: number | null): string => {
+	if (size == null) {
+		return "";
+	}
+	return String(size);
+};
+
+/** Empty clears the size. A non-positive value is invalid. */
+export const parseContextSize = (raw: string): number | null | undefined => {
+	const trimmed = raw.trim();
+	if (!trimmed) {
+		return null;
+	}
+	const value = Number(trimmed);
+	if (!Number.isFinite(value) || value <= 0) {
+		return undefined;
+	}
+	return value;
+};
+
+export const draftSignature = (
+	draft: ScenarioDraft,
+	contextRaw: string,
+): string => {
 	return JSON.stringify({
-		name: draft.name.trim(),
-		description: draft.description.trim(),
+		name: draft.name,
+		description: draft.description,
+		category: normalizeCategory(draft.category),
 		systemPrompt: draft.systemPrompt,
 		questions: draft.questions,
-		inference: sortedInference(draft.inference),
+		contextRaw,
 	});
 };
 
-export const payloadOf = (draft: ScenarioDraft): ScenarioDraft => {
-	const parsed = JSON.parse(serializeDraft(draft)) as ScenarioDraft;
-	return parsed;
+export const payloadOf = (
+	draft: ScenarioDraft,
+	contextRaw: string,
+): ScenarioDraft | null => {
+	const contextSize = parseContextSize(contextRaw);
+	if (contextSize === undefined) {
+		return null;
+	}
+	if (!draft.name.trim()) {
+		return null;
+	}
+	if (!scenarioKey(draft.category, draft.name)) {
+		return null;
+	}
+	return {
+		name: draft.name.trim(),
+		description: draft.description.trim(),
+		category: normalizeCategory(draft.category),
+		systemPrompt: draft.systemPrompt,
+		questions: draft.questions,
+		contextSize,
+	};
 };
 
-export const fieldLabel = (key: string): string => {
-	return key
-		.split("_")
-		.map((part, index) => {
-			if (part.length <= 1) {
-				return part.toUpperCase();
-			}
-			if (index === 0) {
-				return `${part.charAt(0).toUpperCase()}${part.slice(1)}`;
-			}
-			return part;
-		})
-		.join(" ");
-};
-
-export const formatInference = (
-	values: Record<string, string | number>,
-): string => {
-	return Object.entries(values)
-		.map(([key, value]) => `${key}: ${value}`)
-		.join(", ");
+export const isDestructiveChange = (
+	base: ScenarioDraft,
+	next: ScenarioDraft,
+): boolean => {
+	if (base.systemPrompt.trim() !== next.systemPrompt.trim()) {
+		return true;
+	}
+	if (base.contextSize !== next.contextSize) {
+		return true;
+	}
+	if (base.questions.length !== next.questions.length) {
+		return true;
+	}
+	return base.questions.some((question, index) => {
+		return question.trim() !== (next.questions[index] ?? "").trim();
+	});
 };
 
 export const questionPreview = (text: string): string => {
 	return text.replace(/\s+/g, " ").trim();
-};
-
-export const fieldsFor = (
-	options: readonly InferenceOption[],
-	inference: Record<string, string | number> | null,
-): InferenceOption[] => {
-	const known = new Set(options.map((option) => option.key));
-	const extras: InferenceOption[] = [];
-	for (const [key, value] of Object.entries(inference ?? {})) {
-		if (known.has(key)) {
-			continue;
-		}
-		extras.push({
-			key,
-			control: typeof value === "number" ? "number" : "text",
-			step: typeof value === "number" ? 1 : null,
-			min: null,
-			max: null,
-			defaultValue: null,
-		});
-	}
-	return [...options, ...extras];
-};
-
-export const overridesDiffer = (
-	inference: Record<string, string | number> | null,
-	options: readonly InferenceOption[],
-): boolean => {
-	if (!inference) {
-		return false;
-	}
-	return Object.entries(inference).some(([key, value]) => {
-		const option = options.find((item) => item.key === key);
-		if (!option || option.defaultValue === null) {
-			return true;
-		}
-		return option.defaultValue !== value;
-	});
-};
-
-export const valueMatchesDefault = (
-	option: InferenceOption,
-	raw: string,
-): boolean => {
-	if (option.defaultValue === null) {
-		return false;
-	}
-	if (option.control === "number") {
-		const parsed = Number(raw);
-		return Number.isFinite(parsed) && parsed === option.defaultValue;
-	}
-	return raw === String(option.defaultValue);
-};
-
-export const commitInference = (
-	current: Record<string, string | number> | null,
-	option: InferenceOption,
-	raw: string,
-): Record<string, string | number> | null => {
-	const next = { ...(current ?? {}) };
-	const trimmed = raw.trim();
-	if (!trimmed) {
-		delete next[option.key];
-		return emptyInference(next);
-	}
-	if (option.control === "number") {
-		const parsed = Number(trimmed);
-		if (!Number.isFinite(parsed)) {
-			return current;
-		}
-		if (option.defaultValue === parsed) {
-			delete next[option.key];
-		} else {
-			next[option.key] = parsed;
-		}
-		return emptyInference(next);
-	}
-	if (option.defaultValue === trimmed) {
-		delete next[option.key];
-	} else {
-		next[option.key] = trimmed;
-	}
-	return emptyInference(next);
 };
 
 export const moveItem = (
@@ -197,24 +164,6 @@ export const selectedAfterRemove = (
 	return selected;
 };
 
-const sortedInference = (
-	inference: ScenarioDraft["inference"],
-): ScenarioDraft["inference"] => {
-	if (!inference) {
-		return null;
-	}
-	const sorted: Record<string, string | number> = {};
-	for (const key of Object.keys(inference).sort()) {
-		const value = inference[key];
-		if (value !== undefined) {
-			sorted[key] = value;
-		}
-	}
-	return Object.keys(sorted).length > 0 ? sorted : null;
-};
-
-const emptyInference = (
-	values: Record<string, string | number>,
-): Record<string, string | number> | null => {
-	return Object.keys(values).length > 0 ? values : null;
+export const formatContextSize = (size: number): string => {
+	return new Intl.NumberFormat("en-US").format(size);
 };

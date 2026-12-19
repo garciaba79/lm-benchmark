@@ -134,6 +134,12 @@
 	border-right: none;
 }
 
+.segmentIcon {
+	justify-content: center;
+	width: 32px;
+	padding: 0;
+}
+
 .segment:hover:not([aria-pressed="true"]) {
 	background: var(--app-surface-hover);
 	color: var(--app-ink-primary);
@@ -142,6 +148,28 @@
 .segment[aria-pressed="true"] {
 	background: var(--app-nav-active-bg);
 	color: var(--app-accent);
+	font-weight: var(--weight-medium);
+}
+
+.publisherFilter {
+	width: 240px;
+	max-width: 100%;
+}
+
+.publisherFilterInput {
+	min-height: 32px;
+	border-color: var(--app-border-strong);
+	background: var(--app-bg);
+	color: var(--app-ink-primary);
+	font-size: 13px;
+}
+
+.publisherFilterInput::placeholder {
+	color: var(--app-ink-muted);
+}
+
+.publisherPill {
+	border-radius: var(--radius-sm);
 	font-weight: var(--weight-medium);
 }
 

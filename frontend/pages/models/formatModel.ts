@@ -139,6 +139,114 @@ export const modelSearchText = (
 	return parts.join(" ").toLowerCase();
 };
 
+export const paramSizeFilters = ["4B", "8B", "14B", "15B+"] as const;
+
+export type ParamSizeFilter = (typeof paramSizeFilters)[number];
+
+interface ParamSizeRange {
+	min: number;
+	max: number | null;
+}
+
+// Upper bounds are exclusive. 15B+ has no upper bound.
+const paramSizeRanges: Record<ParamSizeFilter, ParamSizeRange> = {
+	"4B": { min: 0, max: 5_000_000_000 },
+	"8B": { min: 5_000_000_000, max: 9_000_000_000 },
+	"14B": { min: 9_000_000_000, max: 15_000_000_000 },
+	"15B+": { min: 15_000_000_000, max: null },
+};
+
+const countInParamRange = (count: number, range: ParamSizeRange): boolean => {
+	if (count < range.min) {
+		return false;
+	}
+	if (range.max !== null && count >= range.max) {
+		return false;
+	}
+	return true;
+};
+
+const modelInParamSizes = (
+	count: number | null,
+	sizes: readonly ParamSizeFilter[],
+): boolean => {
+	if (sizes.length === 0) {
+		return true;
+	}
+	if (count === null || !Number.isFinite(count)) {
+		return false;
+	}
+	for (const size of sizes) {
+		if (countInParamRange(count, paramSizeRanges[size])) {
+			return true;
+		}
+	}
+	return false;
+};
+
+const publisherName = (publisher: string | null): string => {
+	return publisher?.trim() ?? "";
+};
+
+export const modelPublishers = (models: readonly ModelView[]): string[] => {
+	const names = new Set<string>();
+	for (const model of models) {
+		const name = publisherName(model.publisher);
+		if (name) {
+			names.add(name);
+		}
+	}
+	const sorted = [...names];
+	sorted.sort((left, right) => {
+		return left.localeCompare(right, undefined, { sensitivity: "base" });
+	});
+	return sorted;
+};
+
+const modelInPublishers = (
+	publisher: string | null,
+	selected: readonly string[],
+): boolean => {
+	if (selected.length === 0) {
+		return true;
+	}
+	const name = publisherName(publisher);
+	if (!name) {
+		return false;
+	}
+	return selected.includes(name);
+};
+
+export const filterModelRows = (
+	models: readonly ModelView[],
+	query: string,
+	showKeys: boolean,
+	sizes: readonly ParamSizeFilter[],
+	publishers: readonly string[],
+): ModelView[] => {
+	const matched = models.filter((model) => {
+		if (!modelInParamSizes(model.paramsNumber, sizes)) {
+			return false;
+		}
+		return modelInPublishers(model.publisher, publishers);
+	});
+	const needle = query.trim().toLowerCase();
+	if (!needle) {
+		return matched;
+	}
+	return matched.filter((model) => {
+		return modelSearchText(model, showKeys).includes(needle);
+	});
+};
+
+export const publishersInList = (
+	selected: readonly string[],
+	options: readonly string[],
+): string[] => {
+	const allowed = new Set(options);
+	return selected.filter((name) => allowed.has(name));
+};
+
 export type RefreshAge =
 	| { kind: "never" }
 	| { kind: "justNow" }

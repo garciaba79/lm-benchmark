@@ -305,6 +305,18 @@
 				"inactive": "Inactive",
 				"all": "All"
 			},
+			"paramsFilter": "Parameter total",
+			"paramsSizes": {
+				"4B": "4B",
+				"8B": "8B",
+				"14B": "14B",
+				"15B+": "15B+"
+			},
+			"params15bHint": "Covers 15B and larger models, regardless of local hardware limits.",
+			"paramsLocked": "One size at a time",
+			"paramsUnlocked": "Several sizes",
+			"publishers": "Publishers",
+			"noPublishers": "No publishers",
 			"showKeys": "Show Keys",
 			"columns": {
 				"name": "Display Name",
@@ -355,7 +367,7 @@
 			"backToBenchmark": "Back to Benchmark",
 			"loading": "Loading models…",
 			"empty": "No models in this list.",
-			"noMatch": "No models match this search.",
+			"noMatch": "No models match.",
 			"unavailable": "The model list is unavailable.",
 			"missing": "This model is not stored.",
 			"detailTitle": "Model"

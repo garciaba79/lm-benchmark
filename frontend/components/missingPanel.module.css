@@ -1,0 +1,57 @@
+.button {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--app-ink-muted);
+	cursor: pointer;
+}
+
+.button:hover {
+	background: var(--app-surface-subtle);
+	color: var(--app-ink-primary);
+}
+
+.panel {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px 0;
+	border-top: 1px solid var(--app-border);
+	border-bottom: 1px solid var(--app-border);
+}
+
+.heading {
+	margin: 0;
+	color: var(--app-ink-primary);
+	font-size: 13px;
+	font-weight: var(--weight-medium);
+	line-height: 18px;
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	max-height: 180px;
+	overflow-y: auto;
+}
+
+.line {
+	margin: 0;
+	color: var(--app-ink-secondary);
+	font-size: 13px;
+	font-weight: var(--weight-regular);
+	line-height: 18px;
+}
+
+.name {
+	color: var(--app-ink-primary);
+	font-weight: var(--weight-medium);
+}

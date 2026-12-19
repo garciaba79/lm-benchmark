@@ -80,7 +80,11 @@ Results and Evaluations need the data server and MongoDB. Update models and Benc
 
 ## Models (Data)
 
-The page title is "Models". The pin bar sits under the description. A search box, a segmented Active, Inactive, and All control, and Show Keys sit above the table. The search placeholder is "Search models...". Active is the default. This is the only view that lists inactive models. Show Keys is off until the user turns it on. On this list it shows the model key under the display name. It does not add columns.
+The page title is "Models". Under the description, the page says how many models are in the current Active, Inactive, or All list, such as "There are 40 models." A count of 1 says "There is 1 model." Search, parameter total, and publisher do not change that count. The line is hidden while the list is loading or unavailable. The pin bar sits under that count. A search box, a segmented Active, Inactive, and All control, a parameter-total control, a publisher MultiSelect, and Show Keys sit above the table, in that order. The search placeholder is "Search models...". Active is the default. This is the only view that lists inactive models. Show Keys is off until the user turns it on. On this list it shows the model key under the display name. It does not add columns.
+
+The parameter-total control uses the same segmented buttons as Active, Inactive, and All. The buttons are 4B, 8B, 14B, and 15B+, with a lock on the right. The lock starts on. While it is on, one size can be pressed, and pressing that size again clears it. The open lock allows several sizes at once. Locking again keeps the size pressed last. The list shows a model when its `params_number` falls in any pressed range. When none are pressed, every total is shown. 4B is 0 up to 5000000000, 8B is 5000000000 up to 9000000000, 14B is 9000000000 up to 15000000000, and 15B+ is 15000000000 and greater. The top of 4B, 8B, and 14B is excluded. A model with no count stays in the list when no button is pressed, and drops out while any button is pressed. The 15B+ button has a tooltip: "Covers 15B and larger models, regardless of local hardware limits."
+
+The publisher control is a MultiSelect with chips, the same kind of control as scenario categories. Its choices are the publishers on the models loaded for the current Active, Inactive, or All list. Those choices change when that list changes. No selection shows every publisher. One or more selections show models from any of those publishers. A selected publisher that is not on the current list is removed from the selection. When search, parameter total, or publisher leaves no rows, the list says "No models match."
 
 The columns, in order, are Display Name, Architecture, Params, Total, Quant, Size, Publisher, Active, Pin, and Details. Params is the raw label. Total is the short form of `params_number`, such as 24B, 35B, 8B, or 350M. A column header sorts that column. The next click reverses the order. Params and Total both sort by `params_number`. The count is taken from the display name. The list starts at the largest total, then the largest file. That sort stays when the user opens a detail page or another view and comes back. Equal totals keep the larger file first when the order reverses. Pin and Details do not sort. The Active column is shown only when the filter is All. An active cell says "Yes". An inactive cell is empty. The Pin column sits before Details. Its button pins or unpins that model and does not open the side panel or the detail page. The Details header is the word "Details". That button, or a double-click, opens the model detail page.
 
@@ -94,7 +98,7 @@ No button on this page starts a long-running process.
 
 ## Update models (Action)
 
-The page title is "Update models". A quiet line under the title uses the last models refresh. When models are stored and that time is known, the line says when the refresh happened. When models are stored and the time is missing, the line says "Last refresh unknown". When no models are stored, the line says "Models have not been updated yet". The primary button is "Refresh models". While it runs, the label is "Refreshing…". "Dry run" is shown only when Settings has Show dry run on. That checkbox defaults to off. While a dry run is working, the label is "Dry run…".
+The page title is "Update models". A quiet line under the title uses the last models refresh. When models are stored and that time is known, the line says when the refresh happened. When models are stored and the time is missing, the line says "Last refresh unknown". When no models are stored, the line says "Models have not been updated yet". The next line says how many models are stored, such as "There are 44 models." A count of 1 says "There is 1 model." The primary button is "Refresh models". While it runs, the label is "Refreshing…". "Dry run" is shown only when Settings has Show dry run on. That checkbox defaults to off. While a dry run is working, the label is "Dry run…".
 
 The search placeholder is "Search models...", the same text as the Models list. The table shows active models only. The columns, in order, are Display Name, Architecture, Params, Total, Quant, Size, and Publisher. A column header sorts that column. Params and Total sort by the same total parameter count as the Models list, then by file size. The list starts at the largest total, then the largest file. Show Keys works as on the Models list. This table has no Active column, no side panel, no pins, and no Details column.
 
@@ -108,7 +112,7 @@ There is one live document per scenario id. The page route is `/scenarios/` plus
 
 ### List
 
-The title is "Scenarios". The subtitle is "Browse, search, and manage benchmark scenarios." The pin bar sits under the subtitle. Search, an Active and Inactive control, a category MultiSelect, and Add sit above the table. The search placeholder is "Search scenarios...". The category placeholder is "Categories". No selected category means every category. Active is selected by default and the list shows active scenarios. Inactive shows only inactive scenarios. Add is an outline button. Active and Inactive are one segmented control.
+The title is "Scenarios". The subtitle is "Browse, search, and manage benchmark scenarios." Under the subtitle, the page says how many scenarios are in the current Active or Inactive list, such as "There are 55 scenarios." A count of 1 says "There is 1 scenario." Search and category do not change that count. The line is hidden while the list is loading or unavailable. The pin bar sits under that count. Search, an Active and Inactive control, a category MultiSelect, and Add sit above the table. The search placeholder is "Search scenarios...". The category placeholder is "Categories". No selected category means every category. Active is selected by default and the list shows active scenarios. Inactive shows only inactive scenarios. Add is an outline button. Active and Inactive are one segmented control.
 
 The columns, in order, are Scenario, Description, Questions, Results, Evaluation, Pin, and Details. The Scenario cell shows the name, with the business key under it. Scenario is at least 320px wide. Description is at least 500px wide. Questions is how many questions the scenario has. Results is how many of the active models have a result, written as a count over the active-model count, such as 17/40, 0/40, 40/40, or 0/0. Evaluation is completed, partial, or unstarted for those active models. Completed means every active model is named by the Settings evaluation model's score table or evaluation record. Partial means some are. Unstarted means none are, or there are no active models. A model counts when its key is on a score row or in the evaluation's evaluated keys. There is no Context size column, no Version column, and no Inference column. Pin and Details are centered icon buttons.
 
@@ -152,7 +156,7 @@ An edit route for an inactive scenario fails. The page shows that the scenario i
 
 ## Inference settings (Action)
 
-The route is `/inference`. It is reached from the left navigation or from the Benchmark page. This is the only place the user edits inference for a scenario and a model. The page does not pin. The shell breadcrumb is Actions, then Inference settings.
+The route is `/inference`. It is reached from the left navigation or from the Benchmark page. This is the only place the user edits inference for a scenario and a model. The page does not pin. It does not show an item count. The shell breadcrumb is Actions, then Inference settings.
 
 Two searchable dropdowns sit at the top: Scenario and Model. Each shows about seven rows and scrolls for the rest. Typing narrows the list. Both lists and the table use display names. The scenario list is scenarios that are not marked for deletion. The model list is active models. The form stays hidden until both are selected. The dropdowns stay usable during a workflow lock.
 
@@ -173,6 +177,8 @@ If LM Studio is not running, the form still shows empty sampler fields and one m
 ## Benchmark (Action)
 
 The user chooses scenarios and models, then runs a benchmark. The scenario is the test. The run asks that test of the selected models. A result belongs to one model on one scenario.
+
+Under the description, the page says how many scenarios and active models are listed, such as "There are 55 scenarios and 40 models." One scenario says "There is 1 scenario and 40 models." One model says "There are 55 scenarios and 1 model." One of each says "There is 1 scenario and 1 model." Search and the status filter do not change that count. The line is hidden while the list is loading or unavailable. The status line above the lists still describes the selection.
 
 The choice near the top is Missing or All. Missing is selected when the page opens. The buttons are Run benchmark and Inference settings. Dry run is shown only when Settings has Show dry run on. That checkbox defaults to off. Inference settings opens that page. Select all on a list is a separate control.
 
@@ -196,7 +202,13 @@ The action line does not repeat the counts.
 
 All asks before it replaces more than one stored result. The question is "Running the benchmark will update and replace the existing results. Do you want to continue the benchmark?" Missing does not ask. One stored result runs without a question.
 
-Two selectable areas sit on the page: a scenarios table and a list of active models. Deleted scenarios are omitted. Search sits above each list and only hides rows. It does not change which rows are checked. A checked row stays checked while search hides it. Select all and Unselect all apply to the rows on screen. The page keeps the choice, the search text, and the checked rows while the app is open. The choice is not stored.
+A list control sits with the status. Its accessible name is "Missing benchmarks". It opens the scenarios in the selection that are still missing results, in scenario name order. Model names are in model name order. One to seven missing models are named. More than seven is a count, such as "missing benchmarks for 55 models." When the selection is complete, the list says "All benchmarks have been completed."
+
+When there is nothing to measure, the counts are zero, the line is empty, and the sentence is "None of the models have been benchmarked. 0 scenarios and 0 models, 0%." A count of 1 uses the singular. A result counts when a result document exists for that scenario and model.
+
+The page shows no running line and no failure sentence. A list that cannot load shows one muted line: "The benchmark list is unavailable."
+
+Two selectable areas sit on the page: a scenarios table and a list of active models. Deleted scenarios are omitted. Search sits above each list and only hides rows. It does not change which rows are checked. A checked row stays checked while search hides it. After the scenario search, a single-select control offers complete, partial, and none. Nothing is selected when the page opens, so every status is shown. Choosing one hides the other statuses. Choosing it again clears the filter. The filter does not change which rows are checked. Select all and Unselect all apply to the rows on screen. The page keeps the choice, the search text, the status filter, and the checked rows while the app is open. The choice is not stored.
 
 The scenario columns are Scenario name, Status, Description, Last run, and Details. Last run is the newest stored result time for that scenario. There is no Version column. The model rows show the display name, Status, and Details. The Details header is the word "Details". That button opens the scenario or model detail used by the other sections. A click on the row toggles the checkbox.
 
@@ -208,7 +220,7 @@ The service loads one model at a time. A successful result replaces the stored r
 
 ## Results (Data)
 
-The user selects a scenario and a model and reads the transcript. `/results` and `/results/:scenarioId/:modelKey` are the same page. The pair route opens that result. "View result" from Evaluations uses it. On arrival at `/results`, the page opens the newest result.
+The user selects a scenario and a model and reads the transcript. Under the description, the page says how many results are stored for active scenarios and active models, such as "There are 40 results." A count of 1 says "There is 1 result." The line is hidden while that count cannot be loaded. `/results` and `/results/:scenarioId/:modelKey` are the same page. The pair route opens that result. "View result" from Evaluations uses it. On arrival at `/results`, the page opens the newest result.
 
 Two dropdowns sit at the top: Scenario, then Model. Both are sorted by name. The scenario list is the scenarios that have a result. The model list is the active models that have a result for the selected scenario. Changing the scenario selects the first model in the new list.
 
@@ -226,7 +238,7 @@ When the pair route was opened from another page, Back returns there. The nav en
 
 ## Evaluations (Data)
 
-The user reads a stored evaluation. `/evaluations` and `/evaluations/:scenarioId/:provider/:model` are the same page. On arrival, the page opens the newest score table.
+The user reads a stored evaluation. Under the description, the page says how many evaluations are stored for active scenarios, such as "There are 12 evaluations." A count of 1 says "There is 1 evaluation." The line is hidden while that count cannot be loaded. `/evaluations` and `/evaluations/:scenarioId/:provider/:model` are the same page. On arrival, the page opens the newest score table.
 
 Two dropdowns sit at the top: Scenario, then Evaluation model. Both are sorted by name. The scenario list is the scenarios that have a score table. The evaluation-model list is the provider and model pairs that have a table for the selected scenario. It starts on the Settings choice when that model has a table. Changing the scenario keeps the page on a table.
 
@@ -241,6 +253,8 @@ No button on this page starts a long-running process. When the pair route was op
 ## Evaluate (Action)
 
 The user selects scenarios and models, chooses an evaluation model, and runs an evaluation. The scenario is the test. The run scores the selected models on that test. An evaluation is one object per scenario for the chosen evaluation model, and it can be missing scores. The models in the lists and in the status are the benchmark models.
+
+Under the description, the page says how many scenarios and active models are listed, in the same form as Benchmark. The line is hidden while that count cannot be loaded.
 
 The choice near the top is Missing or All. Missing is selected when the page opens. The button is Run evaluation. Dry run is shown only when Settings has Show dry run on. That checkbox defaults to off. Select all on a list is a separate control.
 

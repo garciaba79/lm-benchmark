@@ -1,8 +1,10 @@
-export type BenchmarkMode = "update" | "refresh";
+export type BenchmarkChoice = "missing" | "all";
+export type ScenarioStatusFilter = "complete" | "partial" | "none";
 
 export interface BenchmarkViewState {
-	mode: BenchmarkMode;
+	choice: BenchmarkChoice;
 	scenarioQuery: string;
+	scenarioStatus: ScenarioStatusFilter | null;
 	modelQuery: string;
 	scenarioIds: string[];
 	modelKeys: string[];
@@ -10,8 +12,9 @@ export interface BenchmarkViewState {
 }
 
 const state: BenchmarkViewState = {
-	mode: "update",
+	choice: "missing",
 	scenarioQuery: "",
+	scenarioStatus: null,
 	modelQuery: "",
 	scenarioIds: [],
 	modelKeys: [],
@@ -20,8 +23,9 @@ const state: BenchmarkViewState = {
 
 export const readBenchmarkView = (): BenchmarkViewState => {
 	return {
-		mode: state.mode,
+		choice: state.choice,
 		scenarioQuery: state.scenarioQuery,
+		scenarioStatus: state.scenarioStatus,
 		modelQuery: state.modelQuery,
 		scenarioIds: [...state.scenarioIds],
 		modelKeys: [...state.modelKeys],
@@ -32,11 +36,14 @@ export const readBenchmarkView = (): BenchmarkViewState => {
 export const writeBenchmarkView = (
 	patch: Partial<BenchmarkViewState>,
 ): void => {
-	if (patch.mode) {
-		state.mode = patch.mode;
+	if (patch.choice) {
+		state.choice = patch.choice;
 	}
 	if (patch.scenarioQuery !== undefined) {
 		state.scenarioQuery = patch.scenarioQuery;
+	}
+	if (patch.scenarioStatus !== undefined) {
+		state.scenarioStatus = patch.scenarioStatus;
 	}
 	if (patch.modelQuery !== undefined) {
 		state.modelQuery = patch.modelQuery;

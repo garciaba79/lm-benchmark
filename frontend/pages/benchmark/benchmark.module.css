@@ -27,6 +27,14 @@
 	color: var(--app-ink-secondary);
 }
 
+.count {
+	margin: 4px 0 0;
+	font-size: 13px;
+	font-weight: var(--weight-regular);
+	line-height: 18px;
+	color: var(--app-ink-secondary);
+}
+
 .controls {
 	display: flex;
 	flex-wrap: wrap;
@@ -34,42 +42,44 @@
 	gap: 8px;
 }
 
-.mode {
-	position: relative;
+.segmented {
 	display: inline-flex;
-	overflow: hidden;
+	height: 32px;
 	margin: 0;
 	padding: 0;
-	min-inline-size: 0;
+	overflow: hidden;
 	border: 1px solid var(--app-border-strong);
 	border-radius: var(--radius-sm);
 	background: var(--app-bg);
+	min-inline-size: 0;
 }
 
-.modeButton {
-	height: 32px;
+.segment {
+	display: inline-flex;
+	align-items: center;
+	height: 100%;
 	padding: 0 12px;
 	border: none;
 	border-right: 1px solid var(--app-border-strong);
-	background: var(--app-bg);
+	background: transparent;
 	color: var(--app-ink-secondary);
 	font: inherit;
 	font-size: 13px;
 	font-weight: var(--weight-regular);
-	line-height: 18px;
+	line-height: 17px;
 	cursor: pointer;
 }
 
-.modeButton:last-child {
+.segment:last-child {
 	border-right: none;
 }
 
-.modeButton:hover {
+.segment:hover:not([aria-pressed="true"]) {
 	background: var(--app-surface-hover);
 	color: var(--app-ink-primary);
 }
 
-.modeOn {
+.segment[aria-pressed="true"] {
 	background: var(--app-nav-active-bg);
 	color: var(--app-accent);
 	font-weight: var(--weight-medium);
@@ -118,35 +128,79 @@
 	background: var(--app-surface-hover);
 }
 
-.statusLine {
-	margin: 16px 0 0;
+.statusBlock {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: 18px;
+}
+
+.statusTop {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.statusLeft {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.summary,
+.action {
+	margin: 0;
 	color: var(--app-ink-secondary);
 	font-size: 13px;
 	font-weight: var(--weight-regular);
 	line-height: 18px;
+}
+
+.summary {
 	font-variant-numeric: tabular-nums;
+}
+
+.progressTrack {
+	width: 100%;
+	height: 3px;
+	overflow: hidden;
+	background: var(--app-border);
+}
+
+.progressFill {
+	height: 100%;
+	background: var(--app-accent);
+}
+
+.progressDone {
+	background: var(--status-ready);
 }
 
 .notice {
 	margin: 12px 0 0;
-	color: var(--app-ink-secondary);
-	font-size: 13px;
-	line-height: 18px;
+	color: var(--app-ink-muted);
+	font-size: 14px;
+	font-weight: var(--weight-regular);
+	line-height: 21px;
 }
 
-.error {
+.empty {
 	margin: 12px 0 0;
-	color: #e11d48;
+	color: var(--app-ink-secondary);
 	font-size: 13px;
+	font-weight: var(--weight-regular);
 	line-height: 18px;
 }
 
 .columns {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 256px;
+	grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
 	gap: 24px;
 	align-items: start;
-	margin-top: 20px;
+	margin-top: 32px;
 }
 
 .section {
@@ -163,32 +217,18 @@
 	gap: 8px;
 }
 
-.modelHeading {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-}
-
-.sectionTitle {
-	margin: 0;
-	font-size: 15px;
-	font-weight: var(--weight-medium);
-	line-height: 20px;
-	letter-spacing: -0.15px;
-	color: var(--app-ink-primary);
-}
-
 .search {
 	position: relative;
 	display: flex;
 	align-items: center;
-	width: 256px;
+	width: 280px;
 	max-width: 100%;
 }
 
 .searchWide {
-	width: 100%;
+	flex: 1;
+	width: auto;
+	min-width: 0;
 }
 
 .searchIcon {
@@ -228,20 +268,15 @@
 	background: transparent;
 	color: var(--app-ink-secondary);
 	font: inherit;
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: var(--weight-medium);
-	line-height: 16px;
+	line-height: 17px;
 	cursor: pointer;
 }
 
 .textButton:hover {
 	background: var(--app-surface-hover);
 	color: var(--app-ink-primary);
-}
-
-.compact {
-	height: 24px;
-	padding: 0 6px;
 }
 
 .tableWrap {
@@ -256,7 +291,7 @@
 }
 
 .table th {
-	padding: 10px;
+	padding: 10px 12px;
 	border-top: 1px solid var(--app-border);
 	border-bottom: 1px solid var(--app-border);
 	background: var(--app-surface-subtle);
@@ -268,7 +303,7 @@
 }
 
 .table td {
-	padding: 10px;
+	padding: 10px 12px;
 	border-bottom: 1px solid var(--app-border);
 	color: var(--app-ink-secondary);
 	font-size: 13px;
@@ -277,16 +312,30 @@
 	vertical-align: top;
 }
 
+.sortButton {
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: inherit;
+	line-height: inherit;
+	cursor: pointer;
+}
+
 .name {
 	color: var(--app-ink-primary);
 	font-size: 13px;
-	font-weight: var(--weight-regular);
+	font-weight: var(--weight-medium);
 	line-height: 17px;
-	white-space: nowrap;
 }
 
-.summary {
-	max-width: 28rem;
+.description {
+	line-height: 19px;
+}
+
+.statusWord {
+	white-space: nowrap;
 }
 
 .numeric {
@@ -302,22 +351,43 @@
 	transition: background-color 100ms ease-out;
 }
 
-.row:hover {
+.clickable {
+	cursor: pointer;
+}
+
+.clickable:hover {
 	background: var(--app-surface-hover);
 }
 
 .selected,
-.row.selected:hover {
+.clickable.selected:hover {
 	background: var(--app-row-selected);
 }
 
 .selected .name {
+	color: var(--app-accent);
 	font-weight: var(--weight-medium);
 }
 
+.selectedIcon {
+	color: var(--app-accent);
+}
+
+.selected td {
+	color: var(--app-ink-primary);
+	font-weight: var(--weight-regular);
+}
+
 .checkCell {
-	width: 32px;
+	width: 34px;
 	padding-right: 0;
+}
+
+.check {
+	width: 16px;
+	height: 16px;
+	margin: 2px 0 0;
+	accent-color: var(--app-accent);
 }
 
 .detailCell {
@@ -326,15 +396,12 @@
 	white-space: nowrap;
 }
 
-.table td.detailCell {
+.modelTable td {
 	vertical-align: middle;
 }
 
-.check {
-	width: 16px;
-	height: 16px;
-	margin: 2px 0 0;
-	accent-color: var(--app-accent);
+.table td.detailCell {
+	vertical-align: middle;
 }
 
 .iconButton {
@@ -355,60 +422,9 @@
 	color: var(--app-ink-primary);
 }
 
-.modelList {
-	border-top: 1px solid var(--app-border);
-	border-bottom: 1px solid var(--app-border);
-}
-
-.modelRow {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding-right: 8px;
-	border-bottom: 1px solid var(--app-border);
-	transition: background-color 100ms ease-out;
-}
-
-.modelRow:last-child {
-	border-bottom: none;
-}
-
-.modelRow:hover {
-	background: var(--app-surface-hover);
-}
-
-.modelRow.selected,
-.modelRow.selected:hover {
-	background: var(--app-row-selected);
-}
-
-.modelLabel {
-	display: flex;
-	flex: 1;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-	padding: 8px;
-	cursor: pointer;
-}
-
-.modelName {
-	min-width: 0;
-	color: var(--app-ink-primary);
-	font-size: 13px;
-	font-weight: var(--weight-regular);
-	line-height: 18px;
-}
-
-.selected .modelName {
-	font-weight: var(--weight-medium);
-}
-
-.empty {
-	margin: 0;
-	color: var(--app-ink-secondary);
-	font-size: 13px;
-	line-height: 18px;
+.selected .iconButton.selectedIcon,
+.selected .iconButton.selectedIcon:hover {
+	color: var(--app-accent);
 }
 
 .srOnly {
@@ -421,6 +437,77 @@
 	clip: rect(0, 0, 0, 0);
 	white-space: nowrap;
 	border: 0;
+}
+
+.overlay {
+	position: fixed;
+	z-index: 40;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+	background: rgb(17 21 28 / 45%);
+}
+
+.dialog {
+	width: min(440px, 100%);
+	padding: 20px;
+	border: 1px solid var(--app-border);
+	border-radius: 4px;
+	background: var(--app-bg);
+	box-shadow: 0 8px 24px rgb(17 21 28 / 18%);
+}
+
+.dialogTitle {
+	margin: 0;
+	color: var(--app-ink-primary);
+	font-size: 16px;
+	font-weight: var(--weight-medium);
+	line-height: 22px;
+}
+
+.dialogBody {
+	margin: 8px 0 0;
+	color: var(--app-ink-secondary);
+	font-size: 14px;
+	line-height: 21px;
+}
+
+.dialogActions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 20px;
+}
+
+.dialogCancel,
+.dialogConfirm {
+	height: 32px;
+	padding: 0 12px;
+	border-radius: var(--radius-sm);
+	font: inherit;
+	font-size: 13px;
+	font-weight: var(--weight-medium);
+	line-height: 17px;
+	cursor: pointer;
+}
+
+.dialogCancel {
+	border: 1px solid var(--app-border-strong);
+	background: var(--app-bg);
+	color: var(--app-ink-primary);
+}
+
+.dialogConfirm {
+	border: none;
+	background: var(--app-accent);
+	color: var(--app-on-accent);
+}
+
+.dialogCancel:hover,
+.dialogConfirm:hover {
+	opacity: 0.92;
 }
 
 @media (max-width: 960px) {

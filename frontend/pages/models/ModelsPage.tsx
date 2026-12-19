@@ -1,4 +1,5 @@
-import { KeyRound, Search } from "lucide-react";
+import { MultiSelect, Tooltip } from "@mantine/core";
+import { KeyRound, Lock, LockOpen, Search } from "lucide-react";
 import {
 	type ChangeEvent,
 	useCallback,
@@ -16,14 +17,19 @@ import {
 	type PinRef,
 } from "shared/types";
 import { reportConsoleError } from "../../code/consoleReport.ts";
+import { itemCount } from "../../code/itemCount.ts";
 import { loadModelList } from "../../code/modelsApi.ts";
 import { PinBar } from "../../components/PinBar.tsx";
 import { useModelList } from "../../hooks/useModelList.ts";
 import { usePins } from "../../hooks/usePins.ts";
 import {
+	filterModelRows,
 	isModelSortColumn,
 	type ModelSortColumn,
-	modelSearchText,
+	modelPublishers,
+	type ParamSizeFilter,
+	paramSizeFilters,
+	publishersInList,
 } from "./formatModel.ts";
 import { ModelDetailPanel } from "./ModelDetailPanel.tsx";
 import { ModelTable } from "./ModelTable.tsx";
@@ -35,6 +41,14 @@ const filterLabelKeys: Record<ModelFilter, string> = {
 	all: "pages.models.filters.all",
 };
 
+const paramSizeLabelKeys: Record<ParamSizeFilter, string> = {
+	"4B": "pages.models.paramsSizes.4B",
+	"8B": "pages.models.paramsSizes.8B",
+	"14B": "pages.models.paramsSizes.14B",
+	"15B+": "pages.models.paramsSizes.15B+",
+};
+
+const noModels: ModelView[] = [];
 const selectedModelKey = "lm-benchmark.models.selectedId";
 const modelSortKey = "lm-benchmark.models.sort";
 
@@ -98,6 +112,9 @@ export const ModelsPage = () => {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const [filter, setFilter] = useState<ModelFilter>("active");
+	const [paramSizes, setParamSizes] = useState<ParamSizeFilter[]>([]);
+	const [paramLocked, setParamLocked] = useState(true);
+	const [publishers, setPublishers] = useState<string[]>([]);
 	const [query, setQuery] = useState("");
 	const [showKeys, setShowKeys] = useState(false);
 	const [selectedId, setSelectedId] = useState<string | null>(
@@ -107,16 +124,26 @@ export const ModelsPage = () => {
 	const { payload, error, loading } = useModelList(filter);
 	const ready = payload?.filter === filter ? payload : null;
 
-	const models = useMemo(() => {
-		const stored = ready?.models ?? [];
-		const needle = query.trim().toLowerCase();
-		if (!needle) {
-			return stored;
+	const stored = ready?.models ?? noModels;
+	const publisherOptions = useMemo(() => {
+		return modelPublishers(stored);
+	}, [stored]);
+	const selectedPublishers = useMemo(() => {
+		if (!ready) {
+			return publishers;
 		}
-		return stored.filter((model) => {
-			return modelSearchText(model, showKeys).includes(needle);
-		});
-	}, [ready, query, showKeys]);
+		return publishersInList(publishers, publisherOptions);
+	}, [ready, publishers, publisherOptions]);
+
+	const models = useMemo(() => {
+		return filterModelRows(
+			stored,
+			query,
+			showKeys,
+			paramSizes,
+			selectedPublishers,
+		);
+	}, [stored, query, showKeys, paramSizes, selectedPublishers]);
 
 	const selected = models.find((model) => model.id === selectedId) ?? null;
 	const unpinRef = useRef<(ref: PinRef) => void>(() => {});
@@ -221,6 +248,19 @@ export const ModelsPage = () => {
 	}, [pins]);
 
 	useEffect(() => {
+		if (!ready) {
+			return;
+		}
+		setPublishers((current) => {
+			const next = publishersInList(current, publisherOptions);
+			if (next.length === current.length) {
+				return current;
+			}
+			return next;
+		});
+	}, [ready, publisherOptions]);
+
+	useEffect(() => {
 		if (!ready || !selectedId) {
 			return;
 		}
@@ -245,6 +285,39 @@ export const ModelsPage = () => {
 
 	const handleFilter = (next: ModelFilter): void => {
 		setFilter(next);
+	};
+
+	const handleParamSize = (size: ParamSizeFilter): void => {
+		setParamSizes((current) => {
+			if (paramLocked) {
+				if (current.length === 1 && current[0] === size) {
+					return [];
+				}
+				return [size];
+			}
+			if (current.includes(size)) {
+				return current.filter((item) => item !== size);
+			}
+			const next = [...current, size];
+			return next;
+		});
+	};
+
+	const handleParamLock = (): void => {
+		const nextLocked = !paramLocked;
+		setParamLocked(nextLocked);
+		if (!nextLocked || paramSizes.length <= 1) {
+			return;
+		}
+		const kept = paramSizes[paramSizes.length - 1];
+		if (!kept) {
+			return;
+		}
+		setParamSizes([kept]);
+	};
+
+	const handlePublishers = (next: string[]): void => {
+		setPublishers(next);
 	};
 
 	const handleSortState = (
@@ -305,7 +378,14 @@ export const ModelsPage = () => {
 	const keysClass = showKeys
 		? `${classes.keys} ${classes.keysOn}`
 		: classes.keys;
-	const emptyLabel = query.trim()
+	const paramLockLabel = paramLocked
+		? t("pages.models.paramsLocked")
+		: t("pages.models.paramsUnlocked");
+	const narrowed =
+		query.trim().length > 0 ||
+		paramSizes.length > 0 ||
+		selectedPublishers.length > 0;
+	const emptyLabel = narrowed
 		? t("pages.models.noMatch")
 		: t("pages.models.empty");
 
@@ -314,6 +394,16 @@ export const ModelsPage = () => {
 			<div className={listClass}>
 				<h1 className={classes.title}>{t("pages.models.title")}</h1>
 				<p className={classes.description}>{t("pages.models.description")}</p>
+				{ready ? (
+					<p className={classes.count}>
+						{itemCount(
+							stored.length,
+							"pages.counts.modelOne",
+							"pages.counts.models",
+							t,
+						)}
+					</p>
+				) : null}
 				<div className={classes.pins}>
 					<PinBar
 						pins={visiblePins}
@@ -358,6 +448,72 @@ export const ModelsPage = () => {
 							</button>
 						))}
 					</fieldset>
+					<fieldset
+						className={classes.segmented}
+						aria-label={t("pages.models.paramsFilter")}
+					>
+						{paramSizeFilters.map((size) => {
+							const button = (
+								<button
+									key={size}
+									type="button"
+									className={classes.segment}
+									aria-pressed={paramSizes.includes(size)}
+									onClick={() => {
+										handleParamSize(size);
+									}}
+								>
+									{t(paramSizeLabelKeys[size])}
+								</button>
+							);
+							if (size !== "15B+") {
+								return button;
+							}
+							return (
+								<Tooltip
+									key={size}
+									label={t("pages.models.params15bHint")}
+									events={{ hover: true, focus: true, touch: true }}
+								>
+									{button}
+								</Tooltip>
+							);
+						})}
+						<Tooltip
+							label={paramLockLabel}
+							events={{ hover: true, focus: true, touch: true }}
+						>
+							<button
+								type="button"
+								className={`${classes.segment} ${classes.segmentIcon}`}
+								aria-pressed={paramLocked}
+								aria-label={paramLockLabel}
+								onClick={handleParamLock}
+							>
+								{paramLocked ? (
+									<Lock size={14} strokeWidth={1.65} aria-hidden />
+								) : (
+									<LockOpen size={14} strokeWidth={1.65} aria-hidden />
+								)}
+							</button>
+						</Tooltip>
+					</fieldset>
+					<MultiSelect
+						classNames={{
+							root: classes.publisherFilter,
+							input: classes.publisherFilterInput,
+							pill: classes.publisherPill,
+						}}
+						data={publisherOptions}
+						value={selectedPublishers}
+						onChange={handlePublishers}
+						placeholder={t("pages.models.publishers")}
+						aria-label={t("pages.models.publishers")}
+						searchable
+						clearable
+						nothingFoundMessage={t("pages.models.noPublishers")}
+						size="xs"
+					/>
 					<button
 						type="button"
 						className={keysClass}

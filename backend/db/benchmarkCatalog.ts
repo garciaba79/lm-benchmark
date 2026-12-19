@@ -1,7 +1,7 @@
 /**
  * Read the Benchmark page catalog.
  * This read does not call LM Studio.
- * A result counts when it belongs to the current scenario copy.
+ * A result counts when a result document exists for that scenario and model.
  */
 
 import type {
@@ -9,12 +9,9 @@ import type {
 	BenchmarkModelRow,
 	BenchmarkScenarioRow,
 } from "../../shared/types/benchmarkView.js";
-import type { ScenarioDocument } from "../../shared/types/scenario.js";
 import { getDb } from "./connection.js";
-import { versionMillis } from "./current.js";
 import { listModelViews } from "./modelViews.js";
 import { liveFilter } from "./scenarioDeletion.js";
-import { resultMatchesScenarioCopy } from "./scenarioStorage.js";
 import { listScenarioViews } from "./scenarioViews.js";
 import { collections } from "./setup-indexes.js";
 
@@ -24,18 +21,17 @@ export async function loadBenchmarkCatalog(): Promise<BenchmarkCatalog> {
 		listModelViews("active"),
 	]);
 	const coverage = await loadCoverage(
-		scenarioList.scenarios.map((item) => item.id),
+		scenarioList.scenarios.map((item) => item.scenario),
 	);
 	const scenarios: BenchmarkScenarioRow[] = [];
 	for (const item of scenarioList.scenarios) {
-		const run = coverage.get(item.id);
+		const run = coverage.get(item.scenario);
 		scenarios.push({
 			id: item.id,
 			scenario: item.scenario,
 			name: item.name,
 			description: item.description,
-			version: 1,
-			hasResult: run?.hasResult ?? false,
+			resultModelKeys: run?.keys ?? [],
 			lastRun: run?.lastRun ?? null,
 		});
 	}
@@ -53,89 +49,88 @@ export async function loadBenchmarkCatalog(): Promise<BenchmarkCatalog> {
 	return { scenarios, models };
 }
 
+type Coverage = {
+	keys: string[];
+	lastRun: string | null;
+};
+
 async function loadCoverage(
-	ids: readonly string[],
-): Promise<Map<string, { hasResult: boolean; lastRun: string | null }>> {
-	const coverage = new Map<
-		string,
-		{ hasResult: boolean; lastRun: string | null }
-	>();
-	if (ids.length === 0) {
+	paths: readonly string[],
+): Promise<Map<string, Coverage>> {
+	const coverage = new Map<string, Coverage>();
+	if (paths.length === 0) {
 		return coverage;
 	}
 	const db = await getDb();
-	const documents = await db
-		.collection<ScenarioDocument>(collections.scenarios)
-		.find({ _id: { $in: [...ids] } })
+	const results = await db
+		.collection(collections.results)
+		.find(liveFilter({ scenario: { $in: [...paths] } }), {
+			projection: {
+				scenario: 1,
+				key: 1,
+				created: 1,
+				run_time: 1,
+				finished_ms: 1,
+			},
+		})
 		.toArray();
-	const paths: string[] = [];
-	for (const document of documents) {
-		if (document.scenario && !paths.includes(document.scenario)) {
-			paths.push(document.scenario);
-		}
-	}
-	const results =
-		paths.length === 0
-			? []
-			: await db
-					.collection(collections.results)
-					.find(liveFilter({ scenario: { $in: paths } }), {
-						projection: {
-							scenario: 1,
-							created: 1,
-							last_run: 1,
-							run_time: 1,
-							finished_ms: 1,
-							scenario_version: 1,
-							questions: 1,
-							system_prompt: 1,
-							inference: 1,
-						},
-					})
-					.toArray();
-	const byScenario = new Map<string, Record<string, unknown>[]>();
+	const grouped = new Map<
+		string,
+		{ keys: Set<string>; lastMs: number; lastRun: string | null }
+	>();
 	for (const result of results) {
 		const scenario = typeof result.scenario === "string" ? result.scenario : "";
-		if (!scenario) {
+		const key = typeof result.key === "string" ? result.key.trim() : "";
+		if (!scenario || !key) {
 			continue;
 		}
-		const group = byScenario.get(scenario) ?? [];
-		group.push(result as Record<string, unknown>);
-		byScenario.set(scenario, group);
-	}
-	for (const document of documents) {
-		const matches = byScenario.get(document.scenario) ?? [];
-		let newest: Record<string, unknown> | null = null;
-		for (const result of matches) {
-			const record = result as Record<string, unknown>;
-			const copy = document as unknown as Record<string, unknown>;
-			if (!resultMatchesScenarioCopy(record, copy, document.scenario)) {
-				continue;
-			}
-			if (!newest || versionMillis(record) >= versionMillis(newest)) {
-				newest = record;
-			}
+		const group = grouped.get(scenario) ?? {
+			keys: new Set<string>(),
+			lastMs: Number.NEGATIVE_INFINITY,
+			lastRun: null,
+		};
+		group.keys.add(key);
+		const stamp = resultStamp(result);
+		if (stamp && stamp.ms >= group.lastMs) {
+			group.lastMs = stamp.ms;
+			group.lastRun = stamp.text;
 		}
-		coverage.set(document._id, {
-			hasResult: newest !== null,
-			lastRun: newest ? resultStamp(newest) : null,
+		grouped.set(scenario, group);
+	}
+	for (const [scenario, group] of grouped) {
+		coverage.set(scenario, {
+			keys: [...group.keys],
+			lastRun: group.lastRun,
 		});
 	}
 	return coverage;
 }
 
-function resultStamp(result: Record<string, unknown>): string | null {
+function resultStamp(
+	result: Record<string, unknown>,
+): { ms: number; text: string } | null {
 	if (typeof result.created === "string" && result.created.trim()) {
-		return result.created.trim();
+		const text = result.created.trim();
+		const ms = Date.parse(text);
+		if (Number.isFinite(ms)) {
+			return { ms, text };
+		}
 	}
 	if (typeof result.run_time === "string" && result.run_time.trim()) {
-		return result.run_time.trim();
+		const text = result.run_time.trim();
+		const ms = Date.parse(text);
+		if (Number.isFinite(ms)) {
+			return { ms, text };
+		}
 	}
 	if (
 		typeof result.finished_ms === "number" &&
 		Number.isFinite(result.finished_ms)
 	) {
-		return new Date(result.finished_ms).toISOString();
+		return {
+			ms: result.finished_ms,
+			text: new Date(result.finished_ms).toISOString(),
+		};
 	}
 	return null;
 }

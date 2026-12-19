@@ -3,43 +3,74 @@ import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { startBenchmarkJob } from "../../code/benchmarkApi.ts";
+import { reportConsoleError } from "../../code/consoleReport.ts";
+import { scenarioModelCount } from "../../code/itemCount.ts";
 import { waitUntilJobEnds } from "../../code/modelsApi.ts";
+import { MissingPanel } from "../../components/MissingPanel.tsx";
 import { useBenchmarkCatalog } from "../../hooks/useBenchmarkCatalog.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
+import { useServicesReady } from "../../hooks/useServicesReady.ts";
 import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
+import { BenchmarkDialog } from "./BenchmarkDialog.tsx";
 import { BenchmarkModelList } from "./BenchmarkModelList.tsx";
 import { BenchmarkScenarioTable } from "./BenchmarkScenarioTable.tsx";
 import classes from "./benchmark.module.css";
 import {
-	type BenchmarkMode,
+	type BenchmarkChoice,
 	readBenchmarkView,
+	type ScenarioStatusFilter,
 	writeBenchmarkView,
 } from "./benchmarkState.ts";
 import {
+	actionLine,
 	addVisible,
+	type ModelSortKey,
+	matchesQuery,
+	missingLines,
+	modelLines,
 	removeVisible,
+	type ScenarioSortKey,
+	type SortDirection,
 	sameIds,
-	selectionLabel,
+	scenarioLines,
+	scopeRows,
+	selectionCoverage,
+	sortModels,
+	sortScenarios,
+	statusSummary,
 	toggleId,
 } from "./formatRun.ts";
 
 type PendingJob = "run" | "dry";
 
+const statusFilters: readonly ScenarioStatusFilter[] = [
+	"complete",
+	"partial",
+	"none",
+];
+
 export const BenchmarkPage = () => {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const stored = readBenchmarkView();
-	const { catalog, error, loading, reload } = useBenchmarkCatalog();
+	const { catalog, loading, reload } = useBenchmarkCatalog();
 	const running = useRunningJob();
+	const servicesReady = useServicesReady() === true;
 	const { status } = useSettingsStatus();
 	const showDryRun = status?.benchmark.showDryRun === true;
-	const [mode, setMode] = useState<BenchmarkMode>(stored.mode);
+	const [choice, setChoice] = useState<BenchmarkChoice>(stored.choice);
 	const [scenarioQuery, setScenarioQuery] = useState(stored.scenarioQuery);
+	const [scenarioStatus, setScenarioStatus] = useState(stored.scenarioStatus);
 	const [modelQuery, setModelQuery] = useState(stored.modelQuery);
 	const [scenarioIds, setScenarioIds] = useState(stored.scenarioIds);
 	const [modelKeys, setModelKeys] = useState(stored.modelKeys);
+	const [scenarioSort, setScenarioSort] = useState<ScenarioSortKey>("name");
+	const [scenarioDirection, setScenarioDirection] =
+		useState<SortDirection>("asc");
+	const [modelSort, setModelSort] = useState<ModelSortKey>("name");
+	const [modelDirection, setModelDirection] = useState<SortDirection>("asc");
 	const [pending, setPending] = useState<PendingJob | null>(null);
-	const [jobError, setJobError] = useState<string | null>(null);
+	const [confirming, setConfirming] = useState(false);
 	const [now, setNow] = useState(() => Date.now());
 	const mounted = useRef(true);
 	const pendingKind = useRef<PendingJob | null>(null);
@@ -94,42 +125,68 @@ export const BenchmarkPage = () => {
 		});
 	}, [catalog]);
 
+	const scenarioScope = useMemo(() => {
+		return scopeRows(
+			catalog?.scenarios ?? [],
+			scenarioIds,
+			(scenario) => scenario.scenario,
+		);
+	}, [catalog, scenarioIds]);
+
+	const modelScope = useMemo(() => {
+		return scopeRows(catalog?.models ?? [], modelKeys, (model) => model.key);
+	}, [catalog, modelKeys]);
+
 	const scenarios = useMemo(() => {
-		const storedRows = catalog?.scenarios ?? [];
-		const needle = scenarioQuery.trim().toLowerCase();
-		if (!needle) {
-			return storedRows;
-		}
-		return storedRows.filter((scenario) => {
+		const lines = scenarioLines(catalog?.scenarios ?? [], modelScope);
+		const visible = lines.filter((scenario) => {
+			if (scenarioStatus && scenario.status !== scenarioStatus) {
+				return false;
+			}
 			const haystack = `${scenario.name} ${scenario.scenario} ${scenario.description}`;
-			return haystack.toLowerCase().includes(needle);
+			return matchesQuery(haystack, scenarioQuery);
 		});
-	}, [catalog, scenarioQuery]);
+		return sortScenarios(visible, scenarioSort, scenarioDirection);
+	}, [
+		catalog,
+		modelScope,
+		scenarioQuery,
+		scenarioStatus,
+		scenarioSort,
+		scenarioDirection,
+	]);
 
 	const models = useMemo(() => {
-		const storedRows = catalog?.models ?? [];
-		const needle = modelQuery.trim().toLowerCase();
-		if (!needle) {
-			return storedRows;
-		}
-		return storedRows.filter((model) => {
+		const lines = modelLines(catalog?.models ?? [], scenarioScope);
+		const visible = lines.filter((model) => {
 			const haystack = `${model.displayName} ${model.key}`;
-			return haystack.toLowerCase().includes(needle);
+			return matchesQuery(haystack, modelQuery);
 		});
-	}, [catalog, modelQuery]);
+		return sortModels(visible, modelSort, modelDirection);
+	}, [catalog, scenarioScope, modelQuery, modelSort, modelDirection]);
 
-	const selectedScenarios = useMemo(() => {
-		return new Set(scenarioIds);
-	}, [scenarioIds]);
+	const coverage = useMemo(() => {
+		return selectionCoverage(
+			scenarioScope,
+			modelScope,
+			scenarioIds.length > 0 || modelKeys.length > 0,
+		);
+	}, [scenarioScope, modelScope, scenarioIds.length, modelKeys.length]);
 
-	const selectedModels = useMemo(() => {
-		return new Set(modelKeys);
-	}, [modelKeys]);
+	const gaps = useMemo(() => {
+		return missingLines(scenarioScope, modelScope);
+	}, [scenarioScope, modelScope]);
 
 	const handleScenarioQuery = (event: ChangeEvent<HTMLInputElement>): void => {
 		const next = event.target.value;
 		setScenarioQuery(next);
 		writeBenchmarkView({ scenarioQuery: next });
+	};
+
+	const handleScenarioStatus = (next: ScenarioStatusFilter): void => {
+		const value = scenarioStatus === next ? null : next;
+		setScenarioStatus(value);
+		writeBenchmarkView({ scenarioStatus: value });
 	};
 
 	const handleModelQuery = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -138,17 +195,9 @@ export const BenchmarkPage = () => {
 		writeBenchmarkView({ modelQuery: next });
 	};
 
-	const handleMode = (next: BenchmarkMode): void => {
-		setMode(next);
-		writeBenchmarkView({ mode: next });
-	};
-
-	const handleUpdate = (): void => {
-		handleMode("update");
-	};
-
-	const handleRefresh = (): void => {
-		handleMode("refresh");
+	const handleChoice = (next: BenchmarkChoice): void => {
+		setChoice(next);
+		writeBenchmarkView({ choice: next });
 	};
 
 	const handleToggleScenario = (scenarioId: string): void => {
@@ -199,6 +248,24 @@ export const BenchmarkPage = () => {
 		writeBenchmarkView({ modelKeys: next });
 	};
 
+	const handleScenarioSort = (key: ScenarioSortKey): void => {
+		if (key === scenarioSort) {
+			setScenarioDirection((current) => (current === "asc" ? "desc" : "asc"));
+			return;
+		}
+		setScenarioSort(key);
+		setScenarioDirection("asc");
+	};
+
+	const handleModelSort = (key: ModelSortKey): void => {
+		if (key === modelSort) {
+			setModelDirection((current) => (current === "asc" ? "desc" : "asc"));
+			return;
+		}
+		setModelSort(key);
+		setModelDirection("asc");
+	};
+
 	const handleOpenScenario = (scenarioId: string): void => {
 		navigate(`/benchmark/scenarios/${encodeURIComponent(scenarioId)}`);
 	};
@@ -208,37 +275,48 @@ export const BenchmarkPage = () => {
 	};
 
 	const handleStart = (dryRun: boolean): void => {
-		if (running || pendingKind.current) {
+		if (running || pendingKind.current || !servicesReady || !catalog) {
+			return;
+		}
+		if (!dryRun && choice === "missing" && coverage.complete) {
+			return;
+		}
+		if (!dryRun && choice === "all" && coverage.storedCount > 1) {
+			setConfirming(true);
+			return;
+		}
+		begin(dryRun);
+	};
+
+	const handleConfirm = (): void => {
+		setConfirming(false);
+		begin(false);
+	};
+
+	const handleCancelConfirm = (): void => {
+		setConfirming(false);
+	};
+
+	const begin = (dryRun: boolean): void => {
+		if (pendingKind.current) {
 			return;
 		}
 		const kind: PendingJob = dryRun ? "dry" : "run";
 		pendingKind.current = kind;
 		setPending(kind);
-		setJobError(null);
 		void runJob(dryRun);
-	};
-
-	const handleDryRun = (): void => {
-		handleStart(true);
-	};
-
-	const handleRun = (): void => {
-		handleStart(false);
 	};
 
 	const runJob = async (dryRun: boolean): Promise<void> => {
 		try {
 			const started = await startBenchmarkJob({
 				dryRun,
-				// Page Update is service Run. Page Refresh is service Update.
-				action: mode === "refresh" ? "update" : "run",
+				action: choice === "all" ? "update" : "run",
 				scenarios: scenarioIds.length > 0 ? scenarioIds : undefined,
 				models: modelKeys.length > 0 ? modelKeys : undefined,
 			});
 			if (started.alreadyRunning) {
-				if (mounted.current) {
-					setJobError(t("pages.benchmark.alreadyRunning"));
-				}
+				reportConsoleError(new Error(t("pages.benchmark.alreadyRunning")));
 				return;
 			}
 			await waitUntilJobEnds(started.id, () => mounted.current);
@@ -252,7 +330,7 @@ export const BenchmarkPage = () => {
 				return;
 			}
 			const message = reason instanceof Error ? reason.message : "";
-			setJobError(message || t("pages.benchmark.failed"));
+			reportConsoleError(new Error(message || t("pages.benchmark.failed")));
 		} finally {
 			pendingKind.current = null;
 			if (mounted.current) {
@@ -262,20 +340,22 @@ export const BenchmarkPage = () => {
 	};
 
 	const busy = running || pending !== null;
+	const blocked = busy || !servicesReady || !catalog;
+	const runDisabled = blocked || (choice === "missing" && coverage.complete);
 	const scenarioEmpty = scenarioQuery.trim()
 		? t("pages.benchmark.noScenarioMatch")
-		: t("pages.benchmark.emptyScenarios");
+		: scenarioStatus
+			? t("pages.benchmark.noScenarioStatus")
+			: t("pages.benchmark.emptyScenarios");
 	const modelEmpty = modelQuery.trim()
 		? t("pages.benchmark.noModelMatch")
 		: t("pages.benchmark.emptyModels");
-	const updateClass =
-		mode === "update"
-			? `${classes.modeButton} ${classes.modeOn}`
-			: classes.modeButton;
-	const refreshClass =
-		mode === "refresh"
-			? `${classes.modeButton} ${classes.modeOn}`
-			: classes.modeButton;
+	const fillClass =
+		coverage.percent === 100
+			? `${classes.progressFill} ${classes.progressDone}`
+			: classes.progressFill;
+	const summary = statusSummary(coverage, t);
+	const action = actionLine(choice, coverage, t);
 
 	return (
 		<div className={classes.page}>
@@ -285,27 +365,40 @@ export const BenchmarkPage = () => {
 					<p className={classes.description}>
 						{t("pages.benchmark.description")}
 					</p>
+					{catalog ? (
+						<p className={classes.count}>
+							{scenarioModelCount(
+								catalog.scenarios.length,
+								catalog.models.length,
+								t,
+							)}
+						</p>
+					) : null}
 				</div>
 				<div className={classes.controls}>
-					<fieldset className={classes.mode}>
-						<legend className={classes.srOnly}>
-							{t("pages.benchmark.mode")}
-						</legend>
+					<fieldset
+						className={classes.segmented}
+						aria-label={t("pages.benchmark.choice")}
+					>
 						<button
 							type="button"
-							aria-pressed={mode === "update"}
-							className={updateClass}
-							onClick={handleUpdate}
+							aria-pressed={choice === "missing"}
+							className={classes.segment}
+							onClick={() => {
+								handleChoice("missing");
+							}}
 						>
-							{t("pages.benchmark.update")}
+							{t("pages.benchmark.missing")}
 						</button>
 						<button
 							type="button"
-							aria-pressed={mode === "refresh"}
-							className={refreshClass}
-							onClick={handleRefresh}
+							aria-pressed={choice === "all"}
+							className={classes.segment}
+							onClick={() => {
+								handleChoice("all");
+							}}
 						>
-							{t("pages.benchmark.refresh")}
+							{t("pages.benchmark.all")}
 						</button>
 					</fieldset>
 					<Link to="/inference" className={classes.secondary}>
@@ -316,9 +409,11 @@ export const BenchmarkPage = () => {
 						<button
 							type="button"
 							className={classes.secondary}
-							disabled={busy}
+							disabled={blocked}
 							aria-busy={pending === "dry"}
-							onClick={handleDryRun}
+							onClick={() => {
+								handleStart(true);
+							}}
 						>
 							{pending === "dry"
 								? t("pages.benchmark.dryRunning")
@@ -328,9 +423,11 @@ export const BenchmarkPage = () => {
 					<button
 						type="button"
 						className={classes.button}
-						disabled={busy}
+						disabled={runDisabled}
 						aria-busy={pending === "run"}
-						onClick={handleRun}
+						onClick={() => {
+							handleStart(false);
+						}}
 					>
 						<Play size={14} strokeWidth={1.65} aria-hidden />
 						{pending === "run"
@@ -339,20 +436,43 @@ export const BenchmarkPage = () => {
 					</button>
 				</div>
 			</div>
-			{busy ? (
-				<p className={classes.notice}>{t("pages.benchmark.busy")}</p>
+			{catalog ? (
+				<MissingPanel
+					buttonName={t("pages.benchmark.missingButton")}
+					heading={t("pages.benchmark.missingHeading")}
+					longLine={(count) => t("pages.benchmark.missingLong", { count })}
+					completeLine={t("pages.benchmark.actionComplete")}
+					rows={gaps}
+					done={coverage.complete}
+				>
+					{({ button, panel }) => (
+						<section
+							className={classes.statusBlock}
+							aria-label={t("pages.benchmark.statusLabel")}
+						>
+							<div className={classes.statusTop}>
+								<div className={classes.statusLeft}>
+									<p className={classes.summary}>{summary}</p>
+									{button}
+								</div>
+								<p className={classes.action}>{action}</p>
+							</div>
+							<div className={classes.progressTrack} aria-hidden="true">
+								<div
+									className={fillClass}
+									style={{ width: `${coverage.percent}%` }}
+								/>
+							</div>
+							{panel}
+						</section>
+					)}
+				</MissingPanel>
 			) : null}
-			{jobError ? <p className={classes.error}>{jobError}</p> : null}
-			<p className={classes.statusLine}>
-				{selectionLabel(scenarioIds.length, modelKeys.length, mode, t)}
-			</p>
 			{loading && !catalog ? (
 				<p className={classes.notice}>{t("pages.benchmark.loading")}</p>
 			) : null}
-			{error ? (
-				<p className={classes.error}>
-					{error || t("pages.benchmark.unavailable")}
-				</p>
+			{!loading && !catalog ? (
+				<p className={classes.notice}>{t("pages.benchmark.unavailable")}</p>
 			) : null}
 			{catalog ? (
 				<div className={classes.columns}>
@@ -376,6 +496,24 @@ export const BenchmarkPage = () => {
 									onChange={handleScenarioQuery}
 								/>
 							</label>
+							<fieldset
+								className={classes.segmented}
+								aria-label={t("pages.benchmark.statusFilter")}
+							>
+								{statusFilters.map((value) => (
+									<button
+										key={value}
+										type="button"
+										className={classes.segment}
+										aria-pressed={scenarioStatus === value}
+										onClick={() => {
+											handleScenarioStatus(value);
+										}}
+									>
+										{t(`pages.benchmark.statusWord.${value}`)}
+									</button>
+								))}
+							</fieldset>
 							<button
 								type="button"
 								className={classes.textButton}
@@ -396,68 +534,76 @@ export const BenchmarkPage = () => {
 						) : (
 							<BenchmarkScenarioTable
 								scenarios={scenarios}
-								selected={selectedScenarios}
+								selected={new Set(scenarioIds)}
+								sortKey={scenarioSort}
+								sortDirection={scenarioDirection}
 								now={now}
+								onSort={handleScenarioSort}
 								onToggle={handleToggleScenario}
 								onOpen={handleOpenScenario}
 							/>
 						)}
 					</section>
-					<section
-						className={classes.section}
-						aria-label={t("pages.benchmark.activeModels")}
-					>
-						<div className={classes.modelHeading}>
-							<h2 className={classes.sectionTitle}>
-								{t("pages.benchmark.activeModels")}
-							</h2>
-							<div className={classes.toolbar}>
-								<button
-									type="button"
-									className={`${classes.textButton} ${classes.compact}`}
-									onClick={handleSelectModels}
-								>
-									{t("pages.benchmark.all")}
-								</button>
-								<button
-									type="button"
-									className={`${classes.textButton} ${classes.compact}`}
-									onClick={handleClearModels}
-								>
-									{t("pages.benchmark.none")}
-								</button>
-							</div>
+					<section className={classes.section} aria-label={t("nav.models")}>
+						<div className={classes.toolbar}>
+							<label className={`${classes.search} ${classes.searchWide}`}>
+								<span className={classes.srOnly}>
+									{t("pages.benchmark.searchModels")}
+								</span>
+								<Search
+									className={classes.searchIcon}
+									size={14}
+									strokeWidth={1.65}
+									aria-hidden
+								/>
+								<input
+									className={classes.searchInput}
+									type="search"
+									value={modelQuery}
+									placeholder={t("pages.benchmark.searchModelsPlaceholder")}
+									onChange={handleModelQuery}
+								/>
+							</label>
+							<button
+								type="button"
+								className={classes.textButton}
+								onClick={handleSelectModels}
+							>
+								{t("pages.benchmark.selectAll")}
+							</button>
+							<button
+								type="button"
+								className={classes.textButton}
+								onClick={handleClearModels}
+							>
+								{t("pages.benchmark.unselectAll")}
+							</button>
 						</div>
-						<label className={`${classes.search} ${classes.searchWide}`}>
-							<span className={classes.srOnly}>
-								{t("pages.benchmark.searchModels")}
-							</span>
-							<Search
-								className={classes.searchIcon}
-								size={14}
-								strokeWidth={1.65}
-								aria-hidden
-							/>
-							<input
-								className={classes.searchInput}
-								type="search"
-								value={modelQuery}
-								placeholder={t("pages.benchmark.searchModelsPlaceholder")}
-								onChange={handleModelQuery}
-							/>
-						</label>
 						{models.length === 0 ? (
 							<p className={classes.empty}>{modelEmpty}</p>
 						) : (
 							<BenchmarkModelList
 								models={models}
-								selected={selectedModels}
+								selected={new Set(modelKeys)}
+								sortKey={modelSort}
+								sortDirection={modelDirection}
+								onSort={handleModelSort}
 								onToggle={handleToggleModel}
 								onOpen={handleOpenModel}
 							/>
 						)}
 					</section>
 				</div>
+			) : null}
+			{confirming ? (
+				<BenchmarkDialog
+					title={t("pages.benchmark.confirmTitle")}
+					body={t("pages.benchmark.confirmBody")}
+					confirmLabel={t("pages.benchmark.confirmContinue")}
+					cancelLabel={t("pages.benchmark.confirmCancel")}
+					onConfirm={handleConfirm}
+					onCancel={handleCancelConfirm}
+				/>
 			) : null}
 		</div>
 	);

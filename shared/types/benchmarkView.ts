@@ -1,7 +1,8 @@
 /**
  * Catalog for the Benchmark page.
- * Scenarios are the current copies that are not marked for deletion.
- * Models are the active LM Studio models stored in MongoDB.
+ * Scenarios are the copies that are not marked for deletion.
+ * Models are the active models stored in MongoDB.
+ * A result counts when any result document exists for that scenario and model.
  */
 
 export interface BenchmarkScenarioRow {
@@ -9,8 +10,7 @@ export interface BenchmarkScenarioRow {
 	scenario: string;
 	name: string;
 	description: string;
-	version: number;
-	hasResult: boolean;
+	resultModelKeys: string[];
 	lastRun: string | null;
 }
 

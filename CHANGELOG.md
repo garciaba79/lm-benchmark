@@ -1,6 +1,36 @@
 # CHANGELOG
 
+## 2026-12-19
+
+### Data views
+
+Models, Scenarios, Results, and Evaluations say how many items are on the page, under the description. One item says "There is 1 model" or the matching singular for scenarios, results, and evaluations. Search and the other on-page filters do not change the Models or Scenarios count. The Models count follows Active, Inactive, or All. The Scenarios count follows Active or Inactive. Results count stored results for active scenarios and active models. Evaluations count stored evaluations for active scenarios. The line is hidden while the list or the count cannot be loaded.
+
+### Benchmark
+
+Under the description, the page says how many scenarios and active models are listed, such as "There are 55 scenarios and 40 models." One of either uses the singular. Search and the status filter do not change that count.
+
+The space under the status bar is larger before the search and selection controls. When the missing list is open, that space sits under the list.
+
+The scenario list has a single-select control after search. The options are complete, partial, and none. Nothing is selected when the page opens. Choosing one shows only that status. Choosing it again shows every status. The filter hides rows and does not change which rows are checked.
+
+### Evaluate
+
+Under the description, the page says how many scenarios and active models are listed, in the same form as Benchmark.
+
+### Update models
+
+Under the last-refresh line, the page says how many models are stored, such as "There are 44 models." One model says "There is 1 model."
+
 ## 2026-12-18
+
+### Benchmark
+
+The Benchmark page chooses Missing or All. Missing is selected when the page opens and fills pairs that have no result. All replaces every pair in the selection and asks only when that would replace more than one stored result. The status line states the selection, the scenario and model counts, and the share of pairs that already have a result. A list control opens the scenarios that are still missing models. Scenario columns are Scenario name, Status, Description, Last run, and Details. Model columns are Display name, Status, and Details. Status is none, partial, or complete. Headers sort, and both lists start by name. Select all and Unselect all apply to the rows on screen. The page keeps the choice, the search text, and the checked rows while the app is open. Run benchmark and Dry run stay disabled while a workflow is running or the data server, MongoDB, or LM Studio is not ready. A finished, interrupted, or failed run is a console notification. A list that cannot load says "The benchmark list is unavailable."
+
+### Models
+
+The Models list has a parameter-total control after Active, Inactive, and All, then a publisher MultiSelect. The parameter buttons are 4B, 8B, 14B, and 15B+, with a lock on the right. The lock starts on and limits the control to one size. The open lock allows several sizes at once, and locking again keeps the size chosen last. The list shows models in any selected range. When none are on, every total is shown. 4B is 0 up to 5000000000, 8B is 5000000000 up to 9000000000, 14B is 9000000000 up to 15000000000, and 15B+ is 15000000000 and greater. The top of 4B, 8B, and 14B is excluded. 15B+ notes that it covers 15B and larger models, regardless of local hardware limits. The publisher control uses chips. Its choices are the publishers on the models in the current Active, Inactive, or All list, and they change when that list changes. No publisher selection shows every publisher. When those filters leave no rows, the list says "No models match."
 
 ### Scenarios
 

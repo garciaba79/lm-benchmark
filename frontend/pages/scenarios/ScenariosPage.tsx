@@ -10,6 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import type { PinRef, ScenarioListItem } from "shared/types";
+import { itemCount } from "../../code/itemCount.ts";
 import { reportScenarioFailure } from "../../code/scenarioFailure.ts";
 import {
 	scenarioAddPath,
@@ -285,6 +286,16 @@ export const ScenariosPage = () => {
 		<div className={classes.page}>
 			<h1 className={classes.title}>{t("pages.scenarios.title")}</h1>
 			<p className={classes.description}>{t("pages.scenarios.description")}</p>
+			{ready ? (
+				<p className={classes.count}>
+					{itemCount(
+						stored.length,
+						"pages.counts.scenarioOne",
+						"pages.counts.scenarios",
+						t,
+					)}
+				</p>
+			) : null}
 			<div className={classes.pins}>
 				<PinBar
 					pins={visiblePins}

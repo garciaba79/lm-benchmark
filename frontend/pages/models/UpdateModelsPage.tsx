@@ -137,7 +137,12 @@ export const UpdateModelsPage = () => {
 	return (
 		<div className={`${classes.page} ${classes.wide}`}>
 			<h1 className={classes.title}>{t("pages.updateModels.title")}</h1>
-			{payload ? <p className={classes.quiet}>{refreshed}</p> : null}
+			{payload ? (
+				<>
+					<p className={classes.quiet}>{refreshed}</p>
+					<p className={classes.quiet}>{modelCount(storedCount, t)}</p>
+				</>
+			) : null}
 			<div className={classes.actions}>
 				<button
 					type="button"
@@ -218,6 +223,13 @@ export const UpdateModelsPage = () => {
 			) : null}
 		</div>
 	);
+};
+
+const modelCount = (count: number, translate: TFunction): string => {
+	if (count === 1) {
+		return translate("pages.updateModels.modelCountOne");
+	}
+	return translate("pages.updateModels.modelCount", { count });
 };
 
 const refreshLabel = (

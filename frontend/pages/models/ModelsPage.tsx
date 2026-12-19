@@ -17,6 +17,7 @@ import {
 	type PinRef,
 } from "shared/types";
 import { reportConsoleError } from "../../code/consoleReport.ts";
+import { itemCount } from "../../code/itemCount.ts";
 import { loadModelList } from "../../code/modelsApi.ts";
 import { PinBar } from "../../components/PinBar.tsx";
 import { useModelList } from "../../hooks/useModelList.ts";
@@ -393,6 +394,16 @@ export const ModelsPage = () => {
 			<div className={listClass}>
 				<h1 className={classes.title}>{t("pages.models.title")}</h1>
 				<p className={classes.description}>{t("pages.models.description")}</p>
+				{ready ? (
+					<p className={classes.count}>
+						{itemCount(
+							stored.length,
+							"pages.counts.modelOne",
+							"pages.counts.models",
+							t,
+						)}
+					</p>
+				) : null}
 				<div className={classes.pins}>
 					<PinBar
 						pins={visiblePins}

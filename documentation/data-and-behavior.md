@@ -78,9 +78,9 @@ Jobs are status records for live runs. Events and notifications support the cons
 
 ### Benchmark
 
-The Benchmark page has two actions. Neither is stored on a document.
+The Benchmark page chooses Missing or All. The choice is not stored. Missing is the service action run. All is the service action update.
 
-- **Run** fills missing results for the selection. A pair that already has a result is skipped.
+- **Run** fills missing results for the selection. A pair that already has a result is skipped. A result counts when a result document exists for that scenario and model.
 - **Update** replaces the result for every selected pair, including pairs that already have a result.
 
 An empty scenario list means every scenario that is not marked for deletion. An empty model list means every active model. The service receives those lists and the action. It does not interpret a mode name.

@@ -163,6 +163,9 @@ export const messages = {
 	benchmark: {
 		unavailable: "Benchmark data is unavailable.",
 	},
+	counts: {
+		unavailable: "The counts are unavailable.",
+	},
 	events: {
 		invalidBody: "The console request was not recognized.",
 		notFound: "That console event is not available.",

@@ -40,6 +40,14 @@
 	color: var(--app-ink-secondary);
 }
 
+.count {
+	margin: 4px 0 0;
+	font-size: 13px;
+	font-weight: var(--weight-regular);
+	line-height: 18px;
+	color: var(--app-ink-secondary);
+}
+
 .quiet {
 	margin: 4px 0 0;
 	font-size: 13px;

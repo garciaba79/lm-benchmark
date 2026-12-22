@@ -2,11 +2,9 @@
 
 Instructions for a coding agent. Run commands from the repo root.
 
-The working app is the TypeScript shells and services. A shell in `backend/shell/` parses arguments and calls a service `run(options)`. The service writes MongoDB through `backend/db/`. MongoDB is the source of truth. A missing document is missing. The scenario document holds the questions. `pnpm scenarios` updates the single live document for each scenario id. Import inserts a missing scenario and does not replace one that is already stored.
+The working app is the TypeScript shells and services. A shell in `backend/shell/` parses arguments and calls a service `run(options)`. The service writes MongoDB through `backend/db/`. MongoDB is the source of truth. A missing document is missing. The scenario document holds the questions. `pnpm scenarios` updates the single live document for each scenario id.
 
-`documentation/data-and-behavior.md` is the data and behavior contract. The shells follow it. When a shell and that document disagree, the shell wins and the document is updated. The previous Python app remains on the `main` branch and in git history.
-
-`documentation/lm-benchmark.md` is a briefing for models outside the repo. `documentation/data-and-behavior.md` is the data and behavior contract. This file is how to change the code.
+`documentation/data-and-behavior.md` is the data and behavior contract. The shells follow it. When a shell and that document disagree, the shell wins and the document is updated. `documentation/lm-benchmark.md` is a briefing for models outside the repo. This file is how to change the code.
 
 ## Stack
 
@@ -21,11 +19,11 @@ The working app is the TypeScript shells and services. A shell in `backend/shell
 - Lint/format: Biome
 - Local models: LM Studio
 
-Style details live in skills: `ui-style-guide`, `react-component-style`, `project-structure`.
+Before editing `frontend/` UI or styles, read the project skill `ui-style-guide`. For React component and view code, read the user skill `react-component-style`. When adding or moving files, read the user skill `project-structure`.
 
 ## Project
 
-`pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` ask local models in LM Studio a series of questions, save answers and speed numbers in MongoDB, and can send those answers to an evaluation model to score them. The evaluation model can be a cloud model or a model in LM Studio. `pnpm import-data` inserts copies from `scenarios/` and `results/` without replacing existing documents. It does not read `archive/`.
+`pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` ask local models in LM Studio a series of questions, save answers and speed numbers in MongoDB, and can send those answers to an evaluation model to score them. The evaluation model can be a cloud model or a model in LM Studio.
 
 Two `package.json` files. Root package covers the backend and project. `frontend/` package covers the React app. `pnpm-workspace.yaml` includes `frontend`, so `pnpm install` from the root installs both. Frontend scripts: run from `frontend/` or as `pnpm --dir frontend <script>`.
 
@@ -48,6 +46,8 @@ Two `package.json` files. Root package covers the backend and project. `frontend
 | Pure console component | `documentation/console.md` |
 | Generic event feed | `documentation/event-system.md` |
 | App console + events | `documentation/console-and-events.md` |
+
+Read the single doc the table names for the change.
 
 `todo.md` is personal and gitignored. `CHANGELOG.md` is the changelog. `documentation/example/` is a sample set, separate from `scenarios/`.
 
@@ -98,7 +98,7 @@ Edit these:
 - `documentation/`, `README.md`, `CHANGELOG.md`, `.env.example`
 - Scenario sources under `scenarios/` (read by `pnpm scenarios` and import): `test.json`, `question*.md`, `system.md`
 
-`frontend/` is the React app. Services write MongoDB — change the service, not a generated view. The scenario document is the source of truth for questions.
+`frontend/` is the React app. There is no `src/` directory. Screens live in `frontend/views/`. Services write MongoDB — change the service, not a generated view.
 
 ## Data rules
 
@@ -129,7 +129,7 @@ When behavior changes: update the relevant doc in the table above, update `docum
 
 ## Code style
 
-Match the file you are editing. Additional rules live in the skills listed under Stack.
+Match the file you are editing. The Stack section names the skills that add more rules.
 
 - One shell file per command under `backend/shell/`. It parses `process.argv`, calls `run(options)`, and exits with the code from `follow`.
 - One workflow folder under `backend/services/`, exposing `run(options)`.

@@ -21,7 +21,7 @@ This page is how LM Benchmark hosts the console and the event feed. The panel it
 | Reporter | `frontend/code/consoleReport.ts` | `reportConsoleMessage` and `reportConsoleError`. |
 | Map | `frontend/code/consoleMap.ts` | A frame becomes a message or a header tone. A `status` frame is not a row. |
 | Boundary | `frontend/components/AppErrorBoundary.tsx` | Wraps `Outlet` only. `fallback` is `null`, so the console stays mounted. |
-| Settings form | `frontend/pages/ConsoleSettings.tsx` | First section on the Settings page. Saves the whole `console` object. |
+| Settings form | `frontend/views/ConsoleSettings.tsx` | First section on the Settings page. Saves the whole `console` object. |
 | Publisher | `backend/services/process/feed.ts` | `publish`. Fans out in this process. Queues a store write when `keep` is true. |
 | Event routes | `backend/routes/events.ts` | History, the stream, one body, a client event, and Clear. |
 | Job routes | `backend/routes/jobs.ts` | Current job, start, and cancel for work in the API process. |
@@ -138,7 +138,7 @@ The lists merge by id. A line already dismissed in memory stays dismissed. For a
 
 ## Settings
 
-Console options are fields on the application settings document, under `console`. There is no `console_settings` collection. The form is `frontend/pages/ConsoleSettings.tsx`. It saves with `PUT /api/settings`. The Settings page renders that form and does not choose the fields. The panel never reads the document. A choice saves on change. A number saves on blur when it is inside the allowed range. Writes are still accepted while a workflow lock is held. A missing `progressHoldSeconds` is filled from the default on read.
+Console options are fields on the application settings document, under `console`. There is no `console_settings` collection. The form is `frontend/views/ConsoleSettings.tsx`. It saves with `PUT /api/settings`. The Settings page renders that form and does not choose the fields. The panel never reads the document. A choice saves on change. A number saves on blur when it is inside the allowed range. Writes are still accepted while a workflow lock is held. A missing `progressHoldSeconds` is filled from the default on read.
 
 | Field | Default | Allowed |
 | --- | --- | --- |

@@ -6,19 +6,19 @@ import {
 } from "react-router-dom";
 import { stubPaths } from "./code/shellRoutes.ts";
 import { Shell } from "./components/Shell.tsx";
-import { BenchmarkFrame } from "./pages/benchmark/BenchmarkFrame.tsx";
-import { EvaluateFrame } from "./pages/evaluate/EvaluateFrame.tsx";
-import { ConversationPage } from "./pages/evaluations/ConversationPage.tsx";
-import { EvaluationsPage } from "./pages/evaluations/EvaluationsPage.tsx";
-import { InferencePage } from "./pages/inference/InferencePage.tsx";
-import { ModelDetailPage } from "./pages/models/ModelDetailPage.tsx";
-import { ModelsPage } from "./pages/models/ModelsPage.tsx";
-import { UpdateModelsPage } from "./pages/models/UpdateModelsPage.tsx";
-import { SettingsPage } from "./pages/SettingsPage.tsx";
-import { StubPage } from "./pages/StubPage.tsx";
-import { ScenarioDetailPage } from "./pages/scenarios/ScenarioDetailPage.tsx";
-import { ScenarioEditPage } from "./pages/scenarios/ScenarioEditPage.tsx";
-import { ScenariosPage } from "./pages/scenarios/ScenariosPage.tsx";
+import { BenchmarkFrame } from "./views/benchmark/BenchmarkFrame.tsx";
+import { EvaluateFrame } from "./views/evaluate/EvaluateFrame.tsx";
+import { ConversationPage } from "./views/evaluations/ConversationPage.tsx";
+import { EvaluationsPage } from "./views/evaluations/EvaluationsPage.tsx";
+import { InferencePage } from "./views/inference/InferencePage.tsx";
+import { ModelDetailPage } from "./views/models/ModelDetailPage.tsx";
+import { ModelsPage } from "./views/models/ModelsPage.tsx";
+import { UpdateModelsPage } from "./views/models/UpdateModelsPage.tsx";
+import { SettingsPage } from "./views/SettingsPage.tsx";
+import { StubPage } from "./views/StubPage.tsx";
+import { ScenarioDetailPage } from "./views/scenarios/ScenarioDetailPage.tsx";
+import { ScenarioEditPage } from "./views/scenarios/ScenarioEditPage.tsx";
+import { ScenariosPage } from "./views/scenarios/ScenariosPage.tsx";
 
 const childPath = (path: string): string => {
 	if (path.startsWith("/")) {

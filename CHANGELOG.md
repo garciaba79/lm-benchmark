@@ -1,6 +1,22 @@
 # CHANGELOG
 
+## 2026-12-22
+
+### Frontend
+
+Screens live in `frontend/views/`. The folder was `frontend/pages/`.
+
+### Lists
+
+Models, Scenarios, Update models, Benchmark, Evaluate, the evaluations score list, and the inference overrides list use one list. The header, row, and selection styles live with that list. A click still highlights one row, and Ctrl or Cmd click still adds or removes a row, on Models, Update models, Scenarios, and Evaluations. Benchmark and Evaluate still toggle a row from a click or a checkbox, move focus with the arrow keys, and toggle the focused row with Space. The focused row still has no border. Models and Update models no longer draw a blue focus border when the arrow keys are pressed. Benchmark and Evaluate open the keyboard rules from an info icon in the checkbox column header.
+
 ## 2026-12-21
+
+### Lists
+
+Models, Scenarios, and Update models can highlight more than one row. A click highlights that one row. Ctrl or Cmd click adds or removes a row. The highlights are for comparing rows. On Models, a plain click still opens that model's side panel. Esc closes the panel and leaves the highlights. On Evaluations, a selected model's name uses the accent color.
+
+Benchmark and Evaluate use the same list controls. A click toggles a row and moves focus to it. Ctrl or Cmd click toggles a row. Arrow keys move focus and leave the checks as they are, whether one row is checked or several. Space toggles the focused row. The focused row has no border. Its background is a little darker than a selected row in the light theme and a little brighter in the dark theme. A checked row's name uses the accent color. An info icon beside the Benchmark title lists these rules, the same as Evaluate. Shift no longer extends a selection. Benchmark checkboxes match the Evaluate list. Settings checkboxes, including Show dry run and the console toggles, use that same box.
 
 ### Benchmark and Evaluate
 

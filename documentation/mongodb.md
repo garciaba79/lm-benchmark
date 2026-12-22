@@ -61,4 +61,4 @@ Readers use the business keys above. Soft-deleted scenarios are skipped by norma
 
 ## Import
 
-`pnpm import-data` copies records from `scenarios/` and `results/` into the collections above. It does not read `archive/`. It does not replace existing documents. After import the running app uses the database. The folders remain on disk.
+`pnpm import-data` copies records from `scenarios/` and `results/` into the collections above. It does not read `archive/`. It does not replace existing documents. An evaluation or score with no provider is stored as `grok_api`. A missing model is stored as `grok-4.3`. After import the running app uses the database. The folders remain on disk.

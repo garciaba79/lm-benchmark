@@ -6,6 +6,10 @@
  */
 
 import type { Context, Hono } from "hono";
+import {
+	type EvaluationProviderId,
+	evaluationProviderIds,
+} from "../../shared/types/appSettings.js";
 import { JobType } from "../../shared/types/job.js";
 import { runningJob } from "../db/jobs.js";
 import { run as runBenchmark } from "../services/benchmark/run.js";
@@ -104,6 +108,8 @@ type StartRequest = {
 	action?: BenchmarkAction;
 	force?: boolean;
 	batchSize?: number;
+	provider?: EvaluationProviderId;
+	model?: string;
 };
 
 function startRequested(request: StartRequest): JobHandle {
@@ -126,9 +132,12 @@ function startRequested(request: StartRequest): JobHandle {
 		return runEvaluate({
 			dryRun: request.dryRun,
 			scenario: request.scenario,
+			scenarios: request.scenarios,
 			models: request.models,
 			force: request.force,
 			batchSize: request.batchSize,
+			provider: request.provider,
+			model: request.model,
 		});
 	}
 	return runImport({ dryRun: request.dryRun });
@@ -189,6 +198,24 @@ function parseStart(value: unknown): StartRequest | null {
 			return null;
 		}
 		request.batchSize = value.batchSize;
+	}
+	const providerSet = "provider" in value;
+	const modelSet = "model" in value;
+	if (providerSet !== modelSet) {
+		return null;
+	}
+	if (providerSet) {
+		if (
+			typeof value.provider !== "string" ||
+			!evaluationProviderIds.includes(value.provider as EvaluationProviderId)
+		) {
+			return null;
+		}
+		if (typeof value.model !== "string" || !value.model.trim()) {
+			return null;
+		}
+		request.provider = value.provider as EvaluationProviderId;
+		request.model = value.model.trim();
 	}
 	return request;
 }

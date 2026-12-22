@@ -178,10 +178,16 @@ export const usePins = (config: UsePinsConfig): UsePinsResult => {
 				});
 			}, 200);
 		};
-		window.addEventListener("scroll", onScroll, { passive: true });
+		const main = document.querySelector("main");
+		const target: HTMLElement | Window =
+			main instanceof HTMLElement ? main : window;
+		target.addEventListener("scroll", onScroll, {
+			passive: true,
+			capture: true,
+		});
 		return () => {
 			window.clearTimeout(timer);
-			window.removeEventListener("scroll", onScroll);
+			target.removeEventListener("scroll", onScroll, { capture: true });
 		};
 	}, [config.scroll, enqueue, replaceDocuments]);
 

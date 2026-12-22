@@ -126,10 +126,6 @@
 	background: var(--app-surface-hover);
 }
 
-:global([data-mantine-color-scheme="dark"]) .chipActive .open {
-	color: #93c5fd;
-}
-
 .unpin {
 	display: inline-flex;
 	align-items: center;

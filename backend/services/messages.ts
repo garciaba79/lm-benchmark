@@ -163,6 +163,11 @@ export const messages = {
 	benchmark: {
 		unavailable: "Benchmark data is unavailable.",
 	},
+	evaluations: {
+		unavailable: "Evaluation data is unavailable.",
+		notFound: "That evaluation is not available.",
+		invalidBody: "The evaluation request was not recognized.",
+	},
 	counts: {
 		unavailable: "The counts are unavailable.",
 	},

@@ -1,4 +1,5 @@
 import { matchPath } from "react-router-dom";
+import { evaluationPath } from "./evaluationChoices.ts";
 
 export type NavIcon =
 	| "list"
@@ -75,7 +76,7 @@ export const navGroups: NavGroup[] = [
 				to: "/evaluate",
 				labelKey: "nav.evaluate",
 				icon: "squareCheck",
-				match: "exact",
+				match: "prefix",
 			},
 			{
 				to: "/inference",
@@ -97,9 +98,6 @@ export const settingsItem: NavItem = {
 export const stubPaths = [
 	"/results",
 	"/results/:scenarioId/:modelKey",
-	"/evaluations",
-	"/evaluations/:scenarioId/:modelKey",
-	"/evaluate",
 ] as const;
 
 interface CrumbPattern {
@@ -115,14 +113,16 @@ const actionsGroup: Crumb = {
 };
 
 const encodedScenarioPath = (root: string, id: string | undefined): string => {
-	const raw = id ?? "";
-	let decoded = raw;
+	return `${root}/${encodeURIComponent(decodeParam(id))}`;
+};
+
+const decodeParam = (value: string | undefined): string => {
+	const raw = value ?? "";
 	try {
-		decoded = decodeURIComponent(raw);
+		return decodeURIComponent(raw);
 	} catch {
-		decoded = raw;
+		return raw;
 	}
-	return `${root}/${encodeURIComponent(decoded)}`;
 };
 
 const crumbPatterns: CrumbPattern[] = [
@@ -181,7 +181,23 @@ const crumbPatterns: CrumbPattern[] = [
 		},
 	},
 	{
-		pattern: "/evaluations/:scenarioId/:modelKey",
+		pattern: "/evaluations/:scenarioId/:provider/:model/conversation",
+		crumbs: (params) => {
+			const reader = evaluationPath(
+				decodeParam(params.scenarioId),
+				decodeParam(params.provider),
+				decodeParam(params.model),
+			);
+			return [
+				dataGroup,
+				{ labelKey: "nav.evaluations", to: "/evaluations" },
+				{ labelKey: "pages.evaluation.title", to: reader },
+				{ labelKey: "pages.evaluations.conversationTitle", to: null },
+			];
+		},
+	},
+	{
+		pattern: "/evaluations/:scenarioId/:provider/:model",
 		crumbs: () => {
 			return [
 				dataGroup,
@@ -210,42 +226,6 @@ const crumbPatterns: CrumbPattern[] = [
 		pattern: "/models",
 		crumbs: () => {
 			return [dataGroup, { labelKey: "nav.models", to: null }];
-		},
-	},
-	{
-		pattern: "/benchmark/models/:id",
-		crumbs: () => {
-			return [
-				actionsGroup,
-				{ labelKey: "nav.benchmark", to: "/benchmark" },
-				{ labelKey: "nav.models", to: "/models" },
-				{ labelKey: "pages.models.detailTitle", to: null },
-			];
-		},
-	},
-	{
-		pattern: "/benchmark/scenarios/:id/edit",
-		crumbs: (params) => {
-			const scenarioPath = encodedScenarioPath(
-				"/benchmark/scenarios",
-				params.id,
-			);
-			return [
-				actionsGroup,
-				{ labelKey: "nav.benchmark", to: "/benchmark" },
-				{ labelKey: "pages.scenario.title", to: scenarioPath },
-				{ labelKey: "pages.scenarioEdit.title", to: null },
-			];
-		},
-	},
-	{
-		pattern: "/benchmark/scenarios/:id",
-		crumbs: () => {
-			return [
-				actionsGroup,
-				{ labelKey: "nav.benchmark", to: "/benchmark" },
-				{ labelKey: "pages.scenario.title", to: null },
-			];
 		},
 	},
 	{

@@ -95,10 +95,10 @@ A run with nothing to ask says so in one line. It does not call LM Studio, and i
 
 The Evaluate page uses the same two action names.
 
-- **Run** is incremental. For the selection, it scores models that have a live result and are not already covered. Covered models stay as they are.
+- **Run** is incremental. For the selection, it scores models that have a live result and are not already covered. A model is covered when its key is on that evaluation model's score table or in `evaluated_keys`. A result link for an older result does not count. A missing result link does not hide the key. Covered models stay as they are.
 - **Update** discards the evaluation and the score table for the selected scenarios and the chosen evaluation model, then scores the selection from scratch.
 
-An empty selection means every scenario that is not marked for deletion, and every active model that has a result for those scenarios. A model with no result is skipped. A batch is written only after it succeeds. The score table stores the same result links as the evaluation.
+An empty selection means every scenario that is not marked for deletion, and every active model that has a result for those scenarios. On the Evaluate page, no checks on a side still means every eligible row on that side. Checks send only the checked rows that search and the status filter are showing. When checks exist and none of those rows are showing, the page does not start the run. A model with no result is skipped. A batch is written only after it succeeds. The score table stores the same result links as the evaluation.
 
 Each evaluation model has its own evaluation and score table per scenario. The provider can be a cloud provider or LM Studio.
 
@@ -141,7 +141,7 @@ Models refresh, scenario sync, benchmark, evaluation, and import take the global
 
 ### Import
 
-`pnpm import-data` inserts documents from `scenarios/` and `results/`. It does not read `archive/`. It does not replace a document that is already stored. The folders stay on disk as a backup. `results/` has one result per scenario and model.
+`pnpm import-data` inserts documents from `scenarios/` and `results/`. It does not read `archive/`. It does not replace a document that is already stored. The folders stay on disk as a backup. `results/` has one result per scenario and model. When an imported evaluation or score table has no provider, import stores `grok_api`. When it has no model, import stores `grok-4.3`. That pair is a stand-in for the reports that were imported with Grok. Remove it when the developer approves a real provider on those files.
 
 The running app does not write `scenarios/` or `results/`. `pnpm scenarios` and `pnpm import-data` are the commands that read those folders. A shell may still write a file. An action started from the page writes MongoDB.
 

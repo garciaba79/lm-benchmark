@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { ListScroll } from "../../components/ListScroll.tsx";
 import classes from "./benchmark.module.css";
 import type {
 	ScenarioLine,
@@ -36,6 +37,7 @@ export const BenchmarkScenarioTable = ({
 	return (
 		<div className={classes.tableWrap}>
 			<table className={classes.table}>
+				<ScenarioColumns />
 				<thead>
 					<tr>
 						<th scope="col" className={classes.checkCell}>
@@ -80,20 +82,38 @@ export const BenchmarkScenarioTable = ({
 						</th>
 					</tr>
 				</thead>
-				<tbody>
-					{scenarios.map((scenario) => (
-						<ScenarioRow
-							key={scenario.id}
-							scenario={scenario}
-							checked={selected.has(scenario.scenario)}
-							now={now}
-							onToggle={onToggle}
-							onOpen={onOpen}
-						/>
-					))}
-				</tbody>
 			</table>
+			<ListScroll className={classes.tableBody}>
+				<table className={classes.table}>
+					<ScenarioColumns />
+					<tbody>
+						{scenarios.map((scenario) => (
+							<ScenarioRow
+								key={scenario.id}
+								scenario={scenario}
+								checked={selected.has(scenario.scenario)}
+								now={now}
+								onToggle={onToggle}
+								onOpen={onOpen}
+							/>
+						))}
+					</tbody>
+				</table>
+			</ListScroll>
 		</div>
+	);
+};
+
+const ScenarioColumns = () => {
+	return (
+		<colgroup>
+			<col className={classes.checkCol} />
+			<col className={classes.nameCol} />
+			<col className={classes.statusCol} />
+			<col />
+			<col className={classes.timeCol} />
+			<col className={classes.detailCol} />
+		</colgroup>
 	);
 };
 

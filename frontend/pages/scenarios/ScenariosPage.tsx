@@ -151,7 +151,7 @@ export const ScenariosPage = () => {
 			}
 			const known = stored.find((scenario) => scenario.scenario === key);
 			const id = known?.id ?? key;
-			navigate(scenarioDetailPath("/scenarios", id));
+			navigate(scenarioDetailPath(id));
 		},
 		[navigate, stored],
 	);
@@ -233,7 +233,7 @@ export const ScenariosPage = () => {
 	const handleOpen = (scenario: ScenarioListItem): void => {
 		setSelectedId(scenario.id);
 		writeSelectedScenario(scenario.id);
-		navigate(scenarioDetailPath("/scenarios", scenario.id));
+		navigate(scenarioDetailPath(scenario.id));
 	};
 
 	const handleAdd = (): void => {
@@ -283,7 +283,7 @@ export const ScenariosPage = () => {
 			: t("pages.scenarios.empty");
 
 	return (
-		<div className={classes.page}>
+		<div className={`${classes.page} ${classes.fill}`}>
 			<h1 className={classes.title}>{t("pages.scenarios.title")}</h1>
 			<p className={classes.description}>{t("pages.scenarios.description")}</p>
 			{ready ? (

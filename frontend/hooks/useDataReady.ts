@@ -2,23 +2,24 @@ import { useEffect, useState } from "react";
 
 const retryMs = 20_000;
 
-/** True when the data server is up and MongoDB answered. */
-export const useDataReady = (): boolean | null => {
+/**
+ * True when the data server and MongoDB are up.
+ * LM Studio is required only when the caller asks for it.
+ */
+export const useDataReady = (needsLmStudio = false): boolean | null => {
 	const [ready, setReady] = useState<boolean | null>(null);
 
 	useEffect(() => {
 		let active = true;
 		const load = (): void => {
-			void fetch("/api/health")
+			const url = needsLmStudio ? "/api/health?lmstudio=1" : "/api/health";
+			void fetch(url)
 				.then(async (response) => {
 					if (!response.ok) {
 						return false;
 					}
 					const body: unknown = await response.json();
-					if (!body || typeof body !== "object") {
-						return false;
-					}
-					return (body as { mongodb?: unknown }).mongodb === "ok";
+					return servicesUp(body, needsLmStudio);
 				})
 				.then((next) => {
 					if (active) {
@@ -37,7 +38,21 @@ export const useDataReady = (): boolean | null => {
 			active = false;
 			window.clearInterval(timer);
 		};
-	}, []);
+	}, [needsLmStudio]);
 
 	return ready;
+};
+
+const servicesUp = (body: unknown, needsLmStudio: boolean): boolean => {
+	if (!body || typeof body !== "object") {
+		return false;
+	}
+	const record = body as { mongodb?: unknown; lmstudio?: unknown };
+	if (record.mongodb !== "ok") {
+		return false;
+	}
+	if (!needsLmStudio) {
+		return true;
+	}
+	return record.lmstudio === "ok";
 };

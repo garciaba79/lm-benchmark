@@ -22,7 +22,7 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 | `pnpm scenarios` | Scans `scenarios/` for folders that contain `test.json`. Updates the single live scenario document for each id. | `--dry-run` |
 | `pnpm benchmark` | Loads one active model at a time and asks that scenario's questions in order. Run fills missing results. `--update` replaces the selected pairs. | `--dry-run`, `--update`, `--scenario <id>`, `--model <key>` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation model saved in Settings. Run is incremental. `--force` is Update. `--model` limits the scored models. | `--dry-run`, `--scenario <id>`, `--model <key>`, `--force`, `--batch-size <n>` |
-| `pnpm import-data` | Inserts copies from `scenarios/` and `results/`. Does not read `archive/`. Does not replace documents already stored. | `--dry-run` |
+| `pnpm import-data` | Inserts copies from `scenarios/` and `results/`. Does not read `archive/`. Does not replace documents already stored. An evaluation or score with no provider or model is stored as Grok `grok-4.3`. | `--dry-run` |
 | `pnpm api` | Serves settings, pins, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.

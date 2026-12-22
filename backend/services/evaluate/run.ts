@@ -128,10 +128,15 @@ async function execute(
 	if (dryRun) {
 		log(messages.evaluate.dryRun);
 	}
-	const judge = await prepareJudge(dryRun, log);
+	const judge = await prepareJudge(dryRun, log, {
+		provider: options.provider,
+		model: options.model,
+	});
 	const allowedKeys = await selectedModelKeys(options.models);
-	const scenarios = await selectScenarios(options.scenario, log);
-	const scenarioId = options.scenario ?? null;
+	const scenarios = await selectScenarios(options, log);
+	const scenarioId =
+		options.scenario ??
+		(options.scenarios?.length === 1 ? options.scenarios[0] : null);
 	if (scenarios.length === 0) {
 		log(messages.evaluate.noScenarios);
 		return { dry: dryRun, scored: 0, scenario: scenarioId };
@@ -524,22 +529,31 @@ async function publish(
 }
 
 async function selectScenarios(
-	target: string | undefined,
+	options: EvaluateOptions,
 	log: Log,
 ): Promise<{ id: string; directory: string }[]> {
-	if (!target) {
+	const targets = options.scenarios?.length
+		? options.scenarios
+		: options.scenario
+			? [options.scenario]
+			: null;
+	if (!targets) {
 		return storage.listScenarios();
 	}
-	const found = await storage.findScenario(target);
-	if (!found) {
-		log(messages.evaluate.scenarioNotFound(target));
-		return [];
+	const found: { id: string; directory: string }[] = [];
+	for (const target of targets) {
+		const item = await storage.findScenario(target);
+		if (!item) {
+			log(messages.evaluate.scenarioNotFound(target));
+			continue;
+		}
+		if (await scenarioMarkedForDeletion(item.id)) {
+			log(messages.scenarios.skippedDeleted(item.id));
+			continue;
+		}
+		found.push(item);
 	}
-	if (await scenarioMarkedForDeletion(found.id)) {
-		log(messages.scenarios.skippedDeleted(found.id));
-		return [];
-	}
-	return [found];
+	return found;
 }
 
 async function selectedModelKeys(

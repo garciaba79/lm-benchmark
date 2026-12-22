@@ -46,7 +46,21 @@ export {
 	type ScenarioVersionRef,
 	type TestInfo,
 } from "./common.js";
+export type {
+	EvaluateCatalog,
+	EvaluateModelRow,
+	EvaluateScenarioRow,
+} from "./evaluateView.js";
 export type { EvaluationDocument, UsageCounts } from "./evaluation.js";
+export type {
+	EvaluationIndex,
+	EvaluationIndexPair,
+	EvaluationIndexScenario,
+	EvaluationReport,
+	EvaluationReportStats,
+	EvaluationScoreView,
+	EvaluationTurnView,
+} from "./evaluationView.js";
 export type {
 	ClearSection,
 	EventDocument,

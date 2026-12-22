@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { InferenceValue } from "shared/types";
+import { ListScroll } from "../../components/ListScroll.tsx";
 import { summarizeInference } from "./fields.ts";
 import classes from "./inference.module.css";
 
@@ -65,7 +66,7 @@ export const InferenceOverrides = ({
 				<p className={classes.empty}>{t("pages.inference.none")}</p>
 			) : null}
 			{ready && sorted.length > 0 ? (
-				<div className={classes.tableWrap}>
+				<ListScroll className={classes.tableWrap} maxHeight={3000}>
 					<table className={classes.table}>
 						<thead>
 							<tr>
@@ -143,7 +144,7 @@ export const InferenceOverrides = ({
 							})}
 						</tbody>
 					</table>
-				</div>
+				</ListScroll>
 			) : null}
 		</section>
 	);

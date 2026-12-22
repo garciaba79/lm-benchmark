@@ -63,6 +63,17 @@
 	padding-left: 12px;
 }
 
+.table th.checkHead {
+	padding: 5px 7px;
+	overflow: visible;
+	line-height: 0;
+}
+
+.checkHelp {
+	display: flex;
+	justify-content: center;
+}
+
 .sort {
 	display: inline-flex;
 	align-items: center;

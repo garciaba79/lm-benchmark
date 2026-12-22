@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import check from "../check.module.css";
 import { ListScroll } from "../ListScroll.tsx";
 import classes from "./List.module.css";
+import { ListSelectionHelp } from "./ListSelectionHelp.tsx";
 import type {
 	ListAlign,
 	ListColumn,
@@ -230,6 +231,16 @@ const HeaderCell = <Row,>({
 	onSort?: (columnId: string) => void;
 }) => {
 	const style = cellStyle(slot.align, "middle", slot.width);
+	if (slot.kind === "check") {
+		return (
+			<th scope="col" className={classes.checkHead} style={style}>
+				<span className={classes.srOnly}>{slot.title}</span>
+				<span className={classes.checkHelp}>
+					<ListSelectionHelp />
+				</span>
+			</th>
+		);
+	}
 	const className = slot.gutter ? classes.gutter : undefined;
 	if (!slot.sortable || !onSort) {
 		return (

@@ -6,7 +6,6 @@ import { startBenchmarkJob } from "../../code/benchmarkApi.ts";
 import { reportConsoleError } from "../../code/consoleReport.ts";
 import { scenarioModelCount } from "../../code/itemCount.ts";
 import { waitUntilJobEnds } from "../../code/modelsApi.ts";
-import { ListSelectionHelp } from "../../components/ListSelectionHelp.tsx";
 import { MissingPanel } from "../../components/MissingPanel.tsx";
 import { useBenchmarkCatalog } from "../../hooks/useBenchmarkCatalog.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
@@ -376,10 +375,7 @@ export const BenchmarkPage = () => {
 		<div className={classes.page}>
 			<div className={classes.header}>
 				<div>
-					<div className={classes.titleRow}>
-						<h1 className={classes.title}>{t("pages.benchmark.title")}</h1>
-						<ListSelectionHelp />
-					</div>
+					<h1 className={classes.title}>{t("pages.benchmark.title")}</h1>
 					<p className={classes.description}>
 						{t("pages.benchmark.description")}
 					</p>

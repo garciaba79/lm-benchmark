@@ -16,7 +16,6 @@ import {
 } from "../../code/evaluationChoices.ts";
 import { scenarioModelCount } from "../../code/itemCount.ts";
 import { waitUntilJobEnds } from "../../code/modelsApi.ts";
-import { ListSelectionHelp } from "../../components/ListSelectionHelp.tsx";
 import { MissingPanel } from "../../components/MissingPanel.tsx";
 import { useDataReady } from "../../hooks/useDataReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
@@ -353,10 +352,7 @@ export const EvaluatePage = () => {
 		<div className={classes.page}>
 			<div className={classes.header}>
 				<div>
-					<div className={classes.titleRow}>
-						<h1 className={classes.title}>{t("pages.evaluate.title")}</h1>
-						<ListSelectionHelp />
-					</div>
+					<h1 className={classes.title}>{t("pages.evaluate.title")}</h1>
 					<p className={classes.description}>
 						{t("pages.evaluate.description")}
 					</p>

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import help from "./HelpPopover.module.css";
-import { HelpPopover } from "./HelpPopover.tsx";
+import help from "../HelpPopover.module.css";
+import { HelpPopover } from "../HelpPopover.tsx";
 
 export const ListSelectionHelp = () => {
 	const { t } = useTranslation();

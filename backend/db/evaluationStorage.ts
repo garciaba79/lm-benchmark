@@ -4,8 +4,9 @@
  * saveFiles parses the finished batch and writes complete documents.
  * The previous evaluation and score for that scenario, provider, and
  * judge model are removed first, then the new documents are inserted.
- * A model is covered only when that score's result link matches
- * scenario, key, and created. A missing document is missing. The judge
+ * A model is covered when its key is on the score table or in evaluated_keys.
+ * A result link for an older result does not count. A missing result link
+ * does not hide that key. A missing document is missing. The judge
  * instructions stay in documentation/instructions.md.
  */
 
@@ -37,6 +38,7 @@ import {
 	scenarioIdFrom,
 	withoutInternal,
 } from "./documents.js";
+import { selectCoveredKeys } from "./evaluateCatalog.js";
 import {
 	mongoRunStorage,
 	readHistoricForScenario,
@@ -346,17 +348,12 @@ async function coveredResultKeys(
 	keys: readonly string[],
 	judge: JudgeRef,
 ): Promise<string[]> {
-	const score = await findJudgeDocument(
-		collections.scores,
-		scenarioId,
-		"judge_model",
-		judge,
-	);
-	if (!score || !Array.isArray(score.results)) {
-		return [];
-	}
+	const [score, evaluation] = await Promise.all([
+		findJudgeDocument(collections.scores, scenarioId, "judge_model", judge),
+		findJudgeDocument(collections.evaluations, scenarioId, "model", judge),
+	]);
 	const db = await getDb();
-	const covered: string[] = [];
+	const newest = new Map<string, string>();
 	for (const key of keys) {
 		const result = await findNewest(
 			db.collection(collections.results),
@@ -364,21 +361,14 @@ async function coveredResultKeys(
 		);
 		const created =
 			result && typeof result.created === "string" ? result.created : "";
-		if (!created) {
-			continue;
-		}
-		const linked = score.results.some(
-			(link) =>
-				isRecord(link) &&
-				link.scenario === scenarioId &&
-				link.key === key &&
-				link.created === created,
-		);
-		if (linked) {
-			covered.push(key);
+		if (created) {
+			newest.set(key, created);
 		}
 	}
-	return covered;
+	const wanted = new Set(keys);
+	return selectCoveredKeys(scenarioId, score, evaluation, newest).filter(
+		(key) => wanted.has(key),
+	);
 }
 
 async function findJudgeDocument(

@@ -2,6 +2,7 @@ import { ArrowUpRight, Pin, RotateCcw } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ScenarioListItem } from "shared/types";
+import { ListScroll } from "../../components/ListScroll.tsx";
 import type { ScenarioSortKey, SortDirection } from "./scenarioList.ts";
 import classes from "./scenarios.module.css";
 
@@ -34,97 +35,143 @@ export const ScenarioTable = ({
 	onTogglePin,
 	onRestore,
 }: ScenarioTableProps) => {
-	const { t } = useTranslation();
-
 	return (
 		<div className={classes.tableWrap}>
 			<table className={classes.table}>
-				<thead>
-					<tr>
-						<SortHeader
-							label={t("pages.scenarios.columns.scenario")}
-							column="name"
-							className={classes.colScenario}
-							sortKey={sortKey}
-							sortDirection={sortDirection}
-							onSort={onSort}
-						/>
-						<SortHeader
-							label={t("pages.scenarios.columns.description")}
-							column="description"
-							className={classes.colDescription}
-							sortKey={sortKey}
-							sortDirection={sortDirection}
-							onSort={onSort}
-						/>
-						<SortHeader
-							label={t("pages.scenarios.columns.questions")}
-							column="questions"
-							sortKey={sortKey}
-							sortDirection={sortDirection}
-							onSort={onSort}
-						/>
-						{inactive ? null : (
-							<SortHeader
-								label={t("pages.scenarios.columns.results")}
-								column="results"
-								sortKey={sortKey}
-								sortDirection={sortDirection}
-								onSort={onSort}
-							/>
-						)}
-						{inactive ? null : (
-							<SortHeader
-								label={t("pages.scenarios.columns.evaluation")}
-								column="evaluation"
-								sortKey={sortKey}
-								sortDirection={sortDirection}
-								onSort={onSort}
-							/>
-						)}
-						{inactive ? (
-							<SortHeader
-								label={t("pages.scenarios.columns.status")}
-								column="status"
-								sortKey={sortKey}
-								sortDirection={sortDirection}
-								onSort={onSort}
-							/>
-						) : null}
-						{inactive ? (
-							<th scope="col" className={classes.colAction}>
-								{t("pages.scenarios.columns.restore")}
-							</th>
-						) : (
-							<th scope="col" className={classes.colAction}>
-								{t("pages.scenarios.columns.pin")}
-							</th>
-						)}
-						<th scope="col" className={classes.colAction}>
-							{t("pages.scenarios.columns.details")}
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{scenarios.map((scenario) => {
-						return (
-							<ScenarioRow
-								key={scenario.id}
-								scenario={scenario}
-								inactive={inactive}
-								pinned={pinnedKeys.has(scenario.scenario)}
-								writesEnabled={writesEnabled}
-								selected={scenario.id === selectedId}
-								onSelect={onSelect}
-								onOpen={onOpen}
-								onTogglePin={onTogglePin}
-								onRestore={onRestore}
-							/>
-						);
-					})}
-				</tbody>
+				<ScenarioColumns inactive={inactive} />
+				<ScenarioHead
+					inactive={inactive}
+					sortKey={sortKey}
+					sortDirection={sortDirection}
+					onSort={onSort}
+				/>
 			</table>
+			<ListScroll className={classes.tableBody}>
+				<table className={classes.table}>
+					<ScenarioColumns inactive={inactive} />
+					<tbody>
+						{scenarios.map((scenario) => {
+							return (
+								<ScenarioRow
+									key={scenario.id}
+									scenario={scenario}
+									inactive={inactive}
+									pinned={pinnedKeys.has(scenario.scenario)}
+									writesEnabled={writesEnabled}
+									selected={scenario.id === selectedId}
+									onSelect={onSelect}
+									onOpen={onOpen}
+									onTogglePin={onTogglePin}
+									onRestore={onRestore}
+								/>
+							);
+						})}
+					</tbody>
+				</table>
+			</ListScroll>
 		</div>
+	);
+};
+
+const ScenarioColumns = ({ inactive }: { inactive: boolean }) => {
+	return (
+		<colgroup>
+			<col className={classes.colScenario} />
+			<col className={classes.colDescription} />
+			<col className={classes.colQuestions} />
+			{inactive ? null : <col className={classes.colResults} />}
+			{inactive ? null : <col className={classes.colEvaluation} />}
+			{inactive ? <col className={classes.colStatus} /> : null}
+			<col className={classes.colAction} />
+			<col className={classes.colAction} />
+		</colgroup>
+	);
+};
+
+const ScenarioHead = ({
+	inactive,
+	sortKey,
+	sortDirection,
+	onSort,
+}: {
+	inactive: boolean;
+	sortKey: ScenarioSortKey;
+	sortDirection: SortDirection;
+	onSort: (key: ScenarioSortKey) => void;
+}) => {
+	const { t } = useTranslation();
+
+	return (
+		<thead>
+			<tr>
+				<SortHeader
+					label={t("pages.scenarios.columns.scenario")}
+					column="name"
+					className={classes.colScenario}
+					sortKey={sortKey}
+					sortDirection={sortDirection}
+					onSort={onSort}
+				/>
+				<SortHeader
+					label={t("pages.scenarios.columns.description")}
+					column="description"
+					className={classes.colDescription}
+					sortKey={sortKey}
+					sortDirection={sortDirection}
+					onSort={onSort}
+				/>
+				<SortHeader
+					label={t("pages.scenarios.columns.questions")}
+					column="questions"
+					className={classes.colQuestions}
+					sortKey={sortKey}
+					sortDirection={sortDirection}
+					onSort={onSort}
+				/>
+				{inactive ? null : (
+					<SortHeader
+						label={t("pages.scenarios.columns.results")}
+						column="results"
+						className={classes.colResults}
+						sortKey={sortKey}
+						sortDirection={sortDirection}
+						onSort={onSort}
+					/>
+				)}
+				{inactive ? null : (
+					<SortHeader
+						label={t("pages.scenarios.columns.evaluation")}
+						column="evaluation"
+						className={classes.colEvaluation}
+						sortKey={sortKey}
+						sortDirection={sortDirection}
+						onSort={onSort}
+					/>
+				)}
+				{inactive ? (
+					<SortHeader
+						label={t("pages.scenarios.columns.status")}
+						column="status"
+						className={classes.colStatus}
+						sortKey={sortKey}
+						sortDirection={sortDirection}
+						onSort={onSort}
+					/>
+				) : null}
+				{inactive ? (
+					<th scope="col" className={classes.colAction}>
+						{t("pages.scenarios.columns.restore")}
+					</th>
+				) : (
+					<th scope="col" className={classes.colAction}>
+						{t("pages.scenarios.columns.pin")}
+					</th>
+				)}
+				<th scope="col" className={classes.colAction}>
+					{t("pages.scenarios.columns.details")}
+				</th>
+			</tr>
+		</thead>
 	);
 };
 

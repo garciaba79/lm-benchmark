@@ -1,5 +1,6 @@
 import { List } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
+import { ListScroll } from "./ListScroll.tsx";
 import classes from "./missingPanel.module.css";
 
 export interface MissingPanelRow {
@@ -58,19 +59,21 @@ export const MissingPanel = ({
 	const panel = open ? (
 		<section id={panelId} className={classes.panel} aria-label={buttonName}>
 			<h2 className={classes.heading}>{heading}</h2>
-			<div className={classes.list}>
-				{done ? (
-					<p className={classes.line}>{completeLine}</p>
-				) : (
-					rows.map((row) => (
-						<p key={row.id} className={classes.line}>
-							<span className={classes.name}>{row.name}</span>
-							{" — "}
-							{rowDetail(row, longLine)}
-						</p>
-					))
-				)}
-			</div>
+			<ListScroll className={classes.scroll} maxHeight={180}>
+				<div className={classes.list}>
+					{done ? (
+						<p className={classes.line}>{completeLine}</p>
+					) : (
+						rows.map((row) => (
+							<p key={row.id} className={classes.line}>
+								<span className={classes.name}>{row.name}</span>
+								{" — "}
+								{rowDetail(row, longLine)}
+							</p>
+						))
+					)}
+				</div>
+			</ListScroll>
 		</section>
 	) : null;
 

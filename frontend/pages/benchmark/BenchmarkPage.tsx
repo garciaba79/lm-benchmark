@@ -267,11 +267,11 @@ export const BenchmarkPage = () => {
 	};
 
 	const handleOpenScenario = (scenarioId: string): void => {
-		navigate(`/benchmark/scenarios/${encodeURIComponent(scenarioId)}`);
+		navigate(`/scenarios/${encodeURIComponent(scenarioId)}`);
 	};
 
 	const handleOpenModel = (modelId: string): void => {
-		navigate(`/benchmark/models/${encodeURIComponent(modelId)}`);
+		navigate(`/models/${encodeURIComponent(modelId)}`);
 	};
 
 	const handleStart = (dryRun: boolean): void => {
@@ -350,6 +350,20 @@ export const BenchmarkPage = () => {
 	const modelEmpty = modelQuery.trim()
 		? t("pages.benchmark.noModelMatch")
 		: t("pages.benchmark.emptyModels");
+	const scenarioChecked = new Set(scenarioIds);
+	const visibleScenarioIds = scenarios.map((scenario) => scenario.scenario);
+	const scenariosAllOn =
+		visibleScenarioIds.length > 0 &&
+		visibleScenarioIds.every((id) => scenarioChecked.has(id));
+	const scenariosNoneOn = visibleScenarioIds.every(
+		(id) => !scenarioChecked.has(id),
+	);
+	const modelChecked = new Set(modelKeys);
+	const visibleModelKeys = models.map((model) => model.key);
+	const modelsAllOn =
+		visibleModelKeys.length > 0 &&
+		visibleModelKeys.every((key) => modelChecked.has(key));
+	const modelsNoneOn = visibleModelKeys.every((key) => !modelChecked.has(key));
 	const fillClass =
 		coverage.percent === 100
 			? `${classes.progressFill} ${classes.progressDone}`
@@ -498,6 +512,27 @@ export const BenchmarkPage = () => {
 							</label>
 							<fieldset
 								className={classes.segmented}
+								aria-label={t("pages.benchmark.scenarioSelection")}
+							>
+								<button
+									type="button"
+									className={classes.segment}
+									aria-pressed={scenariosAllOn}
+									onClick={handleSelectScenarios}
+								>
+									{t("pages.benchmark.allRows")}
+								</button>
+								<button
+									type="button"
+									className={classes.segment}
+									aria-pressed={scenariosNoneOn}
+									onClick={handleClearScenarios}
+								>
+									{t("pages.benchmark.noneRows")}
+								</button>
+							</fieldset>
+							<fieldset
+								className={classes.segmented}
 								aria-label={t("pages.benchmark.statusFilter")}
 							>
 								{statusFilters.map((value) => (
@@ -514,20 +549,6 @@ export const BenchmarkPage = () => {
 									</button>
 								))}
 							</fieldset>
-							<button
-								type="button"
-								className={classes.textButton}
-								onClick={handleSelectScenarios}
-							>
-								{t("pages.benchmark.selectAll")}
-							</button>
-							<button
-								type="button"
-								className={classes.textButton}
-								onClick={handleClearScenarios}
-							>
-								{t("pages.benchmark.unselectAll")}
-							</button>
 						</div>
 						{scenarios.length === 0 ? (
 							<p className={classes.empty}>{scenarioEmpty}</p>
@@ -564,20 +585,27 @@ export const BenchmarkPage = () => {
 									onChange={handleModelQuery}
 								/>
 							</label>
-							<button
-								type="button"
-								className={classes.textButton}
-								onClick={handleSelectModels}
+							<fieldset
+								className={classes.segmented}
+								aria-label={t("pages.benchmark.modelSelection")}
 							>
-								{t("pages.benchmark.selectAll")}
-							</button>
-							<button
-								type="button"
-								className={classes.textButton}
-								onClick={handleClearModels}
-							>
-								{t("pages.benchmark.unselectAll")}
-							</button>
+								<button
+									type="button"
+									className={classes.segment}
+									aria-pressed={modelsAllOn}
+									onClick={handleSelectModels}
+								>
+									{t("pages.benchmark.allRows")}
+								</button>
+								<button
+									type="button"
+									className={classes.segment}
+									aria-pressed={modelsNoneOn}
+									onClick={handleClearModels}
+								>
+									{t("pages.benchmark.noneRows")}
+								</button>
+							</fieldset>
 						</div>
 						{models.length === 0 ? (
 							<p className={classes.empty}>{modelEmpty}</p>

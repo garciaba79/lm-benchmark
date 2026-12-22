@@ -1,6 +1,7 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
+import { evaluationPath } from "../code/evaluationChoices.ts";
 import { usePageChrome } from "../code/pageChrome.tsx";
 import { scenarioDetailPath, scenarioListPath } from "../code/scenarioPaths.ts";
 import { getCrumbs } from "../code/shellRoutes.ts";
@@ -32,26 +33,24 @@ export const BreadcrumbBar = () => {
 	const onModelsDetail = Boolean(
 		matchPath({ path: "/models/:id", end: true }, pathname),
 	);
-	const onBenchmarkModel = Boolean(
-		matchPath({ path: "/benchmark/models/:id", end: true }, pathname),
+	const conversation = matchPath(
+		{
+			path: "/evaluations/:scenarioId/:provider/:model/conversation",
+			end: true,
+		},
+		pathname,
 	);
-	const isModelDetail = onModelsDetail || onBenchmarkModel;
+	const conversationBack = conversationBackTarget(conversation?.params);
 	const onScenarioAdd = Boolean(
 		matchPath({ path: "/scenarios/add", end: true }, pathname),
 	);
 	const scenarioEdit = onScenarioAdd
 		? null
-		: (matchPath({ path: "/scenarios/:id/edit", end: true }, pathname) ??
-			matchPath(
-				{ path: "/benchmark/scenarios/:id/edit", end: true },
-				pathname,
-			));
+		: matchPath({ path: "/scenarios/:id/edit", end: true }, pathname);
 	const scenarioDetail = onScenarioAdd
 		? null
-		: (matchPath({ path: "/scenarios/:id", end: true }, pathname) ??
-			matchPath({ path: "/benchmark/scenarios/:id", end: true }, pathname));
+		: matchPath({ path: "/scenarios/:id", end: true }, pathname);
 	const scenarioBack = scenarioBackTarget(
-		pathname,
 		onScenarioAdd,
 		scenarioEdit?.params.id,
 		scenarioDetail?.params.id,
@@ -78,7 +77,7 @@ export const BreadcrumbBar = () => {
 						const label = crumbText(
 							crumb.labelKey,
 							isCurrent,
-							isModelDetail,
+							onModelsDetail,
 							crumbLabel,
 							t,
 						);
@@ -114,10 +113,10 @@ export const BreadcrumbBar = () => {
 					{t("pages.models.back")}
 				</Link>
 			) : null}
-			{onBenchmarkModel ? (
-				<Link className={classes.back} to="/benchmark">
+			{conversationBack ? (
+				<Link className={classes.back} to={conversationBack}>
 					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
-					{t("pages.models.backToBenchmark")}
+					{t("pages.evaluations.back")}
 				</Link>
 			) : null}
 			{scenarioBack && editorBack ? (
@@ -141,19 +140,18 @@ export const BreadcrumbBar = () => {
 };
 
 const scenarioBackTarget = (
-	pathname: string,
 	adding: boolean,
 	editId: string | undefined,
 	detailId: string | undefined,
 ): string | null => {
 	if (adding) {
-		return scenarioListPath(pathname);
+		return scenarioListPath();
 	}
 	if (editId) {
-		return scenarioDetailPath(pathname, decodeRouteId(editId));
+		return scenarioDetailPath(decodeRouteId(editId));
 	}
 	if (detailId) {
-		return scenarioListPath(pathname);
+		return scenarioListPath();
 	}
 	return null;
 };
@@ -172,4 +170,23 @@ const decodeRouteId = (value: string): string => {
 	} catch {
 		return value;
 	}
+};
+
+const conversationBackTarget = (
+	params:
+		| {
+				scenarioId?: string;
+				provider?: string;
+				model?: string;
+		  }
+		| undefined,
+): string | null => {
+	if (!params?.scenarioId || !params.provider || !params.model) {
+		return null;
+	}
+	return evaluationPath(
+		decodeRouteId(params.scenarioId),
+		decodeRouteId(params.provider),
+		decodeRouteId(params.model),
+	);
 };

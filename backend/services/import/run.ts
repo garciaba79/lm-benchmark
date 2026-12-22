@@ -611,15 +611,38 @@ function evaluationDocument(
 	if (!Array.isArray(document.evaluated_keys)) {
 		document.evaluated_keys = keys;
 	}
+	applyImportedJudge(document, "model");
+	const storedModel =
+		typeof document.model === "string" && document.model.trim()
+			? document.model
+			: model;
 	return {
 		document,
 		dated: {
 			scenario: scenarioId,
-			model,
+			model: storedModel,
 			day: calendarDay(millis),
 			keys: keys.length > 0 ? keys : evaluatedKeys(record, messages),
 		},
 	};
+}
+
+/**
+ * Imported reports were scored with Grok grok-4.3.
+ * Remove this fallback when the developer approves real provider data on import.
+ */
+function applyImportedJudge(
+	document: Record<string, unknown>,
+	modelField: "model" | "judge_model",
+): void {
+	const provider = document.provider;
+	if (typeof provider !== "string" || provider.trim() === "") {
+		document.provider = "grok_api";
+	}
+	const stored = document[modelField];
+	if (typeof stored !== "string" || stored.trim() === "") {
+		document[modelField] = "grok-4.3";
+	}
 }
 
 function readScores(
@@ -639,14 +662,14 @@ function readScores(
 			const updated = [...index.values()][0];
 			const millis =
 				typeof updated === "number" ? updated * 1000 : fileMtime(jsonPath);
-			return {
-				document: {
-					...parsed,
-					scenario: scenarioId,
-					created: isoFromMillis(millis),
-					source: DocumentSource.File,
-				},
+			const document: Record<string, unknown> = {
+				...parsed,
+				scenario: scenarioId,
+				created: isoFromMillis(millis),
+				source: DocumentSource.File,
 			};
+			applyImportedJudge(document, "judge_model");
+			return { document };
 		}
 	}
 	if (!names.includes("results.md")) {
@@ -662,20 +685,20 @@ function readScores(
 		...row,
 		key: resolveModelKey(row.key, models, markdownPath, issues),
 	}));
-	return {
-		document: {
-			version: 1,
-			scenario: scenarioId,
-			judge_model: judgeFromNames(names),
-			summary: scores.summary,
-			takeaways: [],
-			practical: [],
-			notes: [],
-			models: rows,
-			created: isoFromMillis(fileMtime(markdownPath)),
-			source: DocumentSource.File,
-		},
+	const document: Record<string, unknown> = {
+		version: 1,
+		scenario: scenarioId,
+		judge_model: judgeFromNames(names),
+		summary: scores.summary,
+		takeaways: [],
+		practical: [],
+		notes: [],
+		models: rows,
+		created: isoFromMillis(fileMtime(markdownPath)),
+		source: DocumentSource.File,
 	};
+	applyImportedJudge(document, "judge_model");
+	return { document };
 }
 
 function readStatsFile(

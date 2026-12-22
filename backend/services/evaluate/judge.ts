@@ -23,17 +23,29 @@ export type UsageLedger = {
 	consume(): UsageCounts | null;
 };
 
-export async function prepareJudge(dryRun: boolean, log: Log): Promise<Judge> {
+export type JudgeChoice = {
+	provider?: EvaluationProviderId;
+	model?: string;
+};
+
+export async function prepareJudge(
+	dryRun: boolean,
+	log: Log,
+	choice?: JudgeChoice,
+): Promise<Judge> {
 	const settings = requireSettings();
-	const provider = settings.document.evaluation.provider;
+	const provider = choice?.provider ?? settings.document.evaluation.provider;
 	const spec = providerSpec(provider);
-	let model = "";
-	try {
-		model = await resolveEvaluationModel(provider, dryRun);
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		log(messages.evaluate.backendLoadFailed(message));
-		throw new Error(message);
+	const requested = choice?.model?.trim() ?? "";
+	let model = requested;
+	if (!requested) {
+		try {
+			model = await resolveEvaluationModel(provider, dryRun);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			log(messages.evaluate.backendLoadFailed(message));
+			throw new Error(message);
+		}
 	}
 	const endpoint = providerEndpoint(provider, settings.lmStudio.baseUrl);
 	log(messages.evaluate.provider(provider, spec.label));

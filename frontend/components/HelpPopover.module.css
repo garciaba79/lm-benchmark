@@ -1,0 +1,124 @@
+.wrap {
+	position: relative;
+	display: inline-flex;
+}
+
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--app-ink-secondary);
+	cursor: pointer;
+}
+
+.button:hover {
+	background: var(--app-surface-hover);
+	color: var(--app-ink-primary);
+}
+
+.button[aria-expanded="true"] {
+	background: var(--app-nav-active-bg);
+	color: var(--app-accent);
+}
+
+:global([data-mantine-color-scheme="dark"]) .button[aria-expanded="true"] {
+	color: #60a5fa;
+}
+
+.panel {
+	position: absolute;
+	z-index: 20;
+	top: calc(100% + 8px);
+	left: 0;
+	border: 1px solid var(--app-border-strong);
+	border-radius: var(--radius-sm);
+	background: var(--app-surface-subtle);
+	box-shadow: 0 12px 28px rgb(17 21 28 / 18%);
+}
+
+:global([data-mantine-color-scheme="dark"]) .panel {
+	box-shadow: 0 12px 28px rgb(0 0 0 / 45%);
+}
+
+.panelEnd {
+	right: 0;
+	left: auto;
+}
+
+.shortcuts {
+	width: 320px;
+	max-width: min(320px, 80vw);
+	padding: 12px 14px;
+}
+
+.columns,
+.stats {
+	width: 400px;
+	max-width: min(400px, 80vw);
+	padding: 14px 16px;
+}
+
+.title {
+	margin: 0 0 8px;
+	color: var(--app-ink-primary);
+	font-size: 12px;
+	font-weight: var(--weight-medium);
+	line-height: 16px;
+}
+
+.columns .title {
+	font-weight: var(--weight-semibold);
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.shortcuts .list {
+	gap: 4px;
+	padding-left: 16px;
+	list-style: disc;
+}
+
+.item {
+	margin: 0;
+	color: var(--app-ink-secondary);
+	font-size: 12.5px;
+	font-weight: var(--weight-regular);
+	line-height: 18px;
+}
+
+.shortcuts .item {
+	font-size: 12px;
+	line-height: 17px;
+}
+
+.key {
+	color: var(--app-ink-primary);
+	font-weight: var(--weight-medium);
+}
+
+.columns .key {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: var(--weight-medium);
+}
+
+.caption {
+	margin: 8px 0 0;
+	color: var(--app-ink-secondary);
+	font-size: 12.5px;
+	font-weight: var(--weight-regular);
+	line-height: 18px;
+}

@@ -78,8 +78,6 @@ export const ScenarioEditPage = () => {
 	const staying = useRef(false);
 	const pendingLeave = useRef<PendingLeave | null>(null);
 	const replaceRef = useRef<(pending: PendingLeave) => void>(() => {});
-	const pathnameRef = useRef(pathname);
-	pathnameRef.current = pathname;
 	const draftRef = useRef(draft);
 	const contextRef = useRef(contextRaw);
 	const baseRef = useRef(baseDraft);
@@ -309,8 +307,8 @@ export const ScenarioEditPage = () => {
 			blocker.reset();
 		}
 		const parent = addingRef.current
-			? scenarioListPath(pathnameRef.current)
-			: scenarioDetailPath(pathnameRef.current, idRef.current);
+			? scenarioListPath()
+			: scenarioDetailPath(idRef.current);
 		if (pending.pathname === parent && historyIndex() > 0) {
 			navigate(-1);
 			return;
@@ -332,9 +330,7 @@ export const ScenarioEditPage = () => {
 			navigate(-1);
 			return;
 		}
-		const parent = adding
-			? scenarioListPath(pathname)
-			: scenarioDetailPath(pathname, id ?? "");
+		const parent = adding ? scenarioListPath() : scenarioDetailPath(id ?? "");
 		navigate(parent, { replace: true });
 	};
 

@@ -97,6 +97,23 @@ export async function deleteEvaluation(
 	});
 }
 
+/** Removes every evaluation and score table for one scenario. Results stay. */
+export async function deleteScenarioEvaluations(
+	scenarioId: string,
+): Promise<void> {
+	const db = await getDb();
+	await db.collection(collections.evaluations).deleteMany({
+		scenario: scenarioId,
+	});
+	await db.collection(collections.scores).deleteMany({
+		scenario: scenarioId,
+	});
+	await db.collection(collections.pins).deleteMany({
+		kind: "evaluation",
+		"ref.scenario": scenarioId,
+	});
+}
+
 export async function wipeScenarioContent(scenarioId: string): Promise<void> {
 	const db = await getDb();
 	await deleteScenarioRecords(db, scenarioId, false);

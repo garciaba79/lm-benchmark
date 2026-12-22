@@ -2,7 +2,7 @@ import { Typography } from "@mantine/core";
 import { Markdown } from "@tanstack/markdown/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import type { ScenarioDetail } from "shared/types";
 import { usePageChrome } from "../../code/pageChrome.tsx";
 import { reportScenarioFailure } from "../../code/scenarioFailure.ts";
@@ -19,7 +19,6 @@ import classes from "./scenarios.module.css";
 
 export const ScenarioDetailPage = () => {
 	const { id } = useParams();
-	const { pathname } = useLocation();
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const { setCrumbLabel } = usePageChrome();
@@ -75,7 +74,7 @@ export const ScenarioDetailPage = () => {
 		if (!detail || !writesEnabled || !detail.active) {
 			return;
 		}
-		navigate(scenarioEditPath(pathname, detail.id));
+		navigate(scenarioEditPath(detail.id));
 	};
 
 	const handleConfirm = (): void => {
@@ -85,7 +84,7 @@ export const ScenarioDetailPage = () => {
 		setBusy(true);
 		void markScenarioDeleted(detail.id)
 			.then(() => {
-				navigate(scenarioListPath(pathname));
+				navigate(scenarioListPath());
 			})
 			.catch(() => {
 				reportScenarioFailure(t("pages.scenario.deleteFailed"));

@@ -6,6 +6,8 @@ How the app scores stored transcripts. The model that scores them is the evaluat
 
 Open Settings and choose the provider and model. A new settings document selects Grok. The model list is fetched when the model field is used. LM Studio is one of the providers.
 
+No provider API returns a default model. The app suggests `grok-4.3` for Grok, and uses that suggestion only when the live model list contains it. OpenAI, Gemini, Anthropic, and LM Studio have no suggested evaluation model. Evaluate and Evaluations list a provider only after Settings has saved both a key and a model for it. The shell still uses the active provider and its saved model. The Evaluate page sends the pair selected on that page.
+
 ## Running an evaluation
 
 The Evaluate page uses the same two actions as Benchmark.

@@ -11,6 +11,8 @@ import { updateSettings } from "../services/settings/save.js";
 import { getSettingsStatus } from "../services/settings/status.js";
 import { registerBenchmarkRoutes } from "./benchmark.js";
 import { registerCountRoutes } from "./counts.js";
+import { registerEvaluateRoutes } from "./evaluate.js";
+import { registerEvaluationRoutes } from "./evaluations.js";
 import { registerEventRoutes } from "./events.js";
 import { registerHealthRoutes } from "./health.js";
 import { registerInferenceRoutes } from "./inference.js";
@@ -54,6 +56,8 @@ export function createApp(): Hono {
 	registerScenarioRoutes(app);
 	registerInferenceRoutes(app);
 	registerBenchmarkRoutes(app);
+	registerEvaluateRoutes(app);
+	registerEvaluationRoutes(app);
 	registerCountRoutes(app);
 	app.get("/api/settings/models", async (c) => {
 		try {

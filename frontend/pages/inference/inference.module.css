@@ -346,7 +346,8 @@
 .tableWrap {
 	width: 100%;
 	margin-top: 16px;
-	overflow-x: auto;
+	min-height: 500px;
+	max-height: 3000px;
 }
 
 .table {
@@ -356,6 +357,9 @@
 }
 
 .table th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
 	padding: 10px 12px;
 	border-top: 1px solid var(--app-border);
 	border-bottom: 1px solid var(--app-border);

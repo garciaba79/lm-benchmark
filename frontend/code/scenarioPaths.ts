@@ -1,21 +1,12 @@
-export const scenarioListPath = (pathname: string): string => {
-	if (pathname.startsWith("/benchmark")) {
-		return "/benchmark";
-	}
+export const scenarioListPath = (): string => {
 	return "/scenarios";
 };
 
-export const scenarioDetailPath = (pathname: string, id: string): string => {
-	if (pathname.startsWith("/benchmark")) {
-		return `/benchmark/scenarios/${encodeURIComponent(id)}`;
-	}
+export const scenarioDetailPath = (id: string): string => {
 	return `/scenarios/${encodeURIComponent(id)}`;
 };
 
-export const scenarioEditPath = (pathname: string, id: string): string => {
-	if (pathname.startsWith("/benchmark")) {
-		return `/benchmark/scenarios/${encodeURIComponent(id)}/edit`;
-	}
+export const scenarioEditPath = (id: string): string => {
 	return `/scenarios/${encodeURIComponent(id)}/edit`;
 };
 

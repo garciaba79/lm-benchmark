@@ -1,10 +1,50 @@
 # CHANGELOG
 
+## 2026-12-21
+
+### Benchmark and Evaluate
+
+Details on either list opens `/scenarios/:id` or `/models/:id`. Those pages are no longer opened under `/benchmark` or `/evaluate`. An old address of that shape redirects to the same page. Scrolling a scenario or model list keeps the column header over the rows.
+
+### Lists
+
+The column headers on Models, Update models, Scenarios, and Evaluations have a line on the top and bottom, the same as Benchmark and Evaluate. Scrolling the Models list keeps that header over the rows.
+
+### Evaluations
+
+View conversation sits with Pin, View scenario, Previous report, and Next report. It opens `/evaluations/:scenarioId/:provider/:model/conversation`. That page is a stub. Back returns to the same score table. The reader no longer shows the turn-by-turn trail. The column help describes the score meanings, including the edit-distance bands. A blank score stays an em dash. The page layout follows the evaluation mockup.
+
+The reader is a top, the score table, and an info bar. The top includes the Model Scores title and search and lays out at its own height, with no scrollbar of its own. When the view is shorter than that top, the page scrolls. The summary, stats, takeaways, and notes stay in a 960px column. The score table and the info bar use the full content width. The score list is at least 500px, fills the room between the top and the info bar, and is no taller than that room or 3000px. The info icon under Summary and the column help open over the list and do not scroll the top. The info bar stays at the bottom of the view, with space above it. The stats line under Summary keeps the figures on the left and the info icon in its own column, on one line inside that column. Column headers share one style, and only Model and Result are capitalized. Pros, cons, and notes use the assessment type.
+
+### Evaluate
+
+Checked rows stay checked when search or the status filter hides them, and when the user opens Details and comes back. Clearing the filter shows those checks again. Run evaluation sends the checked rows that are on screen. With no checks on a side, that side is still every eligible row. When checks exist and none are on screen, Run evaluation stays disabled and the status line says the selected rows are hidden by the current filter. A plain arrow with zero or one visible check moves that visible selection and keeps hidden checks. The page layout follows the evaluate mockup.
+
+Evaluate lists hide the scrollbar until the list is scrolled. Each list is at least 500px and at most 3000px. A complete status uses the primary text color. Details opens the scenario or model detail in place of the lists.
+
+### Lists
+
+Models, Scenarios, Update models, Benchmark, Evaluate, the evaluations score list, and the inference overrides table are at least 500px and at most 3000px. They fill the room under the page header, leave a gap above the bottom of the page, and do not lengthen the page. When that minimum passes the bottom of the view, the page scrolls. The scrollbar is hidden until the list is scrolled, then it hides again. The Models side panel still runs from the top of the page to the bottom. Results and the evaluation conversation, which are not built yet, use the evaluations layout: a top that lays out in full, a list with a 500px minimum and a 3000px maximum, and any bar under the list stays visible. Benchmark scenario controls are search, then All and None, then complete, partial, and none, as segmented toggles. All and None apply to the rows on screen. The model list is search, then All and None.
+
+Evaluate status, the progress bar, and the scenario and model status words count a model when its key is on the score table or in `evaluated_keys`. A missing result link does not hide that score. The missing list opens under the status bar. The scenario and model lists fill the page and scroll inside the list. An active pin uses the same text color as a selected toggle.
+
 ## 2026-12-19
+
+### Evaluations
+
+The Evaluations page reads a stored score table. `/evaluations` opens the newest table at `/evaluations/:scenarioId/:provider/:model`. The scenario id is the document id. The scenario list is scenarios that have a score table. The evaluation-model list is the provider and model pairs saved in Settings, shown as "Grok · grok-4.3". The page does not show an item count. Summary, takeaways, practical notes, notes, and score prose render as Markdown. An assistant reply that is a JSON object is shown as formatted JSON. The stats strip shows models evaluated, the highest correctness, the fastest average tokens per second, the sum of benchmark answer time for the scored models, and the date the table was stored. An info icon on that strip explains each number. Model Scores columns are Model, tps, corr, qual, under, inst, use, faith, pros / cons / notes, and Result. The highest number in each numeric column is highlighted. A selected score row stays while the app is open. Pins store the scenario business key, the provider, and the evaluation model. Delete evaluation and Delete evaluation for all evaluation models ask, then remove the conversation and score table. Results stay.
+
+### Evaluate
+
+The Evaluate page lists saved evaluation models and runs Missing or All. Scenario columns are Scenario, Description, Status, Last evaluated, and Details. Model columns are Model, Status, and Details. All and None apply to the rows on screen. A status filter hides scenario rows. An info icon beside the title lists the keyboard rules. Arrow keys move focus. With one selected row, they also move the selection. With several, they move focus only. Shift plus arrow extends the selection. Space toggles the focused row. Search text, checks, sorts, and the Missing or All choice stay while the app is open. Details returns to Evaluate. Run evaluation and Dry run stay disabled while a workflow is running, while the data server or MongoDB is not ready, or while LM Studio is not ready and the chosen provider is LM Studio. All asks only when it would replace more than one stored score. A finished, interrupted, or failed run is one console notification. Dry run does not notify.
+
+### Import
+
+`pnpm import-data` stores provider `grok_api` and model `grok-4.3` when an imported evaluation or score table does not already name them. Stored evaluations and scores that had no provider were set to the same pair.
 
 ### Data views
 
-Models, Scenarios, Results, and Evaluations say how many items are on the page, under the description. One item says "There is 1 model" or the matching singular for scenarios, results, and evaluations. Search and the other on-page filters do not change the Models or Scenarios count. The Models count follows Active, Inactive, or All. The Scenarios count follows Active or Inactive. Results count stored results for active scenarios and active models. Evaluations count stored evaluations for active scenarios. The line is hidden while the list or the count cannot be loaded.
+Models, Scenarios, and Results say how many items are on the page, under the description. One item says "There is 1 model" or the matching singular for scenarios and results. Search and the other on-page filters do not change the Models or Scenarios count. The Models count follows Active, Inactive, or All. The Scenarios count follows Active or Inactive. Results count stored results for active scenarios and active models. The line is hidden while the list or the count cannot be loaded.
 
 ### Benchmark
 
@@ -13,10 +53,6 @@ Under the description, the page says how many scenarios and active models are li
 The space under the status bar is larger before the search and selection controls. When the missing list is open, that space sits under the list.
 
 The scenario list has a single-select control after search. The options are complete, partial, and none. Nothing is selected when the page opens. Choosing one shows only that status. Choosing it again shows every status. The filter hides rows and does not change which rows are checked.
-
-### Evaluate
-
-Under the description, the page says how many scenarios and active models are listed, in the same form as Benchmark.
 
 ### Update models
 

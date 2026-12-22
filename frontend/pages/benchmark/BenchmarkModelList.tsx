@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { ListScroll } from "../../components/ListScroll.tsx";
 import classes from "./benchmark.module.css";
 import type { ModelLine, ModelSortKey, SortDirection } from "./formatRun.ts";
 import { SortHeader } from "./SortHeader.tsx";
@@ -29,6 +30,7 @@ export const BenchmarkModelList = ({
 	return (
 		<div className={classes.tableWrap}>
 			<table className={`${classes.table} ${classes.modelTable}`}>
+				<ModelColumns />
 				<thead>
 					<tr>
 						<th scope="col" className={classes.checkCell}>
@@ -57,19 +59,35 @@ export const BenchmarkModelList = ({
 						</th>
 					</tr>
 				</thead>
-				<tbody>
-					{models.map((model) => (
-						<ModelRow
-							key={model.id}
-							model={model}
-							checked={selected.has(model.key)}
-							onToggle={onToggle}
-							onOpen={onOpen}
-						/>
-					))}
-				</tbody>
 			</table>
+			<ListScroll className={classes.tableBody}>
+				<table className={`${classes.table} ${classes.modelTable}`}>
+					<ModelColumns />
+					<tbody>
+						{models.map((model) => (
+							<ModelRow
+								key={model.id}
+								model={model}
+								checked={selected.has(model.key)}
+								onToggle={onToggle}
+								onOpen={onOpen}
+							/>
+						))}
+					</tbody>
+				</table>
+			</ListScroll>
 		</div>
+	);
+};
+
+const ModelColumns = () => {
+	return (
+		<colgroup>
+			<col className={classes.checkCol} />
+			<col />
+			<col className={classes.statusCol} />
+			<col className={classes.detailCol} />
+		</colgroup>
 	);
 };
 

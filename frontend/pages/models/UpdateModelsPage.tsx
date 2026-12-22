@@ -135,7 +135,7 @@ export const UpdateModelsPage = () => {
 		: "";
 
 	return (
-		<div className={`${classes.page} ${classes.wide}`}>
+		<div className={`${classes.page} ${classes.wide} ${classes.fill}`}>
 			<h1 className={classes.title}>{t("pages.updateModels.title")}</h1>
 			{payload ? (
 				<>

@@ -9,6 +9,7 @@ import {
 	startModelsJob,
 	waitUntilJobEnds,
 } from "../../code/modelsApi.ts";
+import { readIdList, toggleRow, writeIdList } from "../../code/rowSelection.ts";
 import { useModelList } from "../../hooks/useModelList.ts";
 import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { modelSearchText, refreshAge } from "./formatModel.ts";
@@ -17,12 +18,23 @@ import classes from "./models.module.css";
 
 type PendingJob = "refresh" | "dry";
 
+const selectedModelKey = "lm-benchmark.updateModels.selectedIds";
+
+const readUpdateSelection = (): string[] => {
+	try {
+		return readIdList(sessionStorage.getItem(selectedModelKey));
+	} catch {
+		return [];
+	}
+};
+
 export const UpdateModelsPage = () => {
 	const { t } = useTranslation();
 	const { payload, error, loading, reload } = useModelList("active");
 	const { status } = useSettingsStatus();
 	const showDryRun = status?.benchmark.showDryRun === true;
 	const [query, setQuery] = useState("");
+	const [selectedIds, setSelectedIds] = useState<string[]>(readUpdateSelection);
 	const [showKeys, setShowKeys] = useState(false);
 	const [currentJob, setCurrentJob] = useState<CurrentJob | null>(null);
 	const [pending, setPending] = useState<PendingJob | null>(null);
@@ -86,6 +98,12 @@ export const UpdateModelsPage = () => {
 
 	const handleShowKeys = (): void => {
 		setShowKeys((current) => !current);
+	};
+
+	const handleSelect = (model: { id: string }, additive: boolean): void => {
+		const next = toggleRow(selectedIds, model.id, additive);
+		setSelectedIds(next);
+		writeIdList(selectedModelKey, next);
 	};
 
 	const handleStart = (dryRun: boolean): void => {
@@ -216,8 +234,8 @@ export const UpdateModelsPage = () => {
 					models={models}
 					showKeys={showKeys}
 					showActive={false}
-					selectedId={null}
-					onSelect={null}
+					selectedIds={new Set(selectedIds)}
+					onSelect={handleSelect}
 					onOpen={null}
 				/>
 			) : null}

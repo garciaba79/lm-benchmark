@@ -8,24 +8,27 @@ import {
 
 interface ListKeyResult {
 	focusId: string | null;
+	setBody: (node: HTMLTableSectionElement | null) => void;
 	onKeyDown: (event: ReactKeyboardEvent<HTMLTableSectionElement>) => void;
 	onFocus: (event: ReactFocusEvent<HTMLTableSectionElement>) => void;
-	onBlur: () => void;
+	onBlur: (event: ReactFocusEvent<HTMLTableSectionElement>) => void;
+	armFocus: (id: string) => void;
+	focusRow: (id: string) => void;
 }
 
 export const useListKeys = (
 	visibleIds: readonly string[],
-	checked: readonly string[],
-	onChecked: (next: string[]) => void,
+	onToggle: (id: string) => void,
 ): ListKeyResult => {
 	const [focusId, setFocusId] = useState<string | null>(null);
-	const anchorRef = useRef<string | null>(null);
+	const focusRef = useRef<string | null>(null);
 	const bodyRef = useRef<HTMLTableSectionElement | null>(null);
 	const visibleKey = visibleIds.join("\n");
 
 	useEffect(() => {
 		const ids = visibleKey ? visibleKey.split("\n") : [];
 		if (ids.length === 0) {
+			focusRef.current = null;
 			setFocusId(null);
 			if (document.activeElement === bodyRef.current) {
 				bodyRef.current?.blur();
@@ -33,15 +36,34 @@ export const useListKeys = (
 			return;
 		}
 		setFocusId((current) => {
-			if (!current || ids.includes(current)) {
+			if (current && ids.includes(current)) {
 				return current;
 			}
 			if (document.activeElement !== bodyRef.current) {
+				focusRef.current = null;
 				return null;
 			}
-			return ids[0] ?? null;
+			const first = ids[0] ?? null;
+			focusRef.current = first;
+			return first;
 		});
 	}, [visibleKey]);
+
+	useEffect(() => {
+		const body = bodyRef.current;
+		if (!focusId || !body) {
+			return;
+		}
+		const row = body.querySelector<HTMLElement>(
+			`[data-row-id="${CSS.escape(focusId)}"]`,
+		);
+		row?.scrollIntoView({ block: "nearest" });
+	}, [focusId]);
+
+	const remember = (id: string): void => {
+		focusRef.current = id;
+		setFocusId(id);
+	};
 
 	const onKeyDown = (
 		event: ReactKeyboardEvent<HTMLTableSectionElement>,
@@ -69,8 +91,7 @@ export const useListKeys = (
 				return;
 			}
 			const id = visibleIds[index] ?? "";
-			onChecked(toggle(checked, id));
-			anchorRef.current = id;
+			onToggle(id);
 			return;
 		}
 		const delta = event.key === "ArrowDown" ? 1 : -1;
@@ -80,23 +101,7 @@ export const useListKeys = (
 			Math.max(0, start + delta),
 		);
 		const nextId = visibleIds[nextIndex] ?? "";
-		setFocusId(nextId);
-		if (event.shiftKey) {
-			const anchor =
-				anchorRef.current && visibleIds.includes(anchorRef.current)
-					? anchorRef.current
-					: nextId;
-			anchorRef.current = anchor;
-			onChecked(extendSelection(checked, visibleIds, anchor, nextId));
-			return;
-		}
-		const visibleSet = new Set(visibleIds);
-		const hidden = checked.filter((id) => !visibleSet.has(id));
-		const visibleCheckedCount = checked.length - hidden.length;
-		if (visibleCheckedCount <= 1) {
-			onChecked([...hidden, nextId]);
-			anchorRef.current = nextId;
-		}
+		remember(nextId);
 	};
 
 	const onFocus = (event: ReactFocusEvent<HTMLTableSectionElement>): void => {
@@ -104,48 +109,37 @@ export const useListKeys = (
 		if (visibleIds.length === 0) {
 			return;
 		}
-		setFocusId((current) => {
-			if (current && visibleIds.includes(current)) {
-				return current;
-			}
-			return visibleIds[0] ?? null;
-		});
+		const pending = focusRef.current;
+		if (pending && visibleIds.includes(pending)) {
+			setFocusId(pending);
+			return;
+		}
+		const first = visibleIds[0] ?? null;
+		focusRef.current = first;
+		setFocusId(first);
 	};
 
-	const onBlur = (): void => {
+	const onBlur = (event: ReactFocusEvent<HTMLTableSectionElement>): void => {
+		const next = event.relatedTarget;
+		if (next instanceof Node && event.currentTarget.contains(next)) {
+			return;
+		}
+		focusRef.current = null;
 		setFocusId(null);
 	};
 
-	return { focusId, onKeyDown, onFocus, onBlur };
-};
+	const setBody = (node: HTMLTableSectionElement | null): void => {
+		bodyRef.current = node;
+	};
 
-const toggle = (checked: readonly string[], id: string): string[] => {
-	if (checked.includes(id)) {
-		return checked.filter((item) => item !== id);
-	}
-	return [...checked, id];
-};
+	const armFocus = (id: string): void => {
+		remember(id);
+	};
 
-const extendSelection = (
-	checked: readonly string[],
-	visibleIds: readonly string[],
-	anchor: string,
-	nextId: string,
-): string[] => {
-	const start = visibleIds.indexOf(anchor);
-	const end = visibleIds.indexOf(nextId);
-	if (start < 0 || end < 0) {
-		return [...checked];
-	}
-	const low = Math.min(start, end);
-	const high = Math.max(start, end);
-	const range = new Set(visibleIds.slice(low, high + 1));
-	const visible = new Set(visibleIds);
-	const next = checked.filter((id) => !visible.has(id) || !range.has(id));
-	for (const id of range) {
-		if (!next.includes(id)) {
-			next.push(id);
-		}
-	}
-	return next;
+	const focusRow = (id: string): void => {
+		remember(id);
+		bodyRef.current?.focus();
+	};
+
+	return { focusId, setBody, onKeyDown, onFocus, onBlur, armFocus, focusRow };
 };

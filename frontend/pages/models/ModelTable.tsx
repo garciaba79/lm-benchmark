@@ -23,8 +23,8 @@ interface ModelTableProps {
 	models: ModelView[];
 	showKeys: boolean;
 	showActive: boolean;
-	selectedId: string | null;
-	onSelect: ((model: ModelView) => void) | null;
+	selectedIds: ReadonlySet<string>;
+	onSelect: ((model: ModelView, additive: boolean) => void) | null;
 	onOpen: ((model: ModelView) => void) | null;
 	pinnedKeys?: ReadonlySet<string>;
 	onTogglePin?: (model: ModelView) => void;
@@ -37,7 +37,7 @@ export const ModelTable = ({
 	models,
 	showKeys,
 	showActive,
-	selectedId,
+	selectedIds,
 	onSelect,
 	onOpen,
 	pinnedKeys,
@@ -164,7 +164,7 @@ export const ModelTable = ({
 					{columnGroup()}
 					<tbody>
 						{sorted.map((model) => {
-							const selected = model.id === selectedId;
+							const selected = selectedIds.has(model.id);
 							const name = model.displayName || model.key;
 							const rowClass = rowClassName(selected, onSelect !== null);
 							const handleClick = (
@@ -173,7 +173,14 @@ export const ModelTable = ({
 								if (event.detail > 1) {
 									return;
 								}
-								onSelect?.(model);
+								const target = event.target;
+								if (
+									target instanceof Element &&
+									target.closest("button, a, input")
+								) {
+									return;
+								}
+								onSelect?.(model, event.metaKey || event.ctrlKey);
 							};
 							const handleDoubleClick = (): void => {
 								onOpen?.(model);
@@ -182,7 +189,7 @@ export const ModelTable = ({
 								event: KeyboardEvent<HTMLTableRowElement>,
 							): void => {
 								if (event.key === "Enter" && onSelect) {
-									onSelect(model);
+									onSelect(model, false);
 								}
 							};
 							const handleOpenClick = (

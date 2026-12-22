@@ -16,8 +16,7 @@ import {
 } from "../../code/evaluationChoices.ts";
 import { scenarioModelCount } from "../../code/itemCount.ts";
 import { waitUntilJobEnds } from "../../code/modelsApi.ts";
-import help from "../../components/HelpPopover.module.css";
-import { HelpPopover } from "../../components/HelpPopover.tsx";
+import { ListSelectionHelp } from "../../components/ListSelectionHelp.tsx";
 import { MissingPanel } from "../../components/MissingPanel.tsx";
 import { useDataReady } from "../../hooks/useDataReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
@@ -356,32 +355,7 @@ export const EvaluatePage = () => {
 				<div>
 					<div className={classes.titleRow}>
 						<h1 className={classes.title}>{t("pages.evaluate.title")}</h1>
-						<HelpPopover
-							label={t("pages.evaluate.shortcutsLabel")}
-							title={t("pages.evaluate.shortcutsTitle")}
-							variant="shortcuts"
-						>
-							<ul className={help.list}>
-								<li className={help.item}>
-									{t("pages.evaluate.shortcuts.arrows")}
-								</li>
-								<li className={help.item}>
-									{t("pages.evaluate.shortcuts.one")}
-								</li>
-								<li className={help.item}>
-									{t("pages.evaluate.shortcuts.many")}
-								</li>
-								<li className={help.item}>
-									{t("pages.evaluate.shortcuts.shift")}
-								</li>
-								<li className={help.item}>
-									{t("pages.evaluate.shortcuts.space")}
-								</li>
-								<li className={help.item}>
-									{t("pages.evaluate.shortcuts.click")}
-								</li>
-							</ul>
-						</HelpPopover>
+						<ListSelectionHelp />
 					</div>
 					<p className={classes.description}>
 						{t("pages.evaluate.description")}

@@ -19,6 +19,7 @@ import {
 import { reportConsoleError } from "../../code/consoleReport.ts";
 import { itemCount } from "../../code/itemCount.ts";
 import { loadModelList } from "../../code/modelsApi.ts";
+import { toggleRow } from "../../code/rowSelection.ts";
 import { PinBar } from "../../components/PinBar.tsx";
 import { useModelList } from "../../hooks/useModelList.ts";
 import { usePins } from "../../hooks/usePins.ts";
@@ -57,21 +58,51 @@ interface ModelSortState {
 	ascending: boolean;
 }
 
-const readSelectedModel = (): string | null => {
+interface ModelHighlight {
+	ids: string[];
+	panelId: string | null;
+}
+
+const emptyHighlight = (): ModelHighlight => {
+	return { ids: [], panelId: null };
+};
+
+const readModelHighlight = (): ModelHighlight => {
 	try {
-		return sessionStorage.getItem(selectedModelKey);
+		const raw = sessionStorage.getItem(selectedModelKey);
+		if (!raw) {
+			return emptyHighlight();
+		}
+		if (!raw.startsWith("{")) {
+			return { ids: [raw], panelId: raw };
+		}
+		const parsed: unknown = JSON.parse(raw);
+		if (!parsed || typeof parsed !== "object") {
+			return emptyHighlight();
+		}
+		const record = parsed as { ids?: unknown; panelId?: unknown };
+		const ids = Array.isArray(record.ids)
+			? record.ids.filter(
+					(item): item is string => typeof item === "string" && item.length > 0,
+				)
+			: [];
+		const panelId =
+			typeof record.panelId === "string" && ids.includes(record.panelId)
+				? record.panelId
+				: null;
+		return { ids, panelId };
 	} catch {
-		return null;
+		return emptyHighlight();
 	}
 };
 
-const writeSelectedModel = (id: string | null): void => {
+const writeModelHighlight = (highlight: ModelHighlight): void => {
 	try {
-		if (id) {
-			sessionStorage.setItem(selectedModelKey, id);
+		if (highlight.ids.length === 0 && !highlight.panelId) {
+			sessionStorage.removeItem(selectedModelKey);
 			return;
 		}
-		sessionStorage.removeItem(selectedModelKey);
+		sessionStorage.setItem(selectedModelKey, JSON.stringify(highlight));
 	} catch {
 		// The browser refused session storage. The open row still follows this visit.
 	}
@@ -117,9 +148,8 @@ export const ModelsPage = () => {
 	const [publishers, setPublishers] = useState<string[]>([]);
 	const [query, setQuery] = useState("");
 	const [showKeys, setShowKeys] = useState(false);
-	const [selectedId, setSelectedId] = useState<string | null>(
-		readSelectedModel,
-	);
+	const [highlight, setHighlight] =
+		useState<ModelHighlight>(readModelHighlight);
 	const [sort, setSort] = useState<ModelSortState>(readModelSort);
 	const { payload, error, loading } = useModelList(filter);
 	const ready = payload?.filter === filter ? payload : null;
@@ -145,15 +175,17 @@ export const ModelsPage = () => {
 		);
 	}, [stored, query, showKeys, paramSizes, selectedPublishers]);
 
-	const selected = models.find((model) => model.id === selectedId) ?? null;
+	const selectedIds = new Set(highlight.ids);
+	const panelModel =
+		models.find((model) => model.id === highlight.panelId) ?? null;
 	const unpinRef = useRef<(ref: PinRef) => void>(() => {});
 
 	const current = useCallback((): PinRef | null => {
-		if (!selected) {
+		if (!panelModel) {
 			return null;
 		}
-		return { key: selected.key };
-	}, [selected]);
+		return { key: panelModel.key };
+	}, [panelModel]);
 
 	const label = useCallback(
 		(ref: PinRef): string => {
@@ -261,21 +293,38 @@ export const ModelsPage = () => {
 	}, [ready, publisherOptions]);
 
 	useEffect(() => {
-		if (!ready || !selectedId) {
+		if (!ready) {
 			return;
 		}
-		if (!ready.models.some((model) => model.id === selectedId)) {
-			setSelectedId(null);
-			writeSelectedModel(null);
-		}
-	}, [ready, selectedId]);
+		const known = new Set(ready.models.map((model) => model.id));
+		setHighlight((current) => {
+			const ids = current.ids.filter((id) => known.has(id));
+			const panelId =
+				current.panelId && ids.includes(current.panelId)
+					? current.panelId
+					: null;
+			if (ids.length === current.ids.length && panelId === current.panelId) {
+				return current;
+			}
+			const next = { ids, panelId };
+			writeModelHighlight(next);
+			return next;
+		});
+	}, [ready]);
 
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent): void => {
-			if (event.key === "Escape") {
-				setSelectedId(null);
-				writeSelectedModel(null);
+			if (event.key !== "Escape") {
+				return;
 			}
+			setHighlight((current) => {
+				if (!current.panelId) {
+					return current;
+				}
+				const next = { ids: current.ids, panelId: null };
+				writeModelHighlight(next);
+				return next;
+			});
 		};
 		window.addEventListener("keydown", handleKeyDown);
 		return () => {
@@ -337,21 +386,41 @@ export const ModelsPage = () => {
 		setShowKeys((current) => !current);
 	};
 
-	const handleSelect = (model: ModelView): void => {
-		const next = selectedId === model.id ? null : model.id;
-		setSelectedId(next);
-		writeSelectedModel(next);
+	const handleSelect = (model: ModelView, additive: boolean): void => {
+		setHighlight((current) => {
+			const ids = toggleRow(current.ids, model.id, additive);
+			const kept =
+				current.panelId && ids.includes(current.panelId)
+					? current.panelId
+					: null;
+			const panelId = additive ? kept : (ids[0] ?? null);
+			const next = { ids, panelId };
+			writeModelHighlight(next);
+			return next;
+		});
 	};
 
 	const handleOpen = (model: ModelView): void => {
-		setSelectedId(model.id);
-		writeSelectedModel(model.id);
+		setHighlight((current) => {
+			const ids = current.ids.includes(model.id)
+				? current.ids
+				: [...current.ids, model.id];
+			const next = { ids, panelId: model.id };
+			writeModelHighlight(next);
+			return next;
+		});
 		navigate(`/models/${model.id}`);
 	};
 
 	const handleClose = (): void => {
-		setSelectedId(null);
-		writeSelectedModel(null);
+		setHighlight((current) => {
+			if (!current.panelId) {
+				return current;
+			}
+			const next = { ids: current.ids, panelId: null };
+			writeModelHighlight(next);
+			return next;
+		});
 	};
 
 	const handleTogglePin = (model: ModelView): void => {
@@ -372,7 +441,7 @@ export const ModelsPage = () => {
 		}
 	};
 
-	const listClass = selected
+	const listClass = panelModel
 		? `${classes.list} ${classes.listWithPanel}`
 		: classes.list;
 	const keysClass = showKeys
@@ -538,7 +607,7 @@ export const ModelsPage = () => {
 						models={models}
 						showKeys={showKeys}
 						showActive={filter === "all"}
-						selectedId={selected?.id ?? null}
+						selectedIds={selectedIds}
 						onSelect={handleSelect}
 						onOpen={handleOpen}
 						pinnedKeys={pinnedKeys}
@@ -549,9 +618,9 @@ export const ModelsPage = () => {
 					/>
 				) : null}
 			</div>
-			{selected ? (
+			{panelModel ? (
 				<ModelDetailPanel
-					model={selected}
+					model={panelModel}
 					showKeys={showKeys}
 					onClose={handleClose}
 				/>

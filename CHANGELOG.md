@@ -2,6 +2,12 @@
 
 ## 2026-12-21
 
+### Lists
+
+Models, Scenarios, and Update models can highlight more than one row. A click highlights that one row. Ctrl or Cmd click adds or removes a row. The highlights are for comparing rows. On Models, a plain click still opens that model's side panel. Esc closes the panel and leaves the highlights. On Evaluations, a selected model's name uses the accent color.
+
+Benchmark and Evaluate use the same list controls. A click toggles a row and moves focus to it. Ctrl or Cmd click toggles a row. Arrow keys move focus and leave the checks as they are, whether one row is checked or several. Space toggles the focused row. The focused row has no border. Its background is a little darker than a selected row in the light theme and a little brighter in the dark theme. A checked row's name uses the accent color. An info icon beside the Benchmark title lists these rules, the same as Evaluate. Shift no longer extends a selection. Benchmark checkboxes match the Evaluate list. Settings checkboxes, including Show dry run and the console toggles, use that same box.
+
 ### Benchmark and Evaluate
 
 Details on either list opens `/scenarios/:id` or `/models/:id`. Those pages are no longer opened under `/benchmark` or `/evaluate`. An old address of that shape redirects to the same page. Scrolling a scenario or model list keeps the column header over the rows.

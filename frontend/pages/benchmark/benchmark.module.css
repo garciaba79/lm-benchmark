@@ -22,6 +22,12 @@
 	gap: 16px;
 }
 
+.titleRow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
 .title {
 	margin: 0;
 	font-size: 24px;
@@ -333,6 +339,11 @@
 	width: 68px;
 }
 
+.table tbody:focus,
+.table tbody:focus-visible {
+	outline: none;
+}
+
 .table th {
 	padding: 10px 12px;
 	border-top: 1px solid var(--app-border);
@@ -391,6 +402,7 @@
 }
 
 .row {
+	user-select: none;
 	transition: background-color 100ms ease-out;
 }
 
@@ -412,6 +424,13 @@
 	font-weight: var(--weight-medium);
 }
 
+.focused,
+.clickable.focused:hover,
+.selected.focused,
+.clickable.selected.focused:hover {
+	background: var(--app-row-focused);
+}
+
 .selectedIcon {
 	color: var(--app-accent);
 }
@@ -424,13 +443,6 @@
 .checkCell {
 	width: 34px;
 	padding-right: 0;
-}
-
-.check {
-	width: 16px;
-	height: 16px;
-	margin: 2px 0 0;
-	accent-color: var(--app-accent);
 }
 
 .detailCell {

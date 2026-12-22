@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { defaultConsoleSettings, type SettingsStatus } from "shared/types";
 import { saveSettings } from "../code/settingsStatus.ts";
+import check from "../components/check.module.css";
 import classes from "./SettingsPage.module.css";
 
 const themes = ["dark", "light", "match"] as const;
@@ -374,6 +375,7 @@ const Check = ({
 	return (
 		<label className={classes.check}>
 			<input
+				className={check.input}
 				type="checkbox"
 				checked={checked}
 				onChange={(event) => {

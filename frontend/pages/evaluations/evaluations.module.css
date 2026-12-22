@@ -519,6 +519,7 @@
 
 .row {
 	cursor: pointer;
+	user-select: none;
 	transition: background-color 100ms ease-out;
 }
 
@@ -529,6 +530,10 @@
 .selected,
 .row.selected:hover {
 	background: var(--app-row-selected);
+}
+
+.selected .name {
+	color: var(--app-accent);
 }
 
 .selected td {

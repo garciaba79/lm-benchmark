@@ -28,6 +28,7 @@ import {
 	loadSettingsStatus,
 	saveSettings,
 } from "../code/settingsStatus.ts";
+import check from "../components/check.module.css";
 import { useRunningJob } from "../hooks/useRunningJob.ts";
 import { useSettingsStatus } from "../hooks/useSettingsStatus.ts";
 import { i18n } from "../lib/i18n.ts";
@@ -986,6 +987,7 @@ const BenchmarkForm = ({
 					<div className={classes.field}>
 						<label className={classes.check}>
 							<input
+								className={check.input}
 								type="checkbox"
 								checked={benchmark.showDryRun}
 								onChange={(event) => {
@@ -1068,8 +1070,8 @@ const DeletionForm = ({
 				const label =
 					action === "scenarios"
 						? t("settings.deletion.removedScenarios", {
-								count: result.removed,
-							})
+							count: result.removed,
+						})
 						: t("settings.deletion.removedModels", { count: result.removed });
 				reportConsoleMessage({
 					id: crypto.randomUUID(),

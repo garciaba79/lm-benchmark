@@ -1,0 +1,39 @@
+.input {
+	position: relative;
+	display: inline-block;
+	flex: 0 0 auto;
+	width: 15px;
+	height: 15px;
+	margin: 0;
+	border: 1px solid var(--app-border-strong);
+	border-radius: var(--radius-xs);
+	background: var(--app-surface-subtle);
+	cursor: pointer;
+	appearance: none;
+	vertical-align: middle;
+}
+
+.input:hover {
+	border-color: var(--app-ink-muted);
+}
+
+.input:checked {
+	border-color: var(--app-accent);
+	background: var(--app-accent);
+}
+
+.input:checked::after {
+	content: "";
+	position: absolute;
+	top: 1px;
+	left: 4px;
+	width: 4px;
+	height: 8px;
+	border: solid #ffffff;
+	border-width: 0 1.75px 1.75px 0;
+	transform: rotate(45deg);
+}
+
+.top {
+	margin-top: 2px;
+}

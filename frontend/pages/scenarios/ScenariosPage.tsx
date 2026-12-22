@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import type { PinRef, ScenarioListItem } from "shared/types";
 import { itemCount } from "../../code/itemCount.ts";
+import { readIdList, toggleRow, writeIdList } from "../../code/rowSelection.ts";
 import { reportScenarioFailure } from "../../code/scenarioFailure.ts";
 import {
 	scenarioAddPath,
@@ -34,23 +35,11 @@ import classes from "./scenarios.module.css";
 
 const selectedScenarioKey = "lm-benchmark.scenarios.selectedId";
 
-const readSelectedScenario = (): string | null => {
+const readSelectedScenarios = (): string[] => {
 	try {
-		return sessionStorage.getItem(selectedScenarioKey);
+		return readIdList(sessionStorage.getItem(selectedScenarioKey));
 	} catch {
-		return null;
-	}
-};
-
-const writeSelectedScenario = (id: string | null): void => {
-	try {
-		if (id) {
-			sessionStorage.setItem(selectedScenarioKey, id);
-			return;
-		}
-		sessionStorage.removeItem(selectedScenarioKey);
-	} catch {
-		// The browser refused session storage. The highlight still follows this visit.
+		return [];
 	}
 };
 
@@ -69,8 +58,8 @@ export const ScenariosPage = () => {
 	const [sortDirection, setSortDirection] = useState(
 		() => readScenarioSort().direction,
 	);
-	const [selectedId, setSelectedId] = useState<string | null>(
-		readSelectedScenario,
+	const [selectedIds, setSelectedIds] = useState<string[]>(
+		readSelectedScenarios,
 	);
 	const filter = inactive ? "inactive" : "active";
 	const { payload, error, loading } = useScenarioList(filter);
@@ -224,15 +213,21 @@ export const ScenariosPage = () => {
 		setSortDirection("asc");
 	};
 
-	const handleSelect = (scenario: ScenarioListItem): void => {
-		const next = selectedId === scenario.id ? null : scenario.id;
-		setSelectedId(next);
-		writeSelectedScenario(next);
+	const handleSelect = (
+		scenario: ScenarioListItem,
+		additive: boolean,
+	): void => {
+		const next = toggleRow(selectedIds, scenario.id, additive);
+		setSelectedIds(next);
+		writeIdList(selectedScenarioKey, next);
 	};
 
 	const handleOpen = (scenario: ScenarioListItem): void => {
-		setSelectedId(scenario.id);
-		writeSelectedScenario(scenario.id);
+		const next = selectedIds.includes(scenario.id)
+			? selectedIds
+			: [...selectedIds, scenario.id];
+		setSelectedIds(next);
+		writeIdList(selectedScenarioKey, next);
 		navigate(scenarioDetailPath(scenario.id));
 	};
 
@@ -389,7 +384,7 @@ export const ScenariosPage = () => {
 					writesEnabled={writesEnabled}
 					sortKey={sortKey}
 					sortDirection={sortDirection}
-					selectedId={selectedId}
+					selectedIds={new Set(selectedIds)}
 					onSort={handleSort}
 					onSelect={handleSelect}
 					onOpen={handleOpen}

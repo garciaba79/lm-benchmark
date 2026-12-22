@@ -1,4 +1,5 @@
 import type { EvaluationScoreView } from "shared/types";
+import { toggleRow } from "../../code/rowSelection.ts";
 
 export type ScoreField =
 	| "avgTps"
@@ -97,14 +98,5 @@ export const toggleScoreKey = (
 	key: string,
 	additive: boolean,
 ): string[] => {
-	if (additive) {
-		if (selected.includes(key)) {
-			return selected.filter((item) => item !== key);
-		}
-		return [...selected, key];
-	}
-	if (selected.length === 1 && selected[0] === key) {
-		return [];
-	}
-	return [key];
+	return toggleRow(selected, key, additive);
 };

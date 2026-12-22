@@ -1,7 +1,9 @@
 import { ArrowUpRight, Search } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import check from "../../components/check.module.css";
 import { ListScroll } from "../../components/ListScroll.tsx";
+import { useListKeys } from "../../hooks/useListKeys.ts";
 import { SortHeader } from "../benchmark/SortHeader.tsx";
 import classes from "./evaluate.module.css";
 import type {
@@ -15,7 +17,6 @@ import {
 	type ModelLine,
 	type ScenarioLine,
 } from "./formatEvaluate.ts";
-import { useListKeys } from "./useListKeys.ts";
 
 interface ScenarioListProps {
 	rows: ScenarioLine[];
@@ -52,7 +53,9 @@ export const EvaluateScenarioList = ({
 }: ScenarioListProps) => {
 	const { t } = useTranslation();
 	const visible = rows.map((row) => row.scenario);
-	const keys = useListKeys(visible, checked, onChecked);
+	const keys = useListKeys(visible, (id) => {
+		onChecked(toggleId(checked, id));
+	});
 	const checkedSet = new Set(checked);
 	const allOn = visible.length > 0 && visible.every((id) => checkedSet.has(id));
 	const noneOn = visible.every((id) => !checkedSet.has(id));
@@ -174,6 +177,7 @@ export const EvaluateScenarioList = ({
 					<table className={classes.table}>
 						<ScenarioColumns />
 						<tbody
+							ref={keys.setBody}
 							// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move focus inside this list
 							tabIndex={0}
 							onKeyDown={keys.onKeyDown}
@@ -190,6 +194,8 @@ export const EvaluateScenarioList = ({
 									onChecked={onChecked}
 									checkedIds={checked}
 									onOpen={onOpen}
+									onArm={keys.armFocus}
+									onFocusRow={keys.focusRow}
 								/>
 							))}
 						</tbody>
@@ -236,7 +242,9 @@ export const EvaluateModelList = ({
 }: ModelListProps) => {
 	const { t } = useTranslation();
 	const visible = rows.map((row) => row.key);
-	const keys = useListKeys(visible, checked, onChecked);
+	const keys = useListKeys(visible, (id) => {
+		onChecked(toggleId(checked, id));
+	});
 	const checkedSet = new Set(checked);
 	const allOn = visible.length > 0 && visible.every((id) => checkedSet.has(id));
 	const noneOn = visible.every((id) => !checkedSet.has(id));
@@ -321,6 +329,7 @@ export const EvaluateModelList = ({
 					<table className={`${classes.table} ${classes.modelTable}`}>
 						<ModelColumns />
 						<tbody
+							ref={keys.setBody}
 							// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move focus inside this list
 							tabIndex={0}
 							onKeyDown={keys.onKeyDown}
@@ -336,6 +345,8 @@ export const EvaluateModelList = ({
 									onChecked={onChecked}
 									checkedIds={checked}
 									onOpen={onOpen}
+									onArm={keys.armFocus}
+									onFocusRow={keys.focusRow}
 								/>
 							))}
 						</tbody>
@@ -396,6 +407,29 @@ const ignoreClick = (event: MouseEvent<HTMLTableRowElement>): boolean => {
 	return Boolean(target.closest("a, button, input"));
 };
 
+const clickedBox = (event: MouseEvent<HTMLTableRowElement>): boolean => {
+	const target = event.target;
+	if (!(target instanceof Element)) {
+		return false;
+	}
+	return Boolean(target.closest("input"));
+};
+
+const armRow = (
+	event: MouseEvent<HTMLTableRowElement>,
+	id: string,
+	onArm: (id: string) => void,
+): void => {
+	if (event.button !== 0) {
+		return;
+	}
+	const target = event.target;
+	if (target instanceof Element && target.closest("a, button")) {
+		return;
+	}
+	onArm(id);
+};
+
 interface ScenarioRowProps {
 	row: ScenarioLine;
 	checked: boolean;
@@ -404,6 +438,8 @@ interface ScenarioRowProps {
 	checkedIds: readonly string[];
 	onChecked: (next: string[]) => void;
 	onOpen: (id: string) => void;
+	onArm: (id: string) => void;
+	onFocusRow: (id: string) => void;
 }
 
 const ScenarioRow = ({
@@ -414,6 +450,8 @@ const ScenarioRow = ({
 	checkedIds,
 	onChecked,
 	onOpen,
+	onArm,
+	onFocusRow,
 }: ScenarioRowProps) => {
 	const { t } = useTranslation();
 
@@ -424,17 +462,25 @@ const ScenarioRow = ({
 	return (
 		<tr
 			className={rowClass(checked, focused)}
+			data-row-id={row.scenario}
+			onMouseDown={(event) => {
+				armRow(event, row.scenario, onArm);
+			}}
 			onClick={(event) => {
 				if (ignoreClick(event)) {
+					if (clickedBox(event)) {
+						onFocusRow(row.scenario);
+					}
 					return;
 				}
 				toggle();
+				onFocusRow(row.scenario);
 			}}
 		>
 			<td className={classes.checkCell}>
 				<input
 					type="checkbox"
-					className={classes.check}
+					className={`${check.input} ${check.top}`}
 					checked={checked}
 					aria-label={t("pages.evaluate.selectScenario", { name: row.name })}
 					onChange={toggle}
@@ -480,6 +526,8 @@ interface ModelRowProps {
 	checkedIds: readonly string[];
 	onChecked: (next: string[]) => void;
 	onOpen: (id: string) => void;
+	onArm: (id: string) => void;
+	onFocusRow: (id: string) => void;
 }
 
 const ModelRow = ({
@@ -489,6 +537,8 @@ const ModelRow = ({
 	checkedIds,
 	onChecked,
 	onOpen,
+	onArm,
+	onFocusRow,
 }: ModelRowProps) => {
 	const { t } = useTranslation();
 
@@ -499,17 +549,25 @@ const ModelRow = ({
 	return (
 		<tr
 			className={rowClass(checked, focused)}
+			data-row-id={row.key}
+			onMouseDown={(event) => {
+				armRow(event, row.key, onArm);
+			}}
 			onClick={(event) => {
 				if (ignoreClick(event)) {
+					if (clickedBox(event)) {
+						onFocusRow(row.key);
+					}
 					return;
 				}
 				toggle();
+				onFocusRow(row.key);
 			}}
 		>
 			<td className={classes.checkCell}>
 				<input
 					type="checkbox"
-					className={classes.check}
+					className={check.input}
 					checked={checked}
 					aria-label={t("pages.evaluate.selectModel", {
 						name: row.displayName,

@@ -24,6 +24,14 @@
 	"breadcrumb": {
 		"label": "Breadcrumb"
 	},
+	"listSelection": {
+		"label": "Keyboard shortcuts",
+		"title": "Keyboard shortcuts",
+		"arrows": "Arrow up and down move focus. The checks stay as they are.",
+		"space": "Space toggles the focused row.",
+		"click": "A click toggles that row and moves focus to it.",
+		"ctrl": "Ctrl or Cmd click toggles that row."
+	},
 	"pins": {
 		"label": "Pinned items",
 		"heading": "Pins",
@@ -288,16 +296,6 @@
 		"evaluate": {
 			"title": "Evaluate",
 			"description": "Select scenarios and active models, then run missing or all evaluations.",
-			"shortcutsLabel": "Keyboard shortcuts",
-			"shortcutsTitle": "Keyboard shortcuts",
-			"shortcuts": {
-				"arrows": "Arrow up and down move focus.",
-				"one": "When zero or one visible row is selected, the arrow moves that selection. Hidden checks stay.",
-				"many": "When two or more visible rows are selected, the arrow only moves focus.",
-				"shift": "Shift plus arrow extends the selection.",
-				"space": "Space toggles the focused row.",
-				"click": "Row click still toggles the checkbox."
-			},
 			"providerLabel": "Evaluation model",
 			"noProvider": "No evaluation model is saved in Settings.",
 			"choice": "Evaluation action",

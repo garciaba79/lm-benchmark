@@ -244,6 +244,7 @@
 
 .row {
 	transition: background-color 100ms ease-out;
+	user-select: none;
 }
 
 .row:hover {

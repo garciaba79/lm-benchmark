@@ -1,7 +1,9 @@
 import { ArrowUpRight } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import check from "../../components/check.module.css";
 import { ListScroll } from "../../components/ListScroll.tsx";
+import { useListKeys } from "../../hooks/useListKeys.ts";
 import classes from "./benchmark.module.css";
 import type { ModelLine, ModelSortKey, SortDirection } from "./formatRun.ts";
 import { SortHeader } from "./SortHeader.tsx";
@@ -26,6 +28,8 @@ export const BenchmarkModelList = ({
 	onOpen,
 }: BenchmarkModelListProps) => {
 	const { t } = useTranslation();
+	const visible = models.map((model) => model.key);
+	const keys = useListKeys(visible, onToggle);
 
 	return (
 		<div className={classes.tableWrap}>
@@ -63,14 +67,24 @@ export const BenchmarkModelList = ({
 			<ListScroll className={classes.tableBody}>
 				<table className={`${classes.table} ${classes.modelTable}`}>
 					<ModelColumns />
-					<tbody>
+					<tbody
+						ref={keys.setBody}
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move focus inside this list
+						tabIndex={0}
+						onKeyDown={keys.onKeyDown}
+						onFocus={keys.onFocus}
+						onBlur={keys.onBlur}
+					>
 						{models.map((model) => (
 							<ModelRow
 								key={model.id}
 								model={model}
 								checked={selected.has(model.key)}
+								focused={keys.focusId === model.key}
 								onToggle={onToggle}
 								onOpen={onOpen}
+								onArm={keys.armFocus}
+								onFocusRow={keys.focusRow}
 							/>
 						))}
 					</tbody>
@@ -94,18 +108,22 @@ const ModelColumns = () => {
 const ModelRow = ({
 	model,
 	checked,
+	focused,
 	onToggle,
 	onOpen,
+	onArm,
+	onFocusRow,
 }: {
 	model: ModelLine;
 	checked: boolean;
+	focused: boolean;
 	onToggle: (modelKey: string) => void;
 	onOpen: (modelId: string) => void;
+	onArm: (id: string) => void;
+	onFocusRow: (id: string) => void;
 }) => {
 	const { t } = useTranslation();
-	const rowClass = checked
-		? `${classes.row} ${classes.clickable} ${classes.selected}`
-		: `${classes.row} ${classes.clickable}`;
+	const rowClass = rowClassName(checked, focused);
 	const iconClass = checked
 		? `${classes.iconButton} ${classes.selectedIcon}`
 		: classes.iconButton;
@@ -115,10 +133,15 @@ const ModelRow = ({
 		if (!(target instanceof Element)) {
 			return;
 		}
-		if (target.closest("button, input, a")) {
+		if (target.closest("button, a")) {
+			return;
+		}
+		if (target.closest("input")) {
+			onFocusRow(model.key);
 			return;
 		}
 		onToggle(model.key);
+		onFocusRow(model.key);
 	};
 
 	const handleOpen = (event: MouseEvent<HTMLButtonElement>): void => {
@@ -129,12 +152,16 @@ const ModelRow = ({
 	return (
 		<tr
 			className={rowClass}
+			data-row-id={model.key}
 			aria-selected={checked || undefined}
+			onMouseDown={(event) => {
+				armRow(event, model.key, onArm);
+			}}
 			onClick={handleRowClick}
 		>
 			<td className={classes.checkCell}>
 				<input
-					className={classes.check}
+					className={check.input}
 					type="checkbox"
 					checked={checked}
 					aria-label={t("pages.benchmark.selectModel", {
@@ -166,4 +193,30 @@ const ModelRow = ({
 			</td>
 		</tr>
 	);
+};
+
+const rowClassName = (checked: boolean, focused: boolean): string => {
+	const names = [classes.row, classes.clickable];
+	if (checked) {
+		names.push(classes.selected);
+	}
+	if (focused) {
+		names.push(classes.focused);
+	}
+	return names.join(" ");
+};
+
+const armRow = (
+	event: MouseEvent<HTMLTableRowElement>,
+	id: string,
+	onArm: (id: string) => void,
+): void => {
+	if (event.button !== 0) {
+		return;
+	}
+	const target = event.target;
+	if (target instanceof Element && target.closest("a, button")) {
+		return;
+	}
+	onArm(id);
 };

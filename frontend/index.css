@@ -19,6 +19,7 @@
 	--app-surface-subtle: #f6f7f9;
 	--app-surface-hover: #f3f4f6;
 	--app-row-selected: #e5e7eb;
+	--app-row-focused: #ced1d6;
 	--app-nav-active-bg: #eff6ff;
 	/* or #edf2f7 for a flatter slate tint */
 	--app-ink-primary: #1e293b;
@@ -47,6 +48,7 @@
 	--app-surface-subtle: #141821;
 	--app-surface-hover: #171c26;
 	--app-row-selected: #1b212c;
+	--app-row-focused: #2e3848;
 	--app-nav-active-bg: #162033;
 	--app-ink-primary: #e2e8f0;
 	--app-ink-secondary: #94a3b8;

@@ -13,9 +13,9 @@ interface ScenarioTableProps {
 	writesEnabled: boolean;
 	sortKey: ScenarioSortKey;
 	sortDirection: SortDirection;
-	selectedId: string | null;
+	selectedIds: ReadonlySet<string>;
 	onSort: (key: ScenarioSortKey) => void;
-	onSelect: (scenario: ScenarioListItem) => void;
+	onSelect: (scenario: ScenarioListItem, additive: boolean) => void;
 	onOpen: (scenario: ScenarioListItem) => void;
 	onTogglePin: (scenario: ScenarioListItem) => void;
 	onRestore: (scenario: ScenarioListItem) => void;
@@ -28,7 +28,7 @@ export const ScenarioTable = ({
 	writesEnabled,
 	sortKey,
 	sortDirection,
-	selectedId,
+	selectedIds,
 	onSort,
 	onSelect,
 	onOpen,
@@ -58,7 +58,7 @@ export const ScenarioTable = ({
 									inactive={inactive}
 									pinned={pinnedKeys.has(scenario.scenario)}
 									writesEnabled={writesEnabled}
-									selected={scenario.id === selectedId}
+									selected={selectedIds.has(scenario.id)}
 									onSelect={onSelect}
 									onOpen={onOpen}
 									onTogglePin={onTogglePin}
@@ -228,7 +228,7 @@ const ScenarioRow = ({
 	pinned: boolean;
 	writesEnabled: boolean;
 	selected: boolean;
-	onSelect: (scenario: ScenarioListItem) => void;
+	onSelect: (scenario: ScenarioListItem, additive: boolean) => void;
 	onOpen: (scenario: ScenarioListItem) => void;
 	onTogglePin: (scenario: ScenarioListItem) => void;
 	onRestore: (scenario: ScenarioListItem) => void;
@@ -249,7 +249,7 @@ const ScenarioRow = ({
 		if (target.closest("button, a, input")) {
 			return;
 		}
-		onSelect(scenario);
+		onSelect(scenario, event.metaKey || event.ctrlKey);
 	};
 
 	const handleDoubleClick = (event: MouseEvent<HTMLTableRowElement>): void => {

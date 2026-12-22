@@ -1,0 +1,217 @@
+.list {
+	display: flex;
+	flex-direction: column;
+	/* Basis 0 keeps the rows from setting the page height. */
+	flex: 1 1 0%;
+	width: 100%;
+	min-height: 500px;
+	max-height: 3000px;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.body {
+	position: relative;
+	z-index: 1;
+	flex: 1 1 auto;
+	width: 100%;
+	min-height: 0;
+}
+
+.table {
+	width: 100%;
+	table-layout: fixed;
+	border-collapse: collapse;
+}
+
+/* Scrolled table text paints about 1px over this edge. The shadow covers that leak. */
+.list > .table {
+	position: relative;
+	z-index: 2;
+	background: var(--app-surface-subtle);
+	box-shadow: 0 2px 0 0 var(--app-surface-subtle);
+}
+
+.table tbody:focus,
+.table tbody:focus-visible {
+	outline: none;
+}
+
+.table th {
+	padding: 10px 12px;
+	border-top: 1px solid var(--app-border);
+	border-bottom: 1px solid var(--app-border);
+	background: var(--app-surface-subtle);
+	color: var(--app-ink-secondary);
+	font-size: 12px;
+	font-weight: var(--weight-medium);
+	line-height: 16px;
+	white-space: nowrap;
+}
+
+.table td {
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--app-border);
+	color: var(--app-ink-secondary);
+	font-size: 13px;
+	font-weight: var(--weight-regular);
+	line-height: 18px;
+}
+
+.gutter {
+	padding-right: 4px;
+	padding-left: 12px;
+}
+
+.sort {
+	display: inline-flex;
+	align-items: center;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: inherit;
+	line-height: inherit;
+	cursor: pointer;
+}
+
+.sort:hover {
+	color: var(--app-ink-primary);
+}
+
+.sort:focus-visible {
+	outline: 2px solid var(--app-accent);
+	outline-offset: 2px;
+}
+
+.row {
+	transition: background-color 100ms ease-out;
+}
+
+.row:focus,
+.row:focus-visible {
+	outline: none;
+}
+
+.clickable {
+	cursor: pointer;
+	user-select: none;
+}
+
+.clickable:hover {
+	background: var(--app-surface-hover);
+}
+
+.selected,
+.clickable.selected:hover {
+	background: var(--app-row-selected);
+}
+
+.selected td {
+	color: var(--app-ink-primary);
+	font-weight: var(--weight-regular);
+}
+
+.focused,
+.clickable.focused:hover,
+.selected.focused,
+.clickable.selected.focused:hover {
+	background: var(--app-row-focused);
+}
+
+.number {
+	color: var(--app-ink-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.name {
+	color: var(--app-ink-primary);
+	font-size: 13px;
+	font-weight: var(--weight-medium);
+	line-height: 17px;
+}
+
+.selected .name {
+	color: var(--app-accent);
+	font-weight: var(--weight-medium);
+}
+
+.detail {
+	margin-top: 2px;
+	color: var(--app-ink-muted);
+	font-family: var(--font-mono);
+	font-size: 12.5px;
+	font-weight: var(--weight-regular);
+	line-height: 20px;
+}
+
+.wrap {
+	line-height: 19px;
+}
+
+.numeric {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.muted {
+	color: var(--app-ink-muted);
+}
+
+.nowrap {
+	white-space: nowrap;
+}
+
+.mono {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	line-height: 18px;
+}
+
+.iconButton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--app-ink-muted);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.iconButton:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.iconButton:hover:not(:disabled) {
+	background: var(--app-surface-subtle);
+	color: var(--app-ink-primary);
+}
+
+.iconButton.accent,
+.iconButton.accent:hover:not(:disabled) {
+	color: var(--app-accent);
+}
+
+.iconButton.danger:hover:not(:disabled) {
+	background: var(--app-surface-hover);
+	color: #e11d48;
+}
+
+.srOnly {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}

@@ -24,6 +24,11 @@
 	"breadcrumb": {
 		"label": "Breadcrumb"
 	},
+	"list": {
+		"select": "Select",
+		"selectNamed": "Select {{name}}",
+		"selectNumber": "Select row {{number}}"
+	},
 	"listSelection": {
 		"label": "Keyboard shortcuts",
 		"title": "Keyboard shortcuts",

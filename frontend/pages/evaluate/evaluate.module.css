@@ -454,7 +454,7 @@
 	white-space: nowrap;
 }
 
-.table td.statusComplete {
+.statusComplete {
 	color: var(--app-ink-primary);
 }
 

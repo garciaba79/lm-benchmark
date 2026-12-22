@@ -1,10 +1,13 @@
+import type { TFunction } from "i18next";
 import { ArrowUpRight, Search } from "lucide-react";
-import type { MouseEvent } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import check from "../../components/check.module.css";
-import { ListScroll } from "../../components/ListScroll.tsx";
-import { useListKeys } from "../../hooks/useListKeys.ts";
-import { SortHeader } from "../benchmark/SortHeader.tsx";
+import {
+	List,
+	type ListColumn,
+	ListIconButton,
+	listMarks,
+} from "../../components/list/index.ts";
 import classes from "./evaluate.module.css";
 import type {
 	ModelSortKey,
@@ -52,13 +55,13 @@ export const EvaluateScenarioList = ({
 	onOpen,
 }: ScenarioListProps) => {
 	const { t } = useTranslation();
-	const visible = rows.map((row) => row.scenario);
-	const keys = useListKeys(visible, (id) => {
-		onChecked(toggleId(checked, id));
-	});
-	const checkedSet = new Set(checked);
-	const allOn = visible.length > 0 && visible.every((id) => checkedSet.has(id));
-	const noneOn = visible.every((id) => !checkedSet.has(id));
+	const checkedSet = useMemo(() => new Set(checked), [checked]);
+	const allOn =
+		rows.length > 0 && rows.every((row) => checkedSet.has(row.scenario));
+	const noneOn = rows.every((row) => !checkedSet.has(row.scenario));
+	const columns = useMemo(() => {
+		return scenarioColumns(t, now, onOpen);
+	}, [t, now, onOpen]);
 
 	return (
 		<section
@@ -123,85 +126,27 @@ export const EvaluateScenarioList = ({
 					))}
 				</fieldset>
 			</div>
-			<div className={classes.tableWrap}>
-				<table className={classes.table}>
-					<ScenarioColumns />
-					<thead>
-						<tr>
-							<th scope="col" className={classes.checkCell}>
-								<span className={classes.srOnly}>
-									{t("pages.evaluate.select")}
-								</span>
-							</th>
-							<SortHeader
-								label={t("pages.evaluate.columns.scenario")}
-								active={sortKey === "name"}
-								direction={sortDirection}
-								onSort={() => {
-									onSort("name");
-								}}
-							/>
-							<SortHeader
-								label={t("pages.evaluate.columns.description")}
-								active={sortKey === "description"}
-								direction={sortDirection}
-								onSort={() => {
-									onSort("description");
-								}}
-							/>
-							<SortHeader
-								label={t("pages.evaluate.columns.status")}
-								active={sortKey === "status"}
-								direction={sortDirection}
-								className={classes.statusHead}
-								onSort={() => {
-									onSort("status");
-								}}
-							/>
-							<SortHeader
-								label={t("pages.evaluate.columns.lastEvaluated")}
-								active={sortKey === "lastEvaluated"}
-								direction={sortDirection}
-								className={classes.lastHead}
-								onSort={() => {
-									onSort("lastEvaluated");
-								}}
-							/>
-							<th scope="col" className={classes.detailCell}>
-								{t("pages.evaluate.columns.details")}
-							</th>
-						</tr>
-					</thead>
-				</table>
-				<ListScroll className={classes.tableBody}>
-					<table className={classes.table}>
-						<ScenarioColumns />
-						<tbody
-							ref={keys.setBody}
-							// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move focus inside this list
-							tabIndex={0}
-							onKeyDown={keys.onKeyDown}
-							onFocus={keys.onFocus}
-							onBlur={keys.onBlur}
-						>
-							{rows.map((row) => (
-								<ScenarioRow
-									key={row.id}
-									row={row}
-									checked={checkedSet.has(row.scenario)}
-									focused={keys.focusId === row.scenario}
-									now={now}
-									onChecked={onChecked}
-									checkedIds={checked}
-									onOpen={onOpen}
-									onArm={keys.armFocus}
-									onFocusRow={keys.focusRow}
-								/>
-							))}
-						</tbody>
-					</table>
-				</ListScroll>
-			</div>
+			<List
+				rows={rows}
+				columns={columns}
+				rowId={(row) => row.scenario}
+				title={t("pages.evaluate.scenarios")}
+				selection="multiple"
+				selectedIds={checkedSet}
+				showCheckbox
+				toggleOnClick
+				enableKeyboardSelection
+				enableFocusBorders
+				sortColumn={sortKey}
+				sortDirection={sortDirection}
+				onSort={(columnId) => {
+					onSort(columnId as ScenarioSortKey);
+				}}
+				onSelect={(event) => {
+					onChecked(toggleId(checked, event.id));
+				}}
+				rowLabel={(row) => row.name}
+			/>
 			{rows.length === 0 ? (
 				<p className={classes.empty}>
 					{query.trim() || status
@@ -241,13 +186,12 @@ export const EvaluateModelList = ({
 	onOpen,
 }: ModelListProps) => {
 	const { t } = useTranslation();
-	const visible = rows.map((row) => row.key);
-	const keys = useListKeys(visible, (id) => {
-		onChecked(toggleId(checked, id));
-	});
-	const checkedSet = new Set(checked);
-	const allOn = visible.length > 0 && visible.every((id) => checkedSet.has(id));
-	const noneOn = visible.every((id) => !checkedSet.has(id));
+	const checkedSet = useMemo(() => new Set(checked), [checked]);
+	const allOn = rows.length > 0 && rows.every((row) => checkedSet.has(row.key));
+	const noneOn = rows.every((row) => !checkedSet.has(row.key));
+	const columns = useMemo(() => {
+		return modelColumns(t, onOpen);
+	}, [t, onOpen]);
 
 	return (
 		<section
@@ -292,67 +236,27 @@ export const EvaluateModelList = ({
 					</button>
 				</fieldset>
 			</div>
-			<div className={classes.tableWrap}>
-				<table className={`${classes.table} ${classes.modelTable}`}>
-					<ModelColumns />
-					<thead>
-						<tr>
-							<th scope="col" className={classes.checkCell}>
-								<span className={classes.srOnly}>
-									{t("pages.evaluate.select")}
-								</span>
-							</th>
-							<SortHeader
-								label={t("pages.evaluate.columns.model")}
-								active={sortKey === "name"}
-								direction={sortDirection}
-								onSort={() => {
-									onSort("name");
-								}}
-							/>
-							<SortHeader
-								label={t("pages.evaluate.columns.status")}
-								active={sortKey === "status"}
-								direction={sortDirection}
-								className={classes.statusHead}
-								onSort={() => {
-									onSort("status");
-								}}
-							/>
-							<th scope="col" className={classes.detailCell}>
-								{t("pages.evaluate.columns.details")}
-							</th>
-						</tr>
-					</thead>
-				</table>
-				<ListScroll className={classes.tableBody}>
-					<table className={`${classes.table} ${classes.modelTable}`}>
-						<ModelColumns />
-						<tbody
-							ref={keys.setBody}
-							// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move focus inside this list
-							tabIndex={0}
-							onKeyDown={keys.onKeyDown}
-							onFocus={keys.onFocus}
-							onBlur={keys.onBlur}
-						>
-							{rows.map((row) => (
-								<ModelRow
-									key={row.id}
-									row={row}
-									checked={checkedSet.has(row.key)}
-									focused={keys.focusId === row.key}
-									onChecked={onChecked}
-									checkedIds={checked}
-									onOpen={onOpen}
-									onArm={keys.armFocus}
-									onFocusRow={keys.focusRow}
-								/>
-							))}
-						</tbody>
-					</table>
-				</ListScroll>
-			</div>
+			<List
+				rows={rows}
+				columns={columns}
+				rowId={(row) => row.key}
+				title={t("pages.evaluate.models")}
+				selection="multiple"
+				selectedIds={checkedSet}
+				showCheckbox
+				toggleOnClick
+				enableKeyboardSelection
+				enableFocusBorders
+				sortColumn={sortKey}
+				sortDirection={sortDirection}
+				onSort={(columnId) => {
+					onSort(columnId as ModelSortKey);
+				}}
+				onSelect={(event) => {
+					onChecked(toggleId(checked, event.id));
+				}}
+				rowLabel={(row) => row.displayName}
+			/>
 			{rows.length === 0 ? (
 				<p className={classes.empty}>
 					{query.trim()
@@ -364,241 +268,125 @@ export const EvaluateModelList = ({
 	);
 };
 
-const ScenarioColumns = () => {
-	return (
-		<colgroup>
-			<col className={classes.checkCol} />
-			<col className={classes.nameCol} />
-			<col />
-			<col className={classes.statusCol} />
-			<col className={classes.timeCol} />
-			<col className={classes.detailCol} />
-		</colgroup>
-	);
-};
-
-const ModelColumns = () => {
-	return (
-		<colgroup>
-			<col className={classes.checkCol} />
-			<col />
-			<col className={classes.statusCol} />
-			<col className={classes.detailCol} />
-		</colgroup>
-	);
-};
-
-const rowClass = (checked: boolean, focused: boolean): string => {
-	const names = [classes.row, classes.clickable];
-	if (checked) {
-		names.push(classes.selected);
-	}
-	if (focused) {
-		names.push(classes.focused);
-	}
-	return names.join(" ");
-};
-
-const ignoreClick = (event: MouseEvent<HTMLTableRowElement>): boolean => {
-	const target = event.target;
-	if (!(target instanceof HTMLElement)) {
-		return true;
-	}
-	return Boolean(target.closest("a, button, input"));
-};
-
-const clickedBox = (event: MouseEvent<HTMLTableRowElement>): boolean => {
-	const target = event.target;
-	if (!(target instanceof Element)) {
-		return false;
-	}
-	return Boolean(target.closest("input"));
-};
-
-const armRow = (
-	event: MouseEvent<HTMLTableRowElement>,
-	id: string,
-	onArm: (id: string) => void,
-): void => {
-	if (event.button !== 0) {
-		return;
-	}
-	const target = event.target;
-	if (target instanceof Element && target.closest("a, button")) {
-		return;
-	}
-	onArm(id);
-};
-
-interface ScenarioRowProps {
-	row: ScenarioLine;
-	checked: boolean;
-	focused: boolean;
-	now: number;
-	checkedIds: readonly string[];
-	onChecked: (next: string[]) => void;
-	onOpen: (id: string) => void;
-	onArm: (id: string) => void;
-	onFocusRow: (id: string) => void;
-}
-
-const ScenarioRow = ({
-	row,
-	checked,
-	focused,
-	now,
-	checkedIds,
-	onChecked,
-	onOpen,
-	onArm,
-	onFocusRow,
-}: ScenarioRowProps) => {
-	const { t } = useTranslation();
-
-	const toggle = (): void => {
-		onChecked(toggleId(checkedIds, row.scenario));
-	};
-
-	return (
-		<tr
-			className={rowClass(checked, focused)}
-			data-row-id={row.scenario}
-			onMouseDown={(event) => {
-				armRow(event, row.scenario, onArm);
-			}}
-			onClick={(event) => {
-				if (ignoreClick(event)) {
-					if (clickedBox(event)) {
-						onFocusRow(row.scenario);
+const scenarioColumns = (
+	t: TFunction,
+	now: number,
+	onOpen: (id: string) => void,
+): ListColumn<ScenarioLine>[] => {
+	return [
+		{
+			id: "name",
+			title: t("pages.evaluate.columns.scenario"),
+			width: "22%",
+			align: "left",
+			verticalAlign: "top",
+			render: (row) => (
+				<>
+					<div className={listMarks.name}>{row.name}</div>
+					<div className={listMarks.detail}>{row.scenario}</div>
+				</>
+			),
+		},
+		{
+			id: "description",
+			title: t("pages.evaluate.columns.description"),
+			align: "left",
+			verticalAlign: "top",
+			render: (row) => (
+				<span className={listMarks.wrap}>{row.description}</span>
+			),
+		},
+		{
+			id: "status",
+			title: t("pages.evaluate.columns.status"),
+			width: 78,
+			verticalAlign: "top",
+			render: (row) => (
+				<span
+					className={
+						row.status === "complete"
+							? `${listMarks.nowrap} ${classes.statusComplete}`
+							: listMarks.nowrap
 					}
-					return;
-				}
-				toggle();
-				onFocusRow(row.scenario);
-			}}
-		>
-			<td className={classes.checkCell}>
-				<input
-					type="checkbox"
-					className={`${check.input} ${check.top}`}
-					checked={checked}
-					aria-label={t("pages.evaluate.selectScenario", { name: row.name })}
-					onChange={toggle}
-				/>
-			</td>
-			<td>
-				<div className={classes.name}>{row.name}</div>
-				<div className={classes.path}>{row.scenario}</div>
-			</td>
-			<td className={classes.desc}>{row.description}</td>
-			<td
-				className={
-					row.status === "complete"
-						? `${classes.statusWord} ${classes.statusComplete}`
-						: classes.statusWord
-				}
-			>
-				{t(`pages.evaluate.statusWord.${row.status}`)}
-			</td>
-			<td className={classes.numeric}>
-				{formatLastEvaluated(row.lastEvaluated, now, t)}
-			</td>
-			<td className={classes.detailCell}>
-				<button
-					type="button"
-					className={classes.iconButton}
-					aria-label={t("pages.evaluate.openScenario", { name: row.name })}
+				>
+					{t(`pages.evaluate.statusWord.${row.status}`)}
+				</span>
+			),
+		},
+		{
+			id: "lastEvaluated",
+			title: t("pages.evaluate.columns.lastEvaluated"),
+			width: 96,
+			verticalAlign: "top",
+			render: (row) => (
+				<span className={listMarks.numeric}>
+					{formatLastEvaluated(row.lastEvaluated, now, t)}
+				</span>
+			),
+		},
+		{
+			id: "details",
+			title: t("pages.evaluate.columns.details"),
+			width: 64,
+			sortable: false,
+			render: (row) => (
+				<ListIconButton
+					label={t("pages.evaluate.openScenario", { name: row.name })}
 					onClick={() => {
 						onOpen(row.id);
 					}}
 				>
 					<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
-				</button>
-			</td>
-		</tr>
-	);
+				</ListIconButton>
+			),
+		},
+	];
 };
 
-interface ModelRowProps {
-	row: ModelLine;
-	checked: boolean;
-	focused: boolean;
-	checkedIds: readonly string[];
-	onChecked: (next: string[]) => void;
-	onOpen: (id: string) => void;
-	onArm: (id: string) => void;
-	onFocusRow: (id: string) => void;
-}
-
-const ModelRow = ({
-	row,
-	checked,
-	focused,
-	checkedIds,
-	onChecked,
-	onOpen,
-	onArm,
-	onFocusRow,
-}: ModelRowProps) => {
-	const { t } = useTranslation();
-
-	const toggle = (): void => {
-		onChecked(toggleId(checkedIds, row.key));
-	};
-
-	return (
-		<tr
-			className={rowClass(checked, focused)}
-			data-row-id={row.key}
-			onMouseDown={(event) => {
-				armRow(event, row.key, onArm);
-			}}
-			onClick={(event) => {
-				if (ignoreClick(event)) {
-					if (clickedBox(event)) {
-						onFocusRow(row.key);
+const modelColumns = (
+	t: TFunction,
+	onOpen: (id: string) => void,
+): ListColumn<ModelLine>[] => {
+	return [
+		{
+			id: "name",
+			title: t("pages.evaluate.columns.model"),
+			align: "left",
+			render: (row) => <div className={listMarks.name}>{row.displayName}</div>,
+		},
+		{
+			id: "status",
+			title: t("pages.evaluate.columns.status"),
+			width: 78,
+			render: (row) => (
+				<span
+					className={
+						row.status === "complete"
+							? `${listMarks.nowrap} ${classes.statusComplete}`
+							: listMarks.nowrap
 					}
-					return;
-				}
-				toggle();
-				onFocusRow(row.key);
-			}}
-		>
-			<td className={classes.checkCell}>
-				<input
-					type="checkbox"
-					className={check.input}
-					checked={checked}
-					aria-label={t("pages.evaluate.selectModel", {
-						name: row.displayName,
-					})}
-					onChange={toggle}
-				/>
-			</td>
-			<td className={classes.name}>{row.displayName}</td>
-			<td
-				className={
-					row.status === "complete"
-						? `${classes.statusWord} ${classes.statusComplete}`
-						: classes.statusWord
-				}
-			>
-				{t(`pages.evaluate.statusWord.${row.status}`)}
-			</td>
-			<td className={classes.detailCell}>
-				<button
-					type="button"
-					className={classes.iconButton}
-					aria-label={t("pages.evaluate.openModel", { name: row.displayName })}
+				>
+					{t(`pages.evaluate.statusWord.${row.status}`)}
+				</span>
+			),
+		},
+		{
+			id: "details",
+			title: t("pages.evaluate.columns.details"),
+			width: 64,
+			sortable: false,
+			render: (row) => (
+				<ListIconButton
+					label={t("pages.evaluate.openModel", { name: row.displayName })}
 					onClick={() => {
 						onOpen(row.id);
 					}}
 				>
 					<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
-				</button>
-			</td>
-		</tr>
-	);
+				</ListIconButton>
+			),
+		},
+	];
 };
 
 const toggleId = (ids: readonly string[], id: string): string[] => {

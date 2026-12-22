@@ -485,14 +485,12 @@
 	white-space: nowrap;
 }
 
-.table td.peak,
-.selected td.peak {
+.peak {
 	color: var(--app-accent);
 	font-weight: var(--weight-medium);
 }
 
-:global([data-mantine-color-scheme="dark"]) .table td.peak,
-:global([data-mantine-color-scheme="dark"]) .selected td.peak {
+:global([data-mantine-color-scheme="dark"]) .peak {
 	color: #60a5fa;
 }
 
@@ -540,10 +538,7 @@
 	color: var(--app-ink-primary);
 }
 
-.table td.assessment,
-.selected td.assessment {
-	min-width: 240px;
-	max-width: 420px;
+.assessment {
 	color: var(--app-ink-secondary);
 	font-size: 13px;
 	font-weight: var(--weight-regular);

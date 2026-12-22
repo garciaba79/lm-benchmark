@@ -6,7 +6,7 @@ import {
 	useState,
 } from "react";
 
-interface ListKeyResult {
+interface ListFocus {
 	focusId: string | null;
 	setBody: (node: HTMLTableSectionElement | null) => void;
 	onKeyDown: (event: ReactKeyboardEvent<HTMLTableSectionElement>) => void;
@@ -16,16 +16,22 @@ interface ListKeyResult {
 	focusRow: (id: string) => void;
 }
 
-export const useListKeys = (
+export const useListFocus = (
 	visibleIds: readonly string[],
+	enabled: boolean,
 	onToggle: (id: string) => void,
-): ListKeyResult => {
+): ListFocus => {
 	const [focusId, setFocusId] = useState<string | null>(null);
 	const focusRef = useRef<string | null>(null);
 	const bodyRef = useRef<HTMLTableSectionElement | null>(null);
 	const visibleKey = visibleIds.join("\n");
 
 	useEffect(() => {
+		if (!enabled) {
+			focusRef.current = null;
+			setFocusId(null);
+			return;
+		}
 		const ids = visibleKey ? visibleKey.split("\n") : [];
 		if (ids.length === 0) {
 			focusRef.current = null;
@@ -47,18 +53,18 @@ export const useListKeys = (
 			focusRef.current = first;
 			return first;
 		});
-	}, [visibleKey]);
+	}, [enabled, visibleKey]);
 
 	useEffect(() => {
 		const body = bodyRef.current;
-		if (!focusId || !body) {
+		if (!enabled || !focusId || !body) {
 			return;
 		}
 		const row = body.querySelector<HTMLElement>(
 			`[data-row-id="${CSS.escape(focusId)}"]`,
 		);
 		row?.scrollIntoView({ block: "nearest" });
-	}, [focusId]);
+	}, [enabled, focusId]);
 
 	const remember = (id: string): void => {
 		focusRef.current = id;
@@ -68,7 +74,14 @@ export const useListKeys = (
 	const onKeyDown = (
 		event: ReactKeyboardEvent<HTMLTableSectionElement>,
 	): void => {
+		if (!enabled) {
+			return;
+		}
 		bodyRef.current = event.currentTarget;
+		const target = event.target;
+		if (target instanceof Element && target.closest("a, button, input")) {
+			return;
+		}
 		if (event.key === "Escape") {
 			event.preventDefault();
 			event.currentTarget.blur();
@@ -105,6 +118,9 @@ export const useListKeys = (
 	};
 
 	const onFocus = (event: ReactFocusEvent<HTMLTableSectionElement>): void => {
+		if (!enabled) {
+			return;
+		}
 		bodyRef.current = event.currentTarget;
 		if (visibleIds.length === 0) {
 			return;
@@ -120,6 +136,9 @@ export const useListKeys = (
 	};
 
 	const onBlur = (event: ReactFocusEvent<HTMLTableSectionElement>): void => {
+		if (!enabled) {
+			return;
+		}
 		const next = event.relatedTarget;
 		if (next instanceof Node && event.currentTarget.contains(next)) {
 			return;
@@ -133,10 +152,16 @@ export const useListKeys = (
 	};
 
 	const armFocus = (id: string): void => {
+		if (!enabled) {
+			return;
+		}
 		remember(id);
 	};
 
 	const focusRow = (id: string): void => {
+		if (!enabled) {
+			return;
+		}
 		remember(id);
 		bodyRef.current?.focus();
 	};

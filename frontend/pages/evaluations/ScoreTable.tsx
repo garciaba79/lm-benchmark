@@ -1,13 +1,17 @@
 import { Markdown } from "@tanstack/markdown/react";
 import type { TFunction } from "i18next";
 import { ArrowUpRight, Search } from "lucide-react";
-import type { MouseEvent } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
 import type { EvaluationScoreView } from "shared/types";
 import help from "../../components/HelpPopover.module.css";
 import { HelpPopover } from "../../components/HelpPopover.tsx";
-import { ListScroll } from "../../components/ListScroll.tsx";
+import {
+	List,
+	type ListColumn,
+	ListIconLink,
+	listMarks,
+} from "../../components/list/index.ts";
 import classes from "./evaluations.module.css";
 import {
 	formatScore,
@@ -41,49 +45,34 @@ const numericFields: {
 	field: ScoreField;
 	label: string;
 	title: string;
-	col: string;
+	width: number;
 }[] = [
 	{
 		field: "avgTps",
 		label: "tps",
 		title: "Average tokens per second",
-		col: classes.colTps,
+		width: 72,
 	},
-	{
-		field: "correctness",
-		label: "corr",
-		title: "Correctness",
-		col: classes.colCorr,
-	},
-	{
-		field: "quality",
-		label: "qual",
-		title: "Quality",
-		col: classes.colQual,
-	},
+	{ field: "correctness", label: "corr", title: "Correctness", width: 64 },
+	{ field: "quality", label: "qual", title: "Quality", width: 64 },
 	{
 		field: "taskUnderstanding",
 		label: "under",
 		title: "Task understanding",
-		col: classes.colUnder,
+		width: 72,
 	},
 	{
 		field: "instructionFollowing",
 		label: "inst",
 		title: "Instruction following",
-		col: classes.colInst,
+		width: 64,
 	},
-	{
-		field: "usefulness",
-		label: "use",
-		title: "Usefulness",
-		col: classes.colUse,
-	},
+	{ field: "usefulness", label: "use", title: "Usefulness", width: 64 },
 	{
 		field: "faithfulness",
 		label: "faith",
 		title: "Faithfulness",
-		col: classes.colFaith,
+		width: 68,
 	},
 ];
 
@@ -168,143 +157,99 @@ export const ScoreTable = ({
 	selected,
 	onToggle,
 }: ScoreTableProps) => {
+	const { t } = useTranslation();
+	const columns = useMemo(() => {
+		return scoreColumns(t, scenarioId, peaks);
+	}, [t, scenarioId, peaks]);
+
 	return (
 		<div className={classes.tableSlot}>
-			<table className={classes.table}>
-				<ScoreColumns />
-				<ScoreHead />
-			</table>
-			<ListScroll className={classes.tableWrap}>
-				<table className={classes.table}>
-					<ScoreColumns />
-					<tbody>
-						{rows.map((row) => (
-							<ScoreRow
-								key={row.key}
-								scenarioId={scenarioId}
-								row={row}
-								peaks={peaks}
-								selected={selected.has(row.key)}
-								onToggle={onToggle}
-							/>
-						))}
-					</tbody>
-				</table>
-			</ListScroll>
+			<List
+				rows={rows}
+				columns={columns}
+				rowId={(row) => row.key}
+				title={t("pages.evaluations.modelScores")}
+				selection="multiple"
+				selectedIds={selected}
+				onSelect={(event) => {
+					onToggle(event.row.key, event.additive);
+				}}
+				rowLabel={(row) => row.displayName}
+			/>
 		</div>
 	);
 };
 
-const ScoreColumns = () => {
-	return (
-		<colgroup>
-			<col className={classes.colModel} />
-			{numericFields.map((column) => (
-				<col key={column.field} className={column.col} />
-			))}
-			<col />
-			<col className={classes.resultCell} />
-		</colgroup>
-	);
-};
-
-const ScoreHead = () => {
-	const { t } = useTranslation();
-
-	return (
-		<thead>
-			<tr>
-				<th scope="col" className={classes.modelCell}>
-					{t("pages.evaluations.columns.model")}
-				</th>
-				{numericFields.map((column) => (
-					<th
-						key={column.field}
-						scope="col"
-						className={classes.num}
-						title={column.title}
-					>
-						{column.label}
-					</th>
-				))}
-				<th scope="col">{t("pages.evaluations.columns.notes")}</th>
-				<th scope="col" className={classes.resultCell}>
-					{t("pages.evaluations.columns.result")}
-				</th>
-			</tr>
-		</thead>
-	);
-};
-
-interface ScoreRowProps {
-	scenarioId: string;
-	row: EvaluationScoreView;
-	peaks: ScorePeaks;
-	selected: boolean;
-	onToggle: (key: string, additive: boolean) => void;
-}
-
-const ScoreRow = ({
-	scenarioId,
-	row,
-	peaks,
-	selected,
-	onToggle,
-}: ScoreRowProps) => {
-	const { t } = useTranslation();
-	const rowClass = selected
-		? `${classes.row} ${classes.selected}`
-		: classes.row;
-
-	const handleClick = (event: MouseEvent<HTMLTableRowElement>): void => {
-		const target = event.target;
-		if (!(target instanceof HTMLElement)) {
-			return;
-		}
-		if (target.closest("a")) {
-			return;
-		}
-		onToggle(row.key, event.metaKey || event.ctrlKey);
-	};
-
-	return (
-		<tr className={rowClass} onClick={handleClick}>
-			<td className={classes.modelCell}>
-				<div className={classes.name}>{row.displayName}</div>
-				{row.subtitle ? (
-					<div className={classes.subtitle}>{row.subtitle}</div>
-				) : null}
-			</td>
-			{numericFields.map((column) => {
+const scoreColumns = (
+	t: TFunction,
+	scenarioId: string,
+	peaks: ScorePeaks,
+): ListColumn<EvaluationScoreView>[] => {
+	const columns: ListColumn<EvaluationScoreView>[] = [
+		{
+			id: "model",
+			title: t("pages.evaluations.columns.model"),
+			width: 280,
+			align: "left",
+			verticalAlign: "top",
+			sortable: false,
+			render: (row) => (
+				<>
+					<div className={listMarks.name}>{row.displayName}</div>
+					{row.subtitle ? (
+						<div className={listMarks.detail}>{row.subtitle}</div>
+					) : null}
+				</>
+			),
+		},
+	];
+	for (const column of numericFields) {
+		columns.push({
+			id: column.field,
+			title: column.label,
+			hint: column.title,
+			width: column.width,
+			align: "right",
+			sortable: false,
+			render: (row) => {
 				const value = row[column.field];
-				const cellClass = isPeak(peaks, column.field, value)
-					? `${classes.num} ${classes.peak}`
-					: classes.num;
-				return (
-					<td key={column.field} className={cellClass}>
-						{formatScore(value)}
-					</td>
-				);
-			})}
-			<td className={classes.assessment}>
+				const mark = isPeak(peaks, column.field, value)
+					? `${listMarks.numeric} ${classes.peak}`
+					: listMarks.numeric;
+				return <span className={mark}>{formatScore(value)}</span>;
+			},
+		});
+	}
+	columns.push({
+		id: "notes",
+		title: t("pages.evaluations.columns.notes"),
+		align: "left",
+		verticalAlign: "top",
+		sortable: false,
+		render: (row) => (
+			<div className={classes.assessment}>
 				<NoteLine label={t("pages.evaluations.pros")} text={row.pros} />
 				<NoteLine label={t("pages.evaluations.cons")} text={row.cons} />
 				<NoteLine label={t("pages.evaluations.note")} text={row.notes} />
-			</td>
-			<td className={classes.resultCell}>
-				<Link
-					className={classes.iconButton}
-					to={`/results/${encodeURIComponent(scenarioId)}/${encodeURIComponent(row.key)}`}
-					aria-label={t("pages.evaluations.viewResult", {
-						name: row.displayName,
-					})}
-					title={t("pages.evaluations.viewResultTitle")}
-				>
-					<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
-				</Link>
-			</td>
-		</tr>
-	);
+			</div>
+		),
+	});
+	columns.push({
+		id: "result",
+		title: t("pages.evaluations.columns.result"),
+		width: 72,
+		sortable: false,
+		render: (row) => (
+			<ListIconLink
+				to={`/results/${encodeURIComponent(scenarioId)}/${encodeURIComponent(row.key)}`}
+				label={t("pages.evaluations.viewResult", { name: row.displayName })}
+				title={t("pages.evaluations.viewResultTitle")}
+			>
+				<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
+			</ListIconLink>
+		),
+	});
+	return columns;
 };
 
 const NoteLine = ({ label, text }: { label: string; text: string }) => {
@@ -312,12 +257,12 @@ const NoteLine = ({ label, text }: { label: string; text: string }) => {
 		return null;
 	}
 	return (
-		<p className={classes.noteLine}>
+		<div className={classes.noteLine}>
 			<span className={classes.noteTag}>{label}: </span>
 			<span className={classes.noteBody}>
 				<Markdown>{text}</Markdown>
 			</span>
-		</p>
+		</div>
 	);
 };
 

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-22
+
+### Lists
+
+Models, Scenarios, Update models, Benchmark, Evaluate, the evaluations score list, and the inference overrides list use one list. The header, row, and selection styles live with that list. A click still highlights one row, and Ctrl or Cmd click still adds or removes a row, on Models, Update models, Scenarios, and Evaluations. Benchmark and Evaluate still toggle a row from a click or a checkbox, move focus with the arrow keys, and toggle the focused row with Space. The focused row still has no border. Models and Update models no longer draw a blue focus border when the arrow keys are pressed.
+
 ## 2026-12-21
 
 ### Lists

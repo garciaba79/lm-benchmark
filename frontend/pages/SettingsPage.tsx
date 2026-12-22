@@ -1070,8 +1070,8 @@ const DeletionForm = ({
 				const label =
 					action === "scenarios"
 						? t("settings.deletion.removedScenarios", {
-							count: result.removed,
-						})
+								count: result.removed,
+							})
 						: t("settings.deletion.removedModels", { count: result.removed });
 				reportConsoleMessage({
 					id: crypto.randomUUID(),

@@ -1,8 +1,14 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Trash2 } from "lucide-react";
-import { useState } from "react";
+import type { TFunction } from "i18next";
+import { Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { InferenceValue } from "shared/types";
-import { ListScroll } from "../../components/ListScroll.tsx";
+import {
+	List,
+	type ListColumn,
+	ListIconButton,
+	listMarks,
+} from "../../components/list/index.ts";
 import { summarizeInference } from "./fields.ts";
 import classes from "./inference.module.css";
 
@@ -46,8 +52,16 @@ export const InferenceOverrides = ({
 		);
 		return ascending ? result : -result;
 	});
+	const columns = useMemo(() => {
+		return overrideColumns(t, onLabel, offLabel, locked, onDelete);
+	}, [t, onLabel, offLabel, locked, onDelete]);
+	const selectedIds =
+		selectedScenario && selectedModel
+			? new Set([rowIdentity(selectedScenario, selectedModel)])
+			: new Set<string>();
 
-	const handleSort = (key: SortKey): void => {
+	const handleSort = (columnId: string): void => {
+		const key = columnId as SortKey;
 		if (sortKey === key) {
 			setAscending((current) => !current);
 			return;
@@ -66,116 +80,82 @@ export const InferenceOverrides = ({
 				<p className={classes.empty}>{t("pages.inference.none")}</p>
 			) : null}
 			{ready && sorted.length > 0 ? (
-				<ListScroll className={classes.tableWrap} maxHeight={3000}>
-					<table className={classes.table}>
-						<thead>
-							<tr>
-								<SortHeader
-									label={t("pages.inference.scenario")}
-									active={sortKey === "scenario"}
-									ascending={ascending}
-									onSort={() => {
-										handleSort("scenario");
-									}}
-								/>
-								<SortHeader
-									label={t("pages.inference.model")}
-									active={sortKey === "model"}
-									ascending={ascending}
-									onSort={() => {
-										handleSort("model");
-									}}
-								/>
-								<SortHeader
-									label={t("pages.inference.summary")}
-									active={sortKey === "summary"}
-									ascending={ascending}
-									onSort={() => {
-										handleSort("summary");
-									}}
-								/>
-								<th scope="col">{t("pages.inference.delete")}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{sorted.map((row) => {
-								const selected =
-									row.scenario === selectedScenario &&
-									row.key === selectedModel;
-								const rowClass = selected
-									? `${classes.row} ${classes.rowOn}`
-									: classes.row;
-								const summary = summarizeInference(
-									row.inference,
-									onLabel,
-									offLabel,
-								);
-								return (
-									<tr
-										key={`${row.scenario}:${row.key}`}
-										className={rowClass}
-										aria-selected={selected}
-										onClick={() => {
-											onSelect(row.scenario, row.key);
-										}}
-									>
-										<td className={classes.name}>{row.scenarioName}</td>
-										<td>{row.modelName}</td>
-										<td className={classes.summary}>{summary}</td>
-										<td>
-											<button
-												type="button"
-												className={classes.delete}
-												disabled={locked}
-												aria-label={t("pages.inference.deleteNamed", {
-													scenario: row.scenarioName,
-													model: row.modelName,
-												})}
-												onClick={(event) => {
-													event.stopPropagation();
-													onDelete(row.scenario, row.key);
-												}}
-											>
-												<Trash2 size={14} strokeWidth={1.65} aria-hidden />
-											</button>
-										</td>
-									</tr>
-								);
-							})}
-						</tbody>
-					</table>
-				</ListScroll>
+				<List
+					rows={sorted}
+					columns={columns}
+					rowId={(row) => rowIdentity(row.scenario, row.key)}
+					title={t("pages.inference.stored")}
+					selection="single"
+					selectedIds={selectedIds}
+					sortColumn={sortKey}
+					sortDirection={ascending ? "asc" : "desc"}
+					onSort={handleSort}
+					onSelect={(event) => {
+						onSelect(event.row.scenario, event.row.key);
+					}}
+					rowLabel={(row) => `${row.scenarioName}, ${row.modelName}`}
+				/>
 			) : null}
 		</section>
 	);
 };
 
-const SortHeader = ({
-	label,
-	active,
-	ascending,
-	onSort,
-}: {
-	label: string;
-	active: boolean;
-	ascending: boolean;
-	onSort: () => void;
-}) => {
-	let Icon = ArrowUpDown;
-	if (active && ascending) {
-		Icon = ArrowUp;
-	}
-	if (active && !ascending) {
-		Icon = ArrowDown;
-	}
-	return (
-		<th scope="col">
-			<button type="button" className={classes.sort} onClick={onSort}>
-				<span>{label}</span>
-				<Icon size={12} strokeWidth={1.65} aria-hidden />
-			</button>
-		</th>
-	);
+const overrideColumns = (
+	t: TFunction,
+	onLabel: string,
+	offLabel: string,
+	locked: boolean,
+	onDelete: (scenario: string, model: string) => void,
+): ListColumn<OverrideRow>[] => {
+	return [
+		{
+			id: "scenario",
+			title: t("pages.inference.scenario"),
+			align: "left",
+			render: (row) => <div className={listMarks.name}>{row.scenarioName}</div>,
+		},
+		{
+			id: "model",
+			title: t("pages.inference.model"),
+			align: "left",
+			render: (row) => row.modelName,
+		},
+		{
+			id: "summary",
+			title: t("pages.inference.summary"),
+			align: "left",
+			render: (row) => (
+				<span className={listMarks.mono}>
+					{summarizeInference(row.inference, onLabel, offLabel)}
+				</span>
+			),
+		},
+		{
+			id: "delete",
+			title: t("pages.inference.delete"),
+			width: 72,
+			sortable: false,
+			render: (row) => (
+				<ListIconButton
+					label={t("pages.inference.deleteNamed", {
+						scenario: row.scenarioName,
+						model: row.modelName,
+					})}
+					danger
+					disabled={locked}
+					onClick={() => {
+						onDelete(row.scenario, row.key);
+					}}
+				>
+					<Trash2 size={14} strokeWidth={1.65} aria-hidden />
+				</ListIconButton>
+			),
+		},
+	];
+};
+
+const rowIdentity = (scenario: string, model: string): string => {
+	return `${scenario}:${model}`;
 };
 
 const sortValue = (

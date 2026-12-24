@@ -174,6 +174,8 @@ export async function loadEvaluationReport(
 		practical: stringList(score.practical),
 		notes: stringList(score.notes),
 		usageRequests: usageNumber(evaluation, "requests"),
+		usagePromptTokens: usageNumber(evaluation, "prompt_tokens"),
+		usageCompletionTokens: usageNumber(evaluation, "completion_tokens"),
 		usageTokens: usageNumber(evaluation, "total_tokens"),
 		stats: reportStats(rows, answered, seconds, text(score.created)),
 		rows,
@@ -340,7 +342,7 @@ function turnView(role: string, content: string): EvaluationTurnView {
 
 function usageNumber(
 	evaluation: Record<string, unknown> | null,
-	field: "requests" | "total_tokens",
+	field: "requests" | "prompt_tokens" | "completion_tokens" | "total_tokens",
 ): number | null {
 	if (!evaluation || !isRecord(evaluation.usage)) {
 		return null;

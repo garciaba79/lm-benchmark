@@ -1,6 +1,18 @@
 # CHANGELOG
 
+## 2026-12-24
+
+### Conversation
+
+Every evaluation conversation uses the same sections. An older conversation that has no section marks still shows Instructions, Previous scores, and New transcripts, and leaves a missing block empty. The note under the batch title is the model count, the turn count, and the prompt and completion tokens when that batch stored them. A missing number is left out. Previous scores keep the models array behind the same toggle as the reply JSON. An open transcript leaves less space between a role title and its text than between that text and the next role, and it drops the benchmark stats footer. A code block uses a plain background and a hairline. The selected batch and the open sections are saved for that scenario, provider, and evaluation model, and they come back when the page is opened again.
+
+The conversation page shows one batch at a time. The batch numbers select that batch. The heading is "Batch N of M" and is not a button. The page totals include the model count and the stored prompt and completion tokens. The prompt is labeled "Evaluation model prompt" and the reply is labeled "Evaluation model response". Each new transcript is its own row, named with the model key, and opens as user and assistant markdown. A JSON reply uses the section title "JSON", keeps the models array behind a toggle, and copies the full JSON.
+
 ## 2026-12-22
+
+### Conversation
+
+View conversation opens the stored evaluation trail. The title is the scenario name. The subtitle is the provider and evaluation model. A muted line gives the batch count and the prompt and completion tokens. The page scrolls, and a sticky row of batch numbers jumps to a batch and opens it. The jump scrolls after the batch is open, and the page leaves room under the last batch so its header can sit under those numbers. Batches start collapsed. Each batch is the user message and the reply. Instructions, previous scores, and new transcripts start collapsed. An empty score JSON says Empty. The reply JSON starts collapsed, with the models array behind its own toggle, and an open JSON block has a copy button. Back returns to the same score table. The page does not pin, delete, or run.
 
 ### Frontend
 

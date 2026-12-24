@@ -69,6 +69,8 @@ export interface EvaluationReport {
 	practical: string[];
 	notes: string[];
 	usageRequests: number | null;
+	usagePromptTokens: number | null;
+	usageCompletionTokens: number | null;
 	usageTokens: number | null;
 	stats: EvaluationReportStats;
 	rows: EvaluationScoreView[];

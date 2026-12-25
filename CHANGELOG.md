@@ -2,6 +2,10 @@
 
 ## 2026-12-24
 
+### Evaluation detail
+
+The evaluation detail reads one score table. The breadcrumb ends with the scenario name. Back returns to the page that opened the detail, or to the list when there is no earlier page. The header is the scenario name and the business key. Delete this evaluation and Delete all evaluations for this scenario sit beside the title. Previous, Next, View scenario, View conversation, and Pin sit on the next row. The scenario and evaluation-model menus are gone. The pin bar stays on the list. The stats figures sit together, with the info icon after them.
+
 ### Evaluations list
 
 `/evaluations` is a list of stored score tables. It no longer opens the newest report. The subtitle is "Browse, search, and manage stored evaluations." A count under that line is the number of tables for the selected evaluation model. Search, category, and that count follow the Scenarios list. The evaluation-model menu lists provider and model pairs that have a score table, and it starts on the Settings pair when that pair has a table. Columns are Scenario, Status, Models, Top score, Evaluated, Pin, and Details. Status is completed, partial, or unstarted for the active models that have a result. Models is how many of those are named on the score table or in `evaluated_keys`, over how many answered. A row click highlights the row. Details and a double-click open the stored report. Pins stay on this list and open that report.
@@ -20,7 +24,7 @@ View conversation opens the stored evaluation trail. The title is the scenario n
 
 ### Frontend
 
-Screens live in `frontend/views/`. The folder was `frontend/pages/`.
+Screens live in `frontend/views/`. The folder was `frontend/views/`.
 
 ### Lists
 

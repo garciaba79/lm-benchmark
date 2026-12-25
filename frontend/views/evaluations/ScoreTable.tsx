@@ -47,34 +47,34 @@ const numericFields: {
 	title: string;
 	width: number;
 }[] = [
-	{
-		field: "avgTps",
-		label: "tps",
-		title: "Average tokens per second",
-		width: 72,
-	},
-	{ field: "correctness", label: "corr", title: "Correctness", width: 64 },
-	{ field: "quality", label: "qual", title: "Quality", width: 64 },
-	{
-		field: "taskUnderstanding",
-		label: "under",
-		title: "Task understanding",
-		width: 72,
-	},
-	{
-		field: "instructionFollowing",
-		label: "inst",
-		title: "Instruction following",
-		width: 64,
-	},
-	{ field: "usefulness", label: "use", title: "Usefulness", width: 64 },
-	{
-		field: "faithfulness",
-		label: "faith",
-		title: "Faithfulness",
-		width: 68,
-	},
-];
+		{
+			field: "avgTps",
+			label: "tps",
+			title: "Average tokens per second",
+			width: 72,
+		},
+		{ field: "correctness", label: "corr", title: "Correctness", width: 64 },
+		{ field: "quality", label: "qual", title: "Quality", width: 64 },
+		{
+			field: "taskUnderstanding",
+			label: "under",
+			title: "Task understanding",
+			width: 72,
+		},
+		{
+			field: "instructionFollowing",
+			label: "inst",
+			title: "Instruction following",
+			width: 64,
+		},
+		{ field: "usefulness", label: "use", title: "Usefulness", width: 64 },
+		{
+			field: "faithfulness",
+			label: "faith",
+			title: "Faithfulness",
+			width: 68,
+		},
+	];
 
 export const ScoreFooter = ({
 	shown,

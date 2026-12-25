@@ -1,4 +1,8 @@
-import type { EvaluationIndex, EvaluationReport } from "shared/types";
+import type {
+	EvaluationIndex,
+	EvaluationList,
+	EvaluationReport,
+} from "shared/types";
 
 export class EvaluationRequestError extends Error {
 	readonly status: number;
@@ -13,6 +17,15 @@ export const loadEvaluationIndex = async (): Promise<EvaluationIndex> => {
 	const response = await fetch("/api/evaluations");
 	const body = await readBody(response);
 	if (!response.ok || !isIndex(body)) {
+		throw new EvaluationRequestError(errorMessage(body), response.status);
+	}
+	return body;
+};
+
+export const loadEvaluationList = async (): Promise<EvaluationList> => {
+	const response = await fetch("/api/evaluations/list");
+	const body = await readBody(response);
+	if (!response.ok || !isList(body)) {
 		throw new EvaluationRequestError(errorMessage(body), response.status);
 	}
 	return body;
@@ -85,6 +98,14 @@ const isIndex = (body: unknown): body is EvaluationIndex => {
 		return false;
 	}
 	return Array.isArray((body as { scenarios?: unknown }).scenarios);
+};
+
+const isList = (body: unknown): body is EvaluationList => {
+	if (!body || typeof body !== "object") {
+		return false;
+	}
+	const record = body as { pairs?: unknown; rows?: unknown };
+	return Array.isArray(record.pairs) && Array.isArray(record.rows);
 };
 
 const isReport = (body: unknown): body is EvaluationReport => {

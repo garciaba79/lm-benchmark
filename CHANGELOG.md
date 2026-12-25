@@ -2,6 +2,10 @@
 
 ## 2026-12-24
 
+### Evaluations list
+
+`/evaluations` is a list of stored score tables. It no longer opens the newest report. The subtitle is "Browse, search, and manage stored evaluations." A count under that line is the number of tables for the selected evaluation model. Search, category, and that count follow the Scenarios list. The evaluation-model menu lists provider and model pairs that have a score table, and it starts on the Settings pair when that pair has a table. Columns are Scenario, Status, Models, Top score, Evaluated, Pin, and Details. Status is completed, partial, or unstarted for the active models that have a result. Models is how many of those are named on the score table or in `evaluated_keys`, over how many answered. A row click highlights the row. Details and a double-click open the stored report. Pins stay on this list and open that report.
+
 ### Conversation
 
 Every evaluation conversation uses the same sections. An older conversation that has no section marks still shows Instructions, Previous scores, and New transcripts, and leaves a missing block empty. The note under the batch title is the model count, the turn count, and the prompt and completion tokens when that batch stored them. A missing number is left out. Previous scores keep the models array behind the same toggle as the reply JSON. An open transcript leaves less space between a role title and its text than between that text and the next role, and it drops the benchmark stats footer. A code block uses a plain background and a hairline. The selected batch and the open sections are saved for that scenario, provider, and evaluation model, and they come back when the page is opened again.

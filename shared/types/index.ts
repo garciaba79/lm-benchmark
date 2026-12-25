@@ -56,11 +56,16 @@ export type {
 	EvaluationIndex,
 	EvaluationIndexPair,
 	EvaluationIndexScenario,
+	EvaluationList,
+	EvaluationListItem,
+	EvaluationListPair,
+	EvaluationListStatus,
 	EvaluationReport,
 	EvaluationReportStats,
 	EvaluationScoreView,
 	EvaluationTurnView,
 } from "./evaluationView.js";
+export { evaluationListStatuses } from "./evaluationView.js";
 export type {
 	ClearSection,
 	EventDocument,

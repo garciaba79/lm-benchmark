@@ -5,19 +5,22 @@
 
 import type {
 	EvaluationIndex,
-	EvaluationIndexPair,
 	EvaluationIndexScenario,
+	EvaluationList,
+	EvaluationListItem,
+	EvaluationListPair,
 	EvaluationReport,
 	EvaluationScoreView,
 	EvaluationTurnView,
 } from "../../shared/types/evaluationView.js";
 import type { ScenarioDocument } from "../../shared/types/scenario.js";
 import { isDocumentId } from "../../shared/types/scenarioKey.js";
+import { scenarioEvaluationStatus } from "../../shared/types/scenarioView.js";
 import { StatsScope } from "../../shared/types/stats.js";
 import { getDb } from "./connection.js";
 import { pickNewest } from "./current.js";
 import { isRecord } from "./documents.js";
-import { liveFilter } from "./scenarioDeletion.js";
+import { liveFilter, scenarioIsActive } from "./scenarioDeletion.js";
 import { collections } from "./setup-indexes.js";
 
 const legacyProvider = "grok_api";
@@ -93,6 +96,105 @@ export async function listEvaluationIndex(): Promise<EvaluationIndex> {
 		row.pairs.sort((left, right) => comparePair(left, right));
 	}
 	return { newest, scenarios: listed };
+}
+
+/**
+ * Rows are stored score tables on active scenarios.
+ * Status uses active models that have a result for that scenario.
+ * A model counts when its key is on the score table or in evaluated_keys.
+ * No answered models is unstarted.
+ */
+export async function listEvaluationCatalog(): Promise<EvaluationList> {
+	const db = await getDb();
+	const scenarios = await db
+		.collection<ScenarioDocument>(collections.scenarios)
+		.find({ catalog: { $ne: false } })
+		.toArray();
+	const byKey = new Map<string, ScenarioDocument>();
+	for (const scenario of scenarios) {
+		if (scenario.scenario && scenarioIsActive(scenario)) {
+			byKey.set(scenario.scenario, scenario);
+		}
+	}
+	const scenarioKeys = [...byKey.keys()];
+	const activeModels = await loadActiveModelKeys();
+	const [scoreDocuments, evaluationDocuments, resultDocuments] =
+		await Promise.all([
+			db
+				.collection(collections.scores)
+				.find(liveFilter({ scenario: { $in: scenarioKeys } }), {
+					projection: {
+						scenario: 1,
+						provider: 1,
+						judge_model: 1,
+						created: 1,
+						models: 1,
+					},
+				})
+				.toArray(),
+			db
+				.collection(collections.evaluations)
+				.find(liveFilter({ scenario: { $in: scenarioKeys } }), {
+					projection: {
+						scenario: 1,
+						provider: 1,
+						model: 1,
+						created: 1,
+						evaluated_keys: 1,
+					},
+				})
+				.toArray(),
+			db
+				.collection(collections.results)
+				.find(liveFilter({ scenario: { $in: scenarioKeys } }), {
+					projection: { scenario: 1, key: 1 },
+				})
+				.toArray(),
+		]);
+	const tables = newestScoreTables(scoreDocuments);
+	const covered = newestEvaluatedKeys(evaluationDocuments);
+	const answered = answeredByScenario(resultDocuments, activeModels);
+	const rows: EvaluationListItem[] = [];
+	const pairs = new Map<string, EvaluationListPair>();
+	for (const table of tables.values()) {
+		const scenario = byKey.get(table.scenario);
+		if (!scenario) {
+			continue;
+		}
+		const named = new Set(table.keys);
+		const extra = covered.get(table.identity);
+		if (extra) {
+			for (const key of extra) {
+				named.add(key);
+			}
+		}
+		const answeredKeys = answered.get(table.scenario) ?? new Set<string>();
+		let scoredModels = 0;
+		for (const key of answeredKeys) {
+			if (named.has(key)) {
+				scoredModels += 1;
+			}
+		}
+		const pairKey = `${table.provider}\u0000${table.model}`;
+		pairs.set(pairKey, { provider: table.provider, model: table.model });
+		rows.push({
+			id: scenario._id,
+			scenario: table.scenario,
+			name: scenarioName(scenario),
+			description: scenarioDescription(scenario),
+			category: scenario.category?.trim() ?? "",
+			provider: table.provider,
+			model: table.model,
+			status: scenarioEvaluationStatus(scoredModels, answeredKeys.size),
+			scoredModels,
+			answeredModels: answeredKeys.size,
+			topScore: table.topScore,
+			evaluated: table.created,
+		});
+	}
+	const listedPairs = [...pairs.values()];
+	listedPairs.sort((left, right) => comparePair(left, right));
+	return { pairs: listedPairs, rows };
 }
 
 export async function loadEvaluationReport(
@@ -467,8 +569,8 @@ function scenarioName(document: ScenarioDocument): string {
 }
 
 function comparePair(
-	left: EvaluationIndexPair,
-	right: EvaluationIndexPair,
+	left: { provider: string; model: string },
+	right: { provider: string; model: string },
 ): number {
 	const provider = compareText(left.provider, right.provider);
 	if (provider !== 0) {
@@ -483,6 +585,163 @@ function compareText(left: string, right: string): number {
 
 function text(value: unknown): string {
 	return typeof value === "string" ? value.trim() : "";
+}
+
+function scenarioDescription(document: ScenarioDocument): string {
+	return typeof document.description === "string"
+		? document.description.trim()
+		: "";
+}
+
+async function loadActiveModelKeys(): Promise<Set<string>> {
+	const db = await getDb();
+	const documents = await db
+		.collection(collections.models)
+		.find({ active: true }, { projection: { key: 1 } })
+		.toArray();
+	const keys = new Set<string>();
+	for (const document of documents) {
+		if (typeof document.key === "string" && document.key) {
+			keys.add(document.key);
+		}
+	}
+	return keys;
+}
+
+interface ScoreTablePick {
+	identity: string;
+	scenario: string;
+	provider: string;
+	model: string;
+	created: string;
+	keys: string[];
+	topScore: number | null;
+}
+
+function newestScoreTables(
+	documents: readonly object[],
+): Map<string, ScoreTablePick> {
+	const tables = new Map<string, ScoreTablePick>();
+	for (const item of documents) {
+		const record = asRecord(item);
+		if (!record) {
+			continue;
+		}
+		const scenario = text(record.scenario);
+		if (!scenario) {
+			continue;
+		}
+		const provider = storedProvider(record.provider);
+		const model = storedModel(record.judge_model);
+		const created = text(record.created);
+		const identity = evaluationIdentity(scenario, provider, model);
+		const previous = tables.get(identity);
+		if (previous && previous.created > created) {
+			continue;
+		}
+		const coverage = scoreCoverage(record.models);
+		tables.set(identity, {
+			identity,
+			scenario,
+			provider,
+			model,
+			created,
+			keys: coverage.keys,
+			topScore: coverage.topScore,
+		});
+	}
+	return tables;
+}
+
+function newestEvaluatedKeys(
+	documents: readonly object[],
+): Map<string, string[]> {
+	const chosen = new Map<string, { created: string; keys: string[] }>();
+	for (const item of documents) {
+		const record = asRecord(item);
+		if (!record) {
+			continue;
+		}
+		const scenario = text(record.scenario);
+		if (!scenario) {
+			continue;
+		}
+		const provider = storedProvider(record.provider);
+		const model = storedModel(record.model);
+		const created = text(record.created);
+		const identity = evaluationIdentity(scenario, provider, model);
+		const previous = chosen.get(identity);
+		if (previous && previous.created > created) {
+			continue;
+		}
+		chosen.set(identity, {
+			created,
+			keys: stringList(record.evaluated_keys),
+		});
+	}
+	const keys = new Map<string, string[]>();
+	for (const [identity, document] of chosen) {
+		keys.set(identity, document.keys);
+	}
+	return keys;
+}
+
+function answeredByScenario(
+	documents: readonly object[],
+	activeModels: ReadonlySet<string>,
+): Map<string, Set<string>> {
+	const answered = new Map<string, Set<string>>();
+	for (const item of documents) {
+		const record = asRecord(item);
+		if (!record) {
+			continue;
+		}
+		const scenario = text(record.scenario);
+		const key = text(record.key);
+		if (!scenario || !key || !activeModels.has(key)) {
+			continue;
+		}
+		const models = answered.get(scenario) ?? new Set<string>();
+		models.add(key);
+		answered.set(scenario, models);
+	}
+	return answered;
+}
+
+function scoreCoverage(models: unknown): {
+	keys: string[];
+	topScore: number | null;
+} {
+	const keys: string[] = [];
+	let topScore: number | null = null;
+	if (!Array.isArray(models)) {
+		return { keys, topScore };
+	}
+	for (const item of models) {
+		if (!isRecord(item)) {
+			continue;
+		}
+		const key = text(item.key);
+		if (key) {
+			keys.push(key);
+		}
+		const score = numberOrNull(item.correctness);
+		if (score === null) {
+			continue;
+		}
+		if (topScore === null || score > topScore) {
+			topScore = score;
+		}
+	}
+	return { keys, topScore };
+}
+
+function evaluationIdentity(
+	scenario: string,
+	provider: string,
+	model: string,
+): string {
+	return `${scenario}\u0000${provider}\u0000${model}`;
 }
 
 function numberOrNull(value: unknown): number | null {

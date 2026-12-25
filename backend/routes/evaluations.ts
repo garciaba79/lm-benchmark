@@ -11,6 +11,7 @@ import {
 } from "../db/associated.js";
 import { getDb } from "../db/connection.js";
 import {
+	listEvaluationCatalog,
 	listEvaluationIndex,
 	loadEvaluationReport,
 } from "../db/evaluationViews.js";
@@ -25,6 +26,13 @@ export function registerEvaluationRoutes(app: Hono): void {
 	app.get("/api/evaluations", async (c) => {
 		try {
 			return c.json(await listEvaluationIndex());
+		} catch (error) {
+			return unavailable(c, error);
+		}
+	});
+	app.get("/api/evaluations/list", async (c) => {
+		try {
+			return c.json(await listEvaluationCatalog());
 		} catch (error) {
 			return unavailable(c, error);
 		}

@@ -25,6 +25,47 @@ export interface EvaluationIndex {
 	scenarios: EvaluationIndexScenario[];
 }
 
+/**
+ * List status for one evaluation model.
+ * `complete` is shown as "completed".
+ */
+export const evaluationListStatuses = [
+	"complete",
+	"partial",
+	"unstarted",
+] as const;
+
+export type EvaluationListStatus = (typeof evaluationListStatuses)[number];
+
+export interface EvaluationListPair {
+	provider: string;
+	model: string;
+}
+
+/** One stored score table on an active scenario. */
+export interface EvaluationListItem {
+	id: string;
+	scenario: string;
+	name: string;
+	description: string;
+	category: string;
+	provider: string;
+	model: string;
+	status: EvaluationListStatus;
+	/** Active models with a result that are named on the table or in evaluated_keys. */
+	scoredModels: number;
+	/** Active models that have a result for this scenario. */
+	answeredModels: number;
+	topScore: number | null;
+	/** ISO time the score table was stored. */
+	evaluated: string;
+}
+
+export interface EvaluationList {
+	pairs: EvaluationListPair[];
+	rows: EvaluationListItem[];
+}
+
 export interface EvaluationScoreView {
 	key: string;
 	displayName: string;

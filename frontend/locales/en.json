@@ -222,6 +222,33 @@
 		"evaluations": {
 			"title": "Evaluations",
 			"description": "Read stored evaluations, model score rankings, and full judge conversations.",
+			"listDescription": "Browse, search, and manage stored evaluations.",
+			"listCount": "There are {{count}} evaluations.",
+			"listCountOne": "There is 1 evaluation.",
+			"listSearch": "Search evaluations",
+			"listSearchPlaceholder": "Search evaluations...",
+			"listCategories": "Categories",
+			"listNoCategories": "No categories",
+			"listNoMatch": "No evaluations match.",
+			"listModels": "{{count}}/{{total}}",
+			"listPin": "Pin {{name}}",
+			"listUnpin": "Unpin {{name}}",
+			"listOpen": "Open details",
+			"listOpenNamed": "Open details for {{name}}",
+			"listColumns": {
+				"scenario": "Scenario",
+				"status": "Status",
+				"models": "Models",
+				"topScore": "Top score",
+				"evaluated": "Evaluated",
+				"pin": "Pin",
+				"details": "Details"
+			},
+			"listStatus": {
+				"complete": "completed",
+				"partial": "partial",
+				"unstarted": "unstarted"
+			},
 			"scenario": "Scenario",
 			"evaluationModel": "Evaluation model",
 			"pin": "Pin",

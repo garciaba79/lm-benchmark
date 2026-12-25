@@ -131,20 +131,6 @@ export const EvaluationsPage = () => {
 		setSelected(readEvaluationSelection(key));
 	}, [routed, scenarioId, provider, model]);
 
-	useEffect(() => {
-		if (routed || !index?.newest) {
-			return;
-		}
-		navigate(
-			evaluationPath(
-				index.newest.scenarioId,
-				index.newest.provider,
-				index.newest.model,
-			),
-			{ replace: true },
-		);
-	}, [routed, index, navigate]);
-
 	useLayoutEffect(() => {
 		const main = evaluationScroller();
 		if (main) {

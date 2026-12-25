@@ -9,6 +9,7 @@ import { Shell } from "./components/Shell.tsx";
 import { BenchmarkFrame } from "./views/benchmark/BenchmarkFrame.tsx";
 import { EvaluateFrame } from "./views/evaluate/EvaluateFrame.tsx";
 import { ConversationPage } from "./views/evaluations/ConversationPage.tsx";
+import { EvaluationsListPage } from "./views/evaluations/EvaluationsListPage.tsx";
 import { EvaluationsPage } from "./views/evaluations/EvaluationsPage.tsx";
 import { InferencePage } from "./views/inference/InferencePage.tsx";
 import { ModelDetailPage } from "./views/models/ModelDetailPage.tsx";
@@ -78,7 +79,7 @@ const router = createBrowserRouter([
 				path: "evaluate/scenarios/:id",
 				element: <ScenarioRouteRedirect />,
 			},
-			{ path: "evaluations", element: <EvaluationsPage /> },
+			{ path: "evaluations", element: <EvaluationsListPage /> },
 			{
 				path: "evaluations/:scenarioId/:provider/:model/conversation",
 				element: <ConversationPage />,

@@ -102,6 +102,8 @@ An empty selection means every scenario that is not marked for deletion, and eve
 
 Each evaluation model has its own evaluation and score table per scenario. The provider can be a cloud provider or LM Studio.
 
+The Evaluations list is one row per stored score table for the selected evaluation model. Inactive scenarios are left out, and a scenario with no score table for that pair is left out. Status is completed, partial, or unstarted for the active models that have a result for that scenario. A model counts when its key is on that score table or in `evaluated_keys`. Models is that count over the number of active models that answered. When none have a result, the status is unstarted. Top score is the highest correctness on the table.
+
 The shell default is Run. `--force` is Update.
 
 ### Inference

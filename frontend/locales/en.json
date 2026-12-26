@@ -288,6 +288,8 @@
 			"listUnavailable": "The evaluation list is unavailable.",
 			"noEvaluations": "No evaluations are stored.",
 			"empty": "No evaluation is stored for this scenario and model.",
+			"overviewTab": "Overview",
+			"scoresTab": "Scores",
 			"summary": "Summary",
 			"takeaways": "Key Takeaways",
 			"practical": "Practical Notes",

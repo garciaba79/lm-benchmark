@@ -32,20 +32,28 @@ import { useRunningJob } from "../../hooks/useRunningJob.ts";
 import { BenchmarkDialog } from "../benchmark/BenchmarkDialog.tsx";
 import classes from "./evaluations.module.css";
 import {
+	type EvaluationDetailTab,
 	readEvaluationQuery,
 	readEvaluationScroll,
 	readEvaluationSelection,
+	readEvaluationSort,
+	readEvaluationTab,
 	reportSelectionKey,
 	writeEvaluationQuery,
 	writeEvaluationScroll,
 	writeEvaluationSelection,
+	writeEvaluationSort,
+	writeEvaluationTab,
 } from "./evaluationsState.ts";
 import {
 	filterScoreRows,
 	formatEvaluatedDate,
 	formatScore,
 	formatTotalTime,
+	isScoreSortColumn,
+	type ScoreSortColumn,
 	scorePeaks,
+	sortScoreRows,
 	toggleScoreKey,
 } from "./formatReport.ts";
 import { ScoreFooter, ScoreHeading, ScoreTable } from "./ScoreTable.tsx";
@@ -65,7 +73,14 @@ export const EvaluationsPage = () => {
 	const [report, setReport] = useState<EvaluationReport | null>(null);
 	const [reportMissing, setReportMissing] = useState(false);
 	const [query, setQuery] = useState(readEvaluationQuery);
+	const [sortColumn, setSortColumn] = useState<ScoreSortColumn | null>(
+		() => readEvaluationSort().column,
+	);
+	const [sortDirection, setSortDirection] = useState(
+		() => readEvaluationSort().direction,
+	);
 	const [selected, setSelected] = useState<string[]>([]);
+	const [tab, setTab] = useState<EvaluationDetailTab>(readEvaluationTab);
 	const [confirm, setConfirm] = useState<"one" | "all" | null>(null);
 
 	useEffect(() => {
@@ -123,19 +138,6 @@ export const EvaluationsPage = () => {
 		setSelected(readEvaluationSelection(key));
 	}, [routed, scenarioId, provider, model]);
 
-	useLayoutEffect(() => {
-		const main = evaluationScroller();
-		if (main) {
-			main.scrollTop = readEvaluationScroll();
-		}
-		return () => {
-			const current = evaluationScroller();
-			if (current) {
-				writeEvaluationScroll(current.scrollTop);
-			}
-		};
-	}, []);
-
 	const scenario = index?.scenarios.find((item) => item.id === scenarioId);
 	const activeReport =
 		report &&
@@ -146,6 +148,50 @@ export const EvaluationsPage = () => {
 			: null;
 	const businessKey = activeReport?.scenario ?? scenario?.scenario ?? "";
 	const displayName = activeReport?.name || scenario?.name || "";
+	const hasReport = activeReport !== null;
+
+	useLayoutEffect(() => {
+		if (!hasReport || tab !== "overview") {
+			return;
+		}
+		const body = evaluationScroller();
+		if (!body) {
+			return;
+		}
+		body.scrollTop = readEvaluationScroll();
+		const update = (): void => {
+			const overflowing = body.scrollHeight > body.clientHeight + 1;
+			const atBottom =
+				body.scrollTop + body.clientHeight >= body.scrollHeight - 1;
+			body.classList.toggle(classes.bodyFading, body.scrollTop > 0);
+			body.classList.toggle(classes.bodyFadingBottom, overflowing && !atBottom);
+		};
+		update();
+		body.addEventListener("scroll", update, { passive: true });
+		const observer = new ResizeObserver(update);
+		observer.observe(body);
+		const overview = body.querySelector("[data-evaluation-overview]");
+		if (overview instanceof HTMLElement) {
+			observer.observe(overview);
+		}
+		return () => {
+			body.removeEventListener("scroll", update);
+			observer.disconnect();
+			body.classList.remove(classes.bodyFading, classes.bodyFadingBottom);
+		};
+	}, [hasReport, tab]);
+
+	useLayoutEffect(() => {
+		return () => {
+			if (readEvaluationTab() !== "overview") {
+				return;
+			}
+			const body = evaluationScroller();
+			if (body) {
+				writeEvaluationScroll(body.scrollTop);
+			}
+		};
+	}, []);
 	const reports = useMemo(() => {
 		if (!index || !provider || !model) {
 			return [];
@@ -158,7 +204,10 @@ export const EvaluationsPage = () => {
 	}, [index, provider, model]);
 	const reportIndex = reports.findIndex((item) => item.id === scenarioId);
 	const blocked = running || dataReady !== true;
-	const rows = activeReport ? filterScoreRows(activeReport.rows, query) : [];
+	const filtered = activeReport
+		? filterScoreRows(activeReport.rows, query)
+		: [];
+	const rows = sortScoreRows(filtered, sortColumn, sortDirection);
 	const peaks = scorePeaks(activeReport?.rows ?? []);
 	const selection = new Set(selected);
 	const pinAllowed =
@@ -194,6 +243,21 @@ export const EvaluationsPage = () => {
 	const handleQuery = (value: string): void => {
 		setQuery(value);
 		writeEvaluationQuery(value);
+	};
+
+	const handleSort = (column: ScoreSortColumn): void => {
+		if (!isScoreSortColumn(column)) {
+			return;
+		}
+		if (column === sortColumn) {
+			const nextDirection = sortDirection === "asc" ? "desc" : "asc";
+			setSortDirection(nextDirection);
+			writeEvaluationSort(column, nextDirection);
+			return;
+		}
+		setSortColumn(column);
+		setSortDirection("asc");
+		writeEvaluationSort(column, "asc");
 	};
 
 	const handleToggle = (key: string, additive: boolean): void => {
@@ -300,6 +364,28 @@ export const EvaluationsPage = () => {
 		pins.pin();
 	};
 
+	const handleTab = (nextTab: EvaluationDetailTab): void => {
+		if (nextTab === tab) {
+			return;
+		}
+		if (tab === "overview") {
+			const body = evaluationScroller();
+			if (body) {
+				writeEvaluationScroll(body.scrollTop);
+			}
+		}
+		setTab(nextTab);
+		writeEvaluationTab(nextTab);
+	};
+
+	const handleOverviewTab = (): void => {
+		handleTab("overview");
+	};
+
+	const handleScoresTab = (): void => {
+		handleTab("scores");
+	};
+
 	const modelLabel = evaluationChoiceLabel(
 		activeReport?.provider || provider,
 		activeReport?.model || model,
@@ -323,10 +409,10 @@ export const EvaluationsPage = () => {
 
 	return (
 		<div className={classes.page}>
-			<div className={classes.top}>
+			<header className={classes.header}>
 				{displayName ? (
 					<div>
-						<header className={classes.detailHeader}>
+						<div className={classes.detailHeader}>
 							<div>
 								<h1 className={classes.title}>{displayName}</h1>
 								{businessKey ? (
@@ -355,7 +441,7 @@ export const EvaluationsPage = () => {
 									{t("pages.evaluations.deleteAll")}
 								</button>
 							</div>
-						</header>
+						</div>
 						<div className={classes.detailActions}>
 							<button
 								type="button"
@@ -422,142 +508,199 @@ export const EvaluationsPage = () => {
 								/>
 							</button>
 						</div>
+						{activeReport ? (
+							<div
+								className={classes.tabs}
+								role="tablist"
+								aria-label={t("pages.evaluations.title")}
+							>
+								<button
+									type="button"
+									role="tab"
+									id="evaluation-tab-overview"
+									className={classes.tab}
+									aria-selected={tab === "overview"}
+									aria-controls="evaluation-panel-overview"
+									onClick={handleOverviewTab}
+								>
+									{t("pages.evaluations.overviewTab")}
+								</button>
+								<button
+									type="button"
+									role="tab"
+									id="evaluation-tab-scores"
+									className={classes.tab}
+									aria-selected={tab === "scores"}
+									aria-controls="evaluation-panel-scores"
+									onClick={handleScoresTab}
+								>
+									{t("pages.evaluations.scoresTab")}
+								</button>
+							</div>
+						) : null}
 					</div>
 				) : null}
-				{activeReport ? (
-					<>
-						<article
-							className={classes.overview}
-							aria-label={t("pages.evaluations.summary")}
-						>
-							<section>
-								<h2 className={classes.sectionTitle}>
-									{t("pages.evaluations.summary")}
-								</h2>
-								{activeReport.summary ? (
-									<Reading text={activeReport.summary} />
+			</header>
+			<div
+				className={
+					tab === "scores"
+						? `${classes.body} ${classes.bodyScores}`
+						: classes.body
+				}
+				data-evaluation-scroll=""
+			>
+				{tab === "overview" ? (
+					<div className={classes.bodyFade} aria-hidden="true" />
+				) : null}
+				{activeReport && tab === "overview" ? (
+					<article
+						className={classes.overview}
+						id="evaluation-panel-overview"
+						role="tabpanel"
+						aria-labelledby="evaluation-tab-overview"
+						data-evaluation-overview=""
+					>
+						<section>
+							<h2 className={classes.sectionTitle}>
+								{t("pages.evaluations.summary")}
+							</h2>
+							{activeReport.summary ? (
+								<Reading text={activeReport.summary} />
+							) : null}
+						</section>
+						<div className={classes.stats}>
+							<Stat
+								label={t("pages.evaluations.modelsEvaluated")}
+								value={`${activeReport.stats.scoredModels} / ${activeReport.stats.answeredModels}`}
+							/>
+							<Stat
+								label={t("pages.evaluations.topScore")}
+								value={
+									activeReport.stats.topCorrectness === null
+										? "—"
+										: `${formatScore(activeReport.stats.topCorrectness)} (${activeReport.stats.topName})`
+								}
+							/>
+							<Stat
+								label={t("pages.evaluations.fastest")}
+								value={
+									activeReport.stats.fastestTps === null
+										? "—"
+										: `${formatScore(activeReport.stats.fastestTps)} t/s (${activeReport.stats.fastestName})`
+								}
+							/>
+							<Stat
+								label={t("pages.evaluations.totalTime")}
+								value={formatTotalTime(activeReport.stats.totalSeconds)}
+							/>
+							<Stat
+								label={t("pages.evaluations.evaluated")}
+								value={formatEvaluatedDate(activeReport.stats.evaluated)}
+							/>
+							<HelpPopover
+								label={t("pages.evaluations.statsLabel")}
+								title={t("pages.evaluations.statsTitle")}
+								align="end"
+								variant="stats"
+							>
+								<ul className={help.list}>
+									<HelpLine
+										label={t("pages.evaluations.modelsEvaluated")}
+										text={t("pages.evaluations.statsHelp.models")}
+									/>
+									<HelpLine
+										label={t("pages.evaluations.topScore")}
+										text={t("pages.evaluations.statsHelp.top")}
+									/>
+									<HelpLine
+										label={t("pages.evaluations.fastest")}
+										text={t("pages.evaluations.statsHelp.fastest")}
+									/>
+									<HelpLine
+										label={t("pages.evaluations.totalTime")}
+										text={t("pages.evaluations.statsHelp.time")}
+									/>
+									<HelpLine
+										label={t("pages.evaluations.evaluated")}
+										text={t("pages.evaluations.statsHelp.evaluated")}
+									/>
+								</ul>
+							</HelpPopover>
+						</div>
+						{activeReport.takeaways.length > 0 ||
+						activeReport.practical.length > 0 ? (
+							<div className={classes.grid}>
+								{activeReport.takeaways.length > 0 ? (
+									<section>
+										<h2 className={classes.blockTitle}>
+											{t("pages.evaluations.takeaways")}
+										</h2>
+										<ul className={classes.list}>
+											{activeReport.takeaways.map((item) => (
+												<li key={item}>
+													<Reading text={item} />
+												</li>
+											))}
+										</ul>
+									</section>
 								) : null}
-							</section>
-							<div className={classes.stats}>
-								<Stat
-									label={t("pages.evaluations.modelsEvaluated")}
-									value={`${activeReport.stats.scoredModels} / ${activeReport.stats.answeredModels}`}
-								/>
-								<Stat
-									label={t("pages.evaluations.topScore")}
-									value={
-										activeReport.stats.topCorrectness === null
-											? "—"
-											: `${formatScore(activeReport.stats.topCorrectness)} (${activeReport.stats.topName})`
-									}
-								/>
-								<Stat
-									label={t("pages.evaluations.fastest")}
-									value={
-										activeReport.stats.fastestTps === null
-											? "—"
-											: `${formatScore(activeReport.stats.fastestTps)} t/s (${activeReport.stats.fastestName})`
-									}
-								/>
-								<Stat
-									label={t("pages.evaluations.totalTime")}
-									value={formatTotalTime(activeReport.stats.totalSeconds)}
-								/>
-								<Stat
-									label={t("pages.evaluations.evaluated")}
-									value={formatEvaluatedDate(activeReport.stats.evaluated)}
-								/>
-								<HelpPopover
-									label={t("pages.evaluations.statsLabel")}
-									title={t("pages.evaluations.statsTitle")}
-									align="end"
-									variant="stats"
-								>
-									<ul className={help.list}>
-										<HelpLine
-											label={t("pages.evaluations.modelsEvaluated")}
-											text={t("pages.evaluations.statsHelp.models")}
-										/>
-										<HelpLine
-											label={t("pages.evaluations.topScore")}
-											text={t("pages.evaluations.statsHelp.top")}
-										/>
-										<HelpLine
-											label={t("pages.evaluations.fastest")}
-											text={t("pages.evaluations.statsHelp.fastest")}
-										/>
-										<HelpLine
-											label={t("pages.evaluations.totalTime")}
-											text={t("pages.evaluations.statsHelp.time")}
-										/>
-										<HelpLine
-											label={t("pages.evaluations.evaluated")}
-											text={t("pages.evaluations.statsHelp.evaluated")}
-										/>
-									</ul>
-								</HelpPopover>
+								{activeReport.practical.length > 0 ? (
+									<section>
+										<h2 className={classes.blockTitle}>
+											{t("pages.evaluations.practical")}
+										</h2>
+										<ul className={classes.list}>
+											{activeReport.practical.map((item) => (
+												<li key={item}>
+													<Reading text={item} />
+												</li>
+											))}
+										</ul>
+									</section>
+								) : null}
 							</div>
-							{activeReport.takeaways.length > 0 ||
-							activeReport.practical.length > 0 ? (
-								<div className={classes.grid}>
-									{activeReport.takeaways.length > 0 ? (
-										<section>
-											<h2 className={classes.blockTitle}>
-												{t("pages.evaluations.takeaways")}
-											</h2>
-											<ul className={classes.list}>
-												{activeReport.takeaways.map((item) => (
-													<li key={item}>
-														<Reading text={item} />
-													</li>
-												))}
-											</ul>
-										</section>
-									) : null}
-									{activeReport.practical.length > 0 ? (
-										<section>
-											<h2 className={classes.blockTitle}>
-												{t("pages.evaluations.practical")}
-											</h2>
-											<ul className={classes.list}>
-												{activeReport.practical.map((item) => (
-													<li key={item}>
-														<Reading text={item} />
-													</li>
-												))}
-											</ul>
-										</section>
-									) : null}
-								</div>
-							) : null}
-							{activeReport.notes.length > 0 ? (
-								<section className={classes.notes}>
-									<h2 className={classes.blockTitle}>
-										{t("pages.evaluations.notes")}
-									</h2>
-									<ul className={classes.list}>
-										{activeReport.notes.map((item) => (
-											<li key={item}>
-												<Reading text={item} />
-											</li>
-										))}
-									</ul>
-								</section>
-							) : null}
-						</article>
+						) : null}
+						{activeReport.notes.length > 0 ? (
+							<section className={classes.notes}>
+								<h2 className={classes.blockTitle}>
+									{t("pages.evaluations.notes")}
+								</h2>
+								<ul className={classes.list}>
+									{activeReport.notes.map((item) => (
+										<li key={item}>
+											<Reading text={item} />
+										</li>
+									))}
+								</ul>
+							</section>
+						) : null}
+					</article>
+				) : null}
+				{tab === "overview" ? (
+					<div className={classes.bodyFadeBottom} aria-hidden="true" />
+				) : null}
+				{activeReport && tab === "scores" ? (
+					<div
+						className={classes.scoreBlock}
+						id="evaluation-panel-scores"
+						role="tabpanel"
+						aria-labelledby="evaluation-tab-scores"
+						data-evaluation-scores=""
+					>
 						<ScoreHeading query={query} onQuery={handleQuery} />
-					</>
+						<ScoreTable
+							scenarioId={activeReport.id}
+							rows={rows}
+							peaks={peaks}
+							selected={selection}
+							sortColumn={sortColumn}
+							sortDirection={sortDirection}
+							onSort={handleSort}
+							onToggle={handleToggle}
+						/>
+					</div>
 				) : null}
 			</div>
-			{activeReport ? (
-				<ScoreTable
-					scenarioId={activeReport.id}
-					rows={rows}
-					peaks={peaks}
-					selected={selection}
-					onToggle={handleToggle}
-				/>
-			) : null}
 			{activeReport ? (
 				<ScoreFooter
 					shown={rows.length}
@@ -607,11 +750,11 @@ const Reading = ({ text }: { text: string }) => {
 };
 
 const evaluationScroller = (): HTMLElement | null => {
-	const main = document.querySelector("main");
-	if (!(main instanceof HTMLElement)) {
+	const body = document.querySelector("[data-evaluation-scroll]");
+	if (!(body instanceof HTMLElement)) {
 		return null;
 	}
-	return main;
+	return body;
 };
 
 const Stat = ({ label, value }: { label: string; value: string }) => {

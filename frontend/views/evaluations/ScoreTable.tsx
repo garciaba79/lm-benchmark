@@ -16,8 +16,11 @@ import classes from "./evaluations.module.css";
 import {
 	formatScore,
 	isPeak,
+	isScoreSortColumn,
 	type ScoreField,
 	type ScorePeaks,
+	type ScoreSortColumn,
+	type ScoreSortDirection,
 } from "./formatReport.ts";
 
 interface ScoreHeadingProps {
@@ -30,6 +33,9 @@ interface ScoreTableProps {
 	rows: EvaluationScoreView[];
 	peaks: ScorePeaks;
 	selected: ReadonlySet<string>;
+	sortColumn: ScoreSortColumn | null;
+	sortDirection: ScoreSortDirection;
+	onSort: (column: ScoreSortColumn) => void;
 	onToggle: (key: string, additive: boolean) => void;
 }
 
@@ -155,6 +161,9 @@ export const ScoreTable = ({
 	rows,
 	peaks,
 	selected,
+	sortColumn,
+	sortDirection,
+	onSort,
 	onToggle,
 }: ScoreTableProps) => {
 	const { t } = useTranslation();
@@ -162,15 +171,26 @@ export const ScoreTable = ({
 		return scoreColumns(t, scenarioId, peaks);
 	}, [t, scenarioId, peaks]);
 
+	const handleSort = (columnId: string): void => {
+		if (!isScoreSortColumn(columnId)) {
+			return;
+		}
+		onSort(columnId);
+	};
+
 	return (
 		<div className={classes.tableSlot}>
 			<List
+				className={classes.scoreList}
 				rows={rows}
 				columns={columns}
 				rowId={(row) => row.key}
 				title={t("pages.evaluations.modelScores")}
 				selection="multiple"
 				selectedIds={selected}
+				sortColumn={sortColumn}
+				sortDirection={sortDirection}
+				onSort={handleSort}
 				onSelect={(event) => {
 					onToggle(event.row.key, event.additive);
 				}}
@@ -192,7 +212,6 @@ const scoreColumns = (
 			width: 280,
 			align: "left",
 			verticalAlign: "top",
-			sortable: false,
 			render: (row) => (
 				<>
 					<div className={listMarks.name}>{row.displayName}</div>
@@ -210,7 +229,6 @@ const scoreColumns = (
 			hint: column.title,
 			width: column.width,
 			align: "right",
-			sortable: false,
 			render: (row) => {
 				const value = row[column.field];
 				const mark = isPeak(peaks, column.field, value)
@@ -225,7 +243,6 @@ const scoreColumns = (
 		title: t("pages.evaluations.columns.notes"),
 		align: "left",
 		verticalAlign: "top",
-		sortable: false,
 		render: (row) => (
 			<div className={classes.assessment}>
 				<NoteLine label={t("pages.evaluations.pros")} text={row.pros} />

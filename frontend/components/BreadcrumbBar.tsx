@@ -10,14 +10,14 @@ import classes from "./BreadcrumbBar.module.css";
 const crumbText = (
 	labelKey: string,
 	isCurrent: boolean,
-	isModelDetail: boolean,
+	useCrumbLabel: boolean,
 	crumbLabel: string | null,
 	translate: (key: string) => string,
 ): string => {
 	if (crumbLabel && labelKey === "pages.scenario.title") {
 		return crumbLabel;
 	}
-	if (isCurrent && isModelDetail && crumbLabel) {
+	if (isCurrent && useCrumbLabel && crumbLabel) {
 		return crumbLabel;
 	}
 	return translate(labelKey);
@@ -32,6 +32,12 @@ export const BreadcrumbBar = () => {
 	const lastIndex = crumbs.length - 1;
 	const onModelsDetail = Boolean(
 		matchPath({ path: "/models/:id", end: true }, pathname),
+	);
+	const onEvaluationDetail = Boolean(
+		matchPath(
+			{ path: "/evaluations/:scenarioId/:provider/:model", end: true },
+			pathname,
+		),
 	);
 	const conversation = matchPath(
 		{
@@ -66,6 +72,13 @@ export const BreadcrumbBar = () => {
 		}
 		navigate(scenarioBack, { replace: true });
 	};
+	const handleEvaluationBack = (): void => {
+		if (historyIndex() > 0) {
+			navigate(-1);
+			return;
+		}
+		navigate("/evaluations", { replace: true });
+	};
 
 	return (
 		<header className={classes.bar}>
@@ -77,7 +90,7 @@ export const BreadcrumbBar = () => {
 						const label = crumbText(
 							crumb.labelKey,
 							isCurrent,
-							onModelsDetail,
+							onModelsDetail || onEvaluationDetail,
 							crumbLabel,
 							t,
 						);
@@ -112,6 +125,16 @@ export const BreadcrumbBar = () => {
 					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
 					{t("pages.models.back")}
 				</Link>
+			) : null}
+			{onEvaluationDetail ? (
+				<button
+					type="button"
+					className={classes.back}
+					onClick={handleEvaluationBack}
+				>
+					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
+					{t("pages.evaluations.detailBack")}
+				</button>
 			) : null}
 			{conversationBack ? (
 				<Link className={classes.back} to={conversationBack}>

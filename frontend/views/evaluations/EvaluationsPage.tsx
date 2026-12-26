@@ -19,38 +19,41 @@ import {
 	loadEvaluationReport,
 } from "../../code/evaluationApi.ts";
 import {
-	choiceValue,
 	conversationPath,
-	defaultEvaluationChoice,
 	evaluationChoiceLabel,
 	evaluationPath,
-	parseChoiceValue,
-	savedEvaluationChoices,
 } from "../../code/evaluationChoices.ts";
+import { usePageChrome } from "../../code/pageChrome.tsx";
 import help from "../../components/HelpPopover.module.css";
 import { HelpPopover } from "../../components/HelpPopover.tsx";
-import { PinBar } from "../../components/PinBar.tsx";
 import { useDataReady } from "../../hooks/useDataReady.ts";
 import { usePins } from "../../hooks/usePins.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
-import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { BenchmarkDialog } from "../benchmark/BenchmarkDialog.tsx";
 import classes from "./evaluations.module.css";
 import {
+	type EvaluationDetailTab,
 	readEvaluationQuery,
 	readEvaluationScroll,
 	readEvaluationSelection,
+	readEvaluationSort,
+	readEvaluationTab,
 	reportSelectionKey,
 	writeEvaluationQuery,
 	writeEvaluationScroll,
 	writeEvaluationSelection,
+	writeEvaluationSort,
+	writeEvaluationTab,
 } from "./evaluationsState.ts";
 import {
 	filterScoreRows,
 	formatEvaluatedDate,
 	formatScore,
 	formatTotalTime,
+	isScoreSortColumn,
+	type ScoreSortColumn,
 	scorePeaks,
+	sortScoreRows,
 	toggleScoreKey,
 } from "./formatReport.ts";
 import { ScoreFooter, ScoreHeading, ScoreTable } from "./ScoreTable.tsx";
@@ -59,24 +62,29 @@ export const EvaluationsPage = () => {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const params = useParams();
+	const { setCrumbLabel } = usePageChrome();
 	const scenarioId = params.scenarioId ?? "";
 	const provider = params.provider ?? "";
 	const model = params.model ?? "";
 	const routed = Boolean(scenarioId && provider && model);
-	const { status } = useSettingsStatus();
 	const running = useRunningJob();
 	const dataReady = useDataReady(false);
 	const [index, setIndex] = useState<EvaluationIndex | null>(null);
-	const [indexError, setIndexError] = useState(false);
 	const [report, setReport] = useState<EvaluationReport | null>(null);
 	const [reportMissing, setReportMissing] = useState(false);
 	const [query, setQuery] = useState(readEvaluationQuery);
+	const [sortColumn, setSortColumn] = useState<ScoreSortColumn | null>(
+		() => readEvaluationSort().column,
+	);
+	const [sortDirection, setSortDirection] = useState(
+		() => readEvaluationSort().direction,
+	);
 	const [selected, setSelected] = useState<string[]>([]);
+	const [tab, setTab] = useState<EvaluationDetailTab>(readEvaluationTab);
 	const [confirm, setConfirm] = useState<"one" | "all" | null>(null);
 
 	useEffect(() => {
 		let active = true;
-		setIndexError(false);
 		void loadEvaluationIndex()
 			.then((next) => {
 				if (active) {
@@ -88,7 +96,6 @@ export const EvaluationsPage = () => {
 					return;
 				}
 				setIndex(null);
-				setIndexError(true);
 			});
 		return () => {
 			active = false;
@@ -131,23 +138,60 @@ export const EvaluationsPage = () => {
 		setSelected(readEvaluationSelection(key));
 	}, [routed, scenarioId, provider, model]);
 
+	const scenario = index?.scenarios.find((item) => item.id === scenarioId);
+	const activeReport =
+		report &&
+		report.id === scenarioId &&
+		report.provider === provider &&
+		report.model === model
+			? report
+			: null;
+	const businessKey = activeReport?.scenario ?? scenario?.scenario ?? "";
+	const displayName = activeReport?.name || scenario?.name || "";
+	const hasReport = activeReport !== null;
+
 	useLayoutEffect(() => {
-		const main = evaluationScroller();
-		if (main) {
-			main.scrollTop = readEvaluationScroll();
+		if (!hasReport || tab !== "overview") {
+			return;
+		}
+		const body = evaluationScroller();
+		if (!body) {
+			return;
+		}
+		body.scrollTop = readEvaluationScroll();
+		const update = (): void => {
+			const overflowing = body.scrollHeight > body.clientHeight + 1;
+			const atBottom =
+				body.scrollTop + body.clientHeight >= body.scrollHeight - 1;
+			body.classList.toggle(classes.bodyFading, body.scrollTop > 0);
+			body.classList.toggle(classes.bodyFadingBottom, overflowing && !atBottom);
+		};
+		update();
+		body.addEventListener("scroll", update, { passive: true });
+		const observer = new ResizeObserver(update);
+		observer.observe(body);
+		const overview = body.querySelector("[data-evaluation-overview]");
+		if (overview instanceof HTMLElement) {
+			observer.observe(overview);
 		}
 		return () => {
-			const current = evaluationScroller();
-			if (current) {
-				writeEvaluationScroll(current.scrollTop);
+			body.removeEventListener("scroll", update);
+			observer.disconnect();
+			body.classList.remove(classes.bodyFading, classes.bodyFadingBottom);
+		};
+	}, [hasReport, tab]);
+
+	useLayoutEffect(() => {
+		return () => {
+			if (readEvaluationTab() !== "overview") {
+				return;
+			}
+			const body = evaluationScroller();
+			if (body) {
+				writeEvaluationScroll(body.scrollTop);
 			}
 		};
 	}, []);
-
-	const choices = savedEvaluationChoices(status);
-	const scenario = index?.scenarios.find((item) => item.id === scenarioId);
-	const businessKey = report?.scenario ?? scenario?.scenario ?? "";
-	const modelOptions = modelOptionList(choices, provider, model);
 	const reports = useMemo(() => {
 		if (!index || !provider || !model) {
 			return [];
@@ -160,18 +204,29 @@ export const EvaluationsPage = () => {
 	}, [index, provider, model]);
 	const reportIndex = reports.findIndex((item) => item.id === scenarioId);
 	const blocked = running || dataReady !== true;
-	const rows = report ? filterScoreRows(report.rows, query) : [];
-	const peaks = scorePeaks(report?.rows ?? []);
+	const filtered = activeReport
+		? filterScoreRows(activeReport.rows, query)
+		: [];
+	const rows = sortScoreRows(filtered, sortColumn, sortDirection);
+	const peaks = scorePeaks(activeReport?.rows ?? []);
 	const selection = new Set(selected);
+	const pinAllowed =
+		Boolean(businessKey) && !blocked && (index === null || Boolean(scenario));
+
+	useEffect(() => {
+		setCrumbLabel(displayName || null);
+		return () => {
+			setCrumbLabel(null);
+		};
+	}, [displayName, setCrumbLabel]);
 
 	const reloadIndex = async (): Promise<EvaluationIndex | null> => {
 		try {
 			const next = await loadEvaluationIndex();
 			setIndex(next);
-			setIndexError(false);
 			return next;
 		} catch (error) {
-			setIndexError(true);
+			setIndex(null);
 			reportConsoleError(error);
 			return null;
 		}
@@ -182,44 +237,27 @@ export const EvaluationsPage = () => {
 		nextProvider: string,
 		nextModel: string,
 	): void => {
-		navigate(evaluationPath(id, nextProvider, nextModel));
-	};
-
-	const handleScenario = (id: string): void => {
-		const next = index?.scenarios.find((item) => item.id === id);
-		if (!next) {
-			return;
-		}
-		const same = next.pairs.find(
-			(pair) => pair.provider === provider && pair.model === model,
-		);
-		if (same) {
-			openReport(next.id, same.provider, same.model);
-			return;
-		}
-		const preferred = defaultEvaluationChoice(choices, status);
-		const saved = next.pairs.find(
-			(pair) =>
-				pair.provider === preferred?.provider && pair.model === preferred.model,
-		);
-		const pair = saved ?? next.pairs[0];
-		if (!pair) {
-			return;
-		}
-		openReport(next.id, pair.provider, pair.model);
-	};
-
-	const handleModel = (value: string): void => {
-		const parsed = parseChoiceValue(value);
-		if (!parsed || !scenarioId) {
-			return;
-		}
-		openReport(scenarioId, parsed.provider, parsed.model);
+		navigate(evaluationPath(id, nextProvider, nextModel), { replace: true });
 	};
 
 	const handleQuery = (value: string): void => {
 		setQuery(value);
 		writeEvaluationQuery(value);
+	};
+
+	const handleSort = (column: ScoreSortColumn): void => {
+		if (!isScoreSortColumn(column)) {
+			return;
+		}
+		if (column === sortColumn) {
+			const nextDirection = sortDirection === "asc" ? "desc" : "asc";
+			setSortDirection(nextDirection);
+			writeEvaluationSort(column, nextDirection);
+			return;
+		}
+		setSortColumn(column);
+		setSortDirection("asc");
+		writeEvaluationSort(column, "asc");
 	};
 
 	const handleToggle = (key: string, additive: boolean): void => {
@@ -287,7 +325,7 @@ export const EvaluationsPage = () => {
 			if (!match || !ref.provider || !ref.model) {
 				return;
 			}
-			openReport(match.id, ref.provider, ref.model);
+			navigate(evaluationPath(match.id, ref.provider, ref.model));
 		},
 		exists: (ref) => {
 			if (!index) {
@@ -314,94 +352,78 @@ export const EvaluationsPage = () => {
 		},
 	});
 
+	const handlePin = (): void => {
+		const ref = currentRef();
+		if (!ref || !pinAllowed) {
+			return;
+		}
+		if (pins.pinned) {
+			pins.unpin(ref);
+			return;
+		}
+		pins.pin();
+	};
+
+	const handleTab = (nextTab: EvaluationDetailTab): void => {
+		if (nextTab === tab) {
+			return;
+		}
+		if (tab === "overview") {
+			const body = evaluationScroller();
+			if (body) {
+				writeEvaluationScroll(body.scrollTop);
+			}
+		}
+		setTab(nextTab);
+		writeEvaluationTab(nextTab);
+	};
+
+	const handleOverviewTab = (): void => {
+		handleTab("overview");
+	};
+
+	const handleScoresTab = (): void => {
+		handleTab("scores");
+	};
+
 	const modelLabel = evaluationChoiceLabel(
-		report?.provider || provider,
-		report?.model || model,
+		activeReport?.provider || provider,
+		activeReport?.model || model,
 	);
 	const previous = reportIndex > 0 ? reports[reportIndex - 1] : null;
 	const next =
 		reportIndex >= 0 && reportIndex < reports.length - 1
 			? reports[reportIndex + 1]
 			: null;
+	const pinClass = pins.pinned
+		? `${classes.secondary} ${classes.pinned}`
+		: classes.secondary;
+
+	if (reportMissing) {
+		return (
+			<div className={classes.page}>
+				<p className={classes.muted}>{t("pages.evaluations.empty")}</p>
+			</div>
+		);
+	}
 
 	return (
 		<div className={classes.page}>
-			<div className={classes.top}>
-				<div>
-					<h1 className={classes.title}>{t("pages.evaluations.title")}</h1>
-					<p className={classes.description}>
-						{t("pages.evaluations.description")}
-					</p>
-				</div>
-				<PinBar
-					pins={pins.pins}
-					ready={pins.ready}
-					onOpen={pins.openPin}
-					onUnpin={pins.unpin}
-					onClear={pins.clear}
-				/>
-				{indexError ? (
-					<p className={classes.muted}>
-						{t("pages.evaluations.listUnavailable")}
-					</p>
-				) : null}
-				{index && index.scenarios.length === 0 ? (
-					<p className={classes.muted}>
-						{t("pages.evaluations.noEvaluations")}
-					</p>
-				) : null}
-				{index && index.scenarios.length > 0 ? (
-					<div className={classes.selector}>
-						<div className={classes.selectorTop}>
-							<div className={classes.fieldRow}>
-								<label className={classes.field}>
-									<span className={classes.fieldLabel}>
-										{t("pages.evaluations.scenario")}
-									</span>
-									<select
-										className={classes.select}
-										value={scenarioId}
-										onChange={(event) => {
-											handleScenario(event.target.value);
-										}}
-									>
-										{index.scenarios.map((item) => (
-											<option key={item.id} value={item.id}>
-												{item.name} ({item.scenario})
-											</option>
-										))}
-									</select>
-								</label>
-								<label className={classes.field}>
-									<span className={classes.fieldLabel}>
-										{t("pages.evaluations.evaluationModel")}
-									</span>
-									<select
-										className={classes.select}
-										aria-label={t("pages.evaluations.evaluationModel")}
-										value={
-											provider && model ? choiceValue(provider, model) : ""
-										}
-										onChange={(event) => {
-											handleModel(event.target.value);
-										}}
-									>
-										{modelOptions.map((option) => (
-											<option
-												key={choiceValue(option.provider, option.model)}
-												value={choiceValue(option.provider, option.model)}
-											>
-												{option.label}
-											</option>
-										))}
-									</select>
-								</label>
+			<header className={classes.header}>
+				{displayName ? (
+					<div>
+						<div className={classes.detailHeader}>
+							<div>
+								<h1 className={classes.title}>{displayName}</h1>
+								{businessKey ? (
+									<p className={classes.scenarioKey}>{businessKey}</p>
+								) : null}
 							</div>
-							<div className={classes.actions}>
+							<div className={classes.headerActions}>
 								<button
 									type="button"
 									className={classes.danger}
-									disabled={blocked || !report}
+									disabled={blocked || !activeReport}
 									onClick={() => {
 										setConfirm("one");
 									}}
@@ -420,44 +442,10 @@ export const EvaluationsPage = () => {
 								</button>
 							</div>
 						</div>
-						<div className={classes.selectorBottom}>
+						<div className={classes.detailActions}>
 							<button
 								type="button"
 								className={classes.secondary}
-								disabled={!businessKey}
-								onClick={() => {
-									pins.pin();
-								}}
-							>
-								{t("pages.evaluations.pin")}
-								<Pin size={14} strokeWidth={1.65} aria-hidden />
-							</button>
-							{scenarioId ? (
-								<Link
-									className={classes.secondary}
-									to={`/scenarios/${encodeURIComponent(scenarioId)}`}
-								>
-									{t("pages.evaluations.viewScenario")}
-									<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
-								</Link>
-							) : null}
-							{report ? (
-								<Link
-									className={classes.secondary}
-									to={conversationPath(scenarioId, provider, model)}
-								>
-									{t("pages.evaluations.viewConversation")}
-									<MessageSquare size={14} strokeWidth={1.65} aria-hidden />
-								</Link>
-							) : (
-								<button type="button" className={classes.secondary} disabled>
-									{t("pages.evaluations.viewConversation")}
-									<MessageSquare size={14} strokeWidth={1.65} aria-hidden />
-								</button>
-							)}
-							<button
-								type="button"
-								className={`${classes.secondary} ${classes.previous}`}
 								disabled={!previous}
 								onClick={() => {
 									if (previous) {
@@ -481,95 +469,174 @@ export const EvaluationsPage = () => {
 								{t("pages.evaluations.next")}
 								<ChevronRight size={14} strokeWidth={1.65} aria-hidden />
 							</button>
+							{scenarioId ? (
+								<Link
+									className={classes.secondary}
+									to={`/scenarios/${encodeURIComponent(scenarioId)}`}
+								>
+									{t("pages.evaluations.viewScenario")}
+									<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
+								</Link>
+							) : null}
+							{activeReport ? (
+								<Link
+									className={classes.secondary}
+									to={conversationPath(scenarioId, provider, model)}
+								>
+									{t("pages.evaluations.viewConversation")}
+									<MessageSquare size={14} strokeWidth={1.65} aria-hidden />
+								</Link>
+							) : (
+								<button type="button" className={classes.secondary} disabled>
+									{t("pages.evaluations.viewConversation")}
+									<MessageSquare size={14} strokeWidth={1.65} aria-hidden />
+								</button>
+							)}
+							<button
+								type="button"
+								className={pinClass}
+								aria-pressed={pins.pinned}
+								disabled={!pinAllowed}
+								onClick={handlePin}
+							>
+								{t("pages.evaluations.pin")}
+								<Pin
+									className={classes.pinIcon}
+									size={14}
+									strokeWidth={1.65}
+									aria-hidden
+								/>
+							</button>
 						</div>
+						{activeReport ? (
+							<div
+								className={classes.tabs}
+								role="tablist"
+								aria-label={t("pages.evaluations.title")}
+							>
+								<button
+									type="button"
+									role="tab"
+									id="evaluation-tab-overview"
+									className={classes.tab}
+									aria-selected={tab === "overview"}
+									aria-controls="evaluation-panel-overview"
+									onClick={handleOverviewTab}
+								>
+									{t("pages.evaluations.overviewTab")}
+								</button>
+								<button
+									type="button"
+									role="tab"
+									id="evaluation-tab-scores"
+									className={classes.tab}
+									aria-selected={tab === "scores"}
+									aria-controls="evaluation-panel-scores"
+									onClick={handleScoresTab}
+								>
+									{t("pages.evaluations.scoresTab")}
+								</button>
+							</div>
+						) : null}
 					</div>
 				) : null}
-				{reportMissing ? (
-					<p className={classes.muted}>{t("pages.evaluations.empty")}</p>
+			</header>
+			<div
+				className={
+					tab === "scores"
+						? `${classes.body} ${classes.bodyScores}`
+						: classes.body
+				}
+				data-evaluation-scroll=""
+			>
+				{tab === "overview" ? (
+					<div className={classes.bodyFade} aria-hidden="true" />
 				) : null}
-				{report ? (
-					<>
-						<article
-							className={classes.overview}
-							aria-label={t("pages.evaluations.summary")}
-						>
-							<section>
-								<h2 className={classes.sectionTitle}>
-									{t("pages.evaluations.summary")}
-								</h2>
-								{report.summary ? <Reading text={report.summary} /> : null}
-							</section>
-							<div className={classes.stats}>
-								<div className={classes.statItems}>
-									<Stat
+				{activeReport && tab === "overview" ? (
+					<article
+						className={classes.overview}
+						id="evaluation-panel-overview"
+						role="tabpanel"
+						aria-labelledby="evaluation-tab-overview"
+						data-evaluation-overview=""
+					>
+						<section>
+							<h2 className={classes.sectionTitle}>
+								{t("pages.evaluations.summary")}
+							</h2>
+							{activeReport.summary ? (
+								<Reading text={activeReport.summary} />
+							) : null}
+						</section>
+						<div className={classes.stats}>
+							<Stat
+								label={t("pages.evaluations.modelsEvaluated")}
+								value={`${activeReport.stats.scoredModels} / ${activeReport.stats.answeredModels}`}
+							/>
+							<Stat
+								label={t("pages.evaluations.topScore")}
+								value={
+									activeReport.stats.topCorrectness === null
+										? "—"
+										: `${formatScore(activeReport.stats.topCorrectness)} (${activeReport.stats.topName})`
+								}
+							/>
+							<Stat
+								label={t("pages.evaluations.fastest")}
+								value={
+									activeReport.stats.fastestTps === null
+										? "—"
+										: `${formatScore(activeReport.stats.fastestTps)} t/s (${activeReport.stats.fastestName})`
+								}
+							/>
+							<Stat
+								label={t("pages.evaluations.totalTime")}
+								value={formatTotalTime(activeReport.stats.totalSeconds)}
+							/>
+							<Stat
+								label={t("pages.evaluations.evaluated")}
+								value={formatEvaluatedDate(activeReport.stats.evaluated)}
+							/>
+							<HelpPopover
+								label={t("pages.evaluations.statsLabel")}
+								title={t("pages.evaluations.statsTitle")}
+								align="end"
+								variant="stats"
+							>
+								<ul className={help.list}>
+									<HelpLine
 										label={t("pages.evaluations.modelsEvaluated")}
-										value={`${report.stats.scoredModels} / ${report.stats.answeredModels}`}
+										text={t("pages.evaluations.statsHelp.models")}
 									/>
-									<Stat
+									<HelpLine
 										label={t("pages.evaluations.topScore")}
-										value={
-											report.stats.topCorrectness === null
-												? "—"
-												: `${formatScore(report.stats.topCorrectness)} (${report.stats.topName})`
-										}
+										text={t("pages.evaluations.statsHelp.top")}
 									/>
-									<Stat
+									<HelpLine
 										label={t("pages.evaluations.fastest")}
-										value={
-											report.stats.fastestTps === null
-												? "—"
-												: `${formatScore(report.stats.fastestTps)} t/s (${report.stats.fastestName})`
-										}
+										text={t("pages.evaluations.statsHelp.fastest")}
 									/>
-									<Stat
+									<HelpLine
 										label={t("pages.evaluations.totalTime")}
-										value={formatTotalTime(report.stats.totalSeconds)}
+										text={t("pages.evaluations.statsHelp.time")}
 									/>
-									<Stat
+									<HelpLine
 										label={t("pages.evaluations.evaluated")}
-										value={formatEvaluatedDate(report.stats.evaluated)}
+										text={t("pages.evaluations.statsHelp.evaluated")}
 									/>
-								</div>
-								<div className={classes.statHelp}>
-									<HelpPopover
-										label={t("pages.evaluations.statsLabel")}
-										title={t("pages.evaluations.statsTitle")}
-										align="end"
-										variant="stats"
-									>
-										<ul className={help.list}>
-											<HelpLine
-												label={t("pages.evaluations.modelsEvaluated")}
-												text={t("pages.evaluations.statsHelp.models")}
-											/>
-											<HelpLine
-												label={t("pages.evaluations.topScore")}
-												text={t("pages.evaluations.statsHelp.top")}
-											/>
-											<HelpLine
-												label={t("pages.evaluations.fastest")}
-												text={t("pages.evaluations.statsHelp.fastest")}
-											/>
-											<HelpLine
-												label={t("pages.evaluations.totalTime")}
-												text={t("pages.evaluations.statsHelp.time")}
-											/>
-											<HelpLine
-												label={t("pages.evaluations.evaluated")}
-												text={t("pages.evaluations.statsHelp.evaluated")}
-											/>
-										</ul>
-									</HelpPopover>
-								</div>
-							</div>
+								</ul>
+							</HelpPopover>
+						</div>
+						{activeReport.takeaways.length > 0 ||
+						activeReport.practical.length > 0 ? (
 							<div className={classes.grid}>
-								{report.takeaways.length > 0 ? (
+								{activeReport.takeaways.length > 0 ? (
 									<section>
 										<h2 className={classes.blockTitle}>
 											{t("pages.evaluations.takeaways")}
 										</h2>
 										<ul className={classes.list}>
-											{report.takeaways.map((item) => (
+											{activeReport.takeaways.map((item) => (
 												<li key={item}>
 													<Reading text={item} />
 												</li>
@@ -577,13 +644,13 @@ export const EvaluationsPage = () => {
 										</ul>
 									</section>
 								) : null}
-								{report.practical.length > 0 ? (
+								{activeReport.practical.length > 0 ? (
 									<section>
 										<h2 className={classes.blockTitle}>
 											{t("pages.evaluations.practical")}
 										</h2>
 										<ul className={classes.list}>
-											{report.practical.map((item) => (
+											{activeReport.practical.map((item) => (
 												<li key={item}>
 													<Reading text={item} />
 												</li>
@@ -592,41 +659,55 @@ export const EvaluationsPage = () => {
 									</section>
 								) : null}
 							</div>
-							{report.notes.length > 0 ? (
-								<section className={classes.notes}>
-									<h2 className={classes.blockTitle}>
-										{t("pages.evaluations.notes")}
-									</h2>
-									<ul className={classes.list}>
-										{report.notes.map((item) => (
-											<li key={item}>
-												<Reading text={item} />
-											</li>
-										))}
-									</ul>
-								</section>
-							) : null}
-						</article>
+						) : null}
+						{activeReport.notes.length > 0 ? (
+							<section className={classes.notes}>
+								<h2 className={classes.blockTitle}>
+									{t("pages.evaluations.notes")}
+								</h2>
+								<ul className={classes.list}>
+									{activeReport.notes.map((item) => (
+										<li key={item}>
+											<Reading text={item} />
+										</li>
+									))}
+								</ul>
+							</section>
+						) : null}
+					</article>
+				) : null}
+				{tab === "overview" ? (
+					<div className={classes.bodyFadeBottom} aria-hidden="true" />
+				) : null}
+				{activeReport && tab === "scores" ? (
+					<div
+						className={classes.scoreBlock}
+						id="evaluation-panel-scores"
+						role="tabpanel"
+						aria-labelledby="evaluation-tab-scores"
+						data-evaluation-scores=""
+					>
 						<ScoreHeading query={query} onQuery={handleQuery} />
-					</>
+						<ScoreTable
+							scenarioId={activeReport.id}
+							rows={rows}
+							peaks={peaks}
+							selected={selection}
+							sortColumn={sortColumn}
+							sortDirection={sortDirection}
+							onSort={handleSort}
+							onToggle={handleToggle}
+						/>
+					</div>
 				) : null}
 			</div>
-			{report ? (
-				<ScoreTable
-					scenarioId={report.id}
-					rows={rows}
-					peaks={peaks}
-					selected={selection}
-					onToggle={handleToggle}
-				/>
-			) : null}
-			{report ? (
+			{activeReport ? (
 				<ScoreFooter
 					shown={rows.length}
-					total={report.rows.length}
-					modelLabel={report.model}
-					requests={report.usageRequests}
-					tokens={report.usageTokens}
+					total={activeReport.rows.length}
+					modelLabel={activeReport.model}
+					requests={activeReport.usageRequests}
+					tokens={activeReport.usageTokens}
 				/>
 			) : null}
 			{confirm ? (
@@ -639,11 +720,11 @@ export const EvaluationsPage = () => {
 					body={
 						confirm === "one"
 							? t("pages.evaluations.deleteOneBody", {
-									name: report?.name ?? "",
+									name: activeReport?.name ?? "",
 									model: modelLabel,
 								})
 							: t("pages.evaluations.deleteAllBody", {
-									name: report?.name ?? "",
+									name: activeReport?.name ?? displayName,
 								})
 					}
 					confirmLabel={t("pages.evaluations.deleteConfirm")}
@@ -669,11 +750,11 @@ const Reading = ({ text }: { text: string }) => {
 };
 
 const evaluationScroller = (): HTMLElement | null => {
-	const main = document.querySelector("main");
-	if (!(main instanceof HTMLElement)) {
+	const body = document.querySelector("[data-evaluation-scroll]");
+	if (!(body instanceof HTMLElement)) {
 		return null;
 	}
-	return main;
+	return body;
 };
 
 const Stat = ({ label, value }: { label: string; value: string }) => {
@@ -693,35 +774,6 @@ const HelpLine = ({ label, text }: { label: string; text: string }) => {
 			{text}
 		</li>
 	);
-};
-
-const modelOptionList = (
-	choices: ReturnType<typeof savedEvaluationChoices>,
-	provider: string,
-	model: string,
-): { provider: string; model: string; label: string }[] => {
-	const options = choices.map((choice) => ({
-		provider: choice.provider,
-		model: choice.model,
-		label: choice.label,
-	}));
-	if (!provider || !model) {
-		return options;
-	}
-	const known = options.some(
-		(option) => option.provider === provider && option.model === model,
-	);
-	if (known) {
-		return options;
-	}
-	return [
-		...options,
-		{
-			provider,
-			model,
-			label: evaluationChoiceLabel(provider, model),
-		},
-	];
 };
 
 const pinLabel = (index: EvaluationIndex | null, ref: PinRef): string => {

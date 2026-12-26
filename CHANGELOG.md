@@ -1,6 +1,28 @@
 # CHANGELOG
 
+## 2026-12-26
+
+### Evaluation detail
+
+Overview and Scores are underline tabs under the selection controls. The active tab has an underline. When Overview is taller than the body, the content fades out above the info bar. The bottom fade stays off when the overview fits, and it lifts at the end of the scroll.
+
+The evaluation detail uses Overview and Scores tabs under the selection controls. Overview holds the summary, stats, takeaways, practical notes, and notes. Scores holds the Model Scores list. The chosen tab stays for the visit.
+
+The docked list handoff is gone. Overview uses normal body scrolling when the summary is taller than the body, keeps the top fade, and keeps the body scrollbar hidden. Scores fills the body, the body does not scroll, and the list uses its own scrollbar. The shared list, column sorting, and row selection stay on Scores.
+
+The Model Scores list sorts from its column headers, the same way as the Models and Scenarios lists. The table still opens in the stored row order. A new column starts ascending, the next click reverses the order, and Result does not sort. Search filters first, and the sort applies to the rows that remain. The sort stays for the visit.
+
+## 2026-12-25
+
+### Evaluation detail
+
+The detail is a header, a scrolling body, and an info bar. The header is the scenario name, the business key, and the selection controls, and it stays visible. The header keeps 40px under those controls, and the Summary starts at the top of the body. Scrolling the body moves the summary and the notes up, and they fade into the selection controls at the top edge of the body as soon as they pass that edge. The list then fills the room between the header and the info bar. The body scrollbar hides completely and its gutter stays. The list scrollbar is the one that remains. Scrolling up from the top of the list brings the summary back. The list stays at least 500px and at most 3000px. On a shorter or taller view the block keeps those limits and the body scrollbar stays. Rows scroll inside the list and stop above the info bar.
+
 ## 2026-12-24
+
+### Evaluation detail
+
+The evaluation detail reads one score table. The breadcrumb ends with the scenario name. Back returns to the page that opened the detail, or to the list when there is no earlier page. The header is the scenario name and the business key. Delete this evaluation and Delete all evaluations for this scenario sit beside the title. Previous, Next, View scenario, View conversation, and Pin sit on the next row. The scenario and evaluation-model menus are gone. The pin bar stays on the list. The stats figures sit together, with the info icon after them.
 
 ### Evaluations list
 
@@ -20,7 +42,7 @@ View conversation opens the stored evaluation trail. The title is the scenario n
 
 ### Frontend
 
-Screens live in `frontend/views/`. The folder was `frontend/pages/`.
+Screens live in `frontend/views/`. The folder was `frontend/views/`.
 
 ### Lists
 

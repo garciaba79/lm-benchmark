@@ -58,6 +58,24 @@ async function stripCoverage(
 	await stripModelFromScores(db, scenarioId, modelKey);
 }
 
+/** Hard-deletes every result for one scenario and clears that coverage. */
+export async function deleteScenarioResults(scenarioId: string): Promise<void> {
+	const db = await getDb();
+	const documents = await db
+		.collection(collections.results)
+		.find({ scenario: scenarioId }, { projection: { key: 1 } })
+		.toArray();
+	const keys = new Set<string>();
+	for (const document of documents) {
+		if (typeof document.key === "string" && document.key.trim()) {
+			keys.add(document.key.trim());
+		}
+	}
+	for (const key of keys) {
+		await deleteResult(scenarioId, key);
+	}
+}
+
 export async function deleteEvaluation(
 	scenarioId: string,
 	provider: string,

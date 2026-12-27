@@ -419,7 +419,70 @@ export const EvaluationsPage = () => {
 									<p className={classes.scenarioKey}>{businessKey}</p>
 								) : null}
 							</div>
-							<div className={classes.headerActions}>
+						</div>
+						<div className={classes.detailActions}>
+							<div className={classes.actionsLeft}>
+								<button
+									type="button"
+									className={classes.secondary}
+									disabled={!previous}
+									onClick={() => {
+										if (previous) {
+											openReport(previous.id, provider, model);
+										}
+									}}
+								>
+									<ChevronLeft size={14} strokeWidth={1.65} aria-hidden />
+									{t("pages.evaluations.previous")}
+								</button>
+								<button
+									type="button"
+									className={classes.secondary}
+									disabled={!next}
+									onClick={() => {
+										if (next) {
+											openReport(next.id, provider, model);
+										}
+									}}
+								>
+									{t("pages.evaluations.next")}
+									<ChevronRight size={14} strokeWidth={1.65} aria-hidden />
+								</button>
+								{scenarioId ? (
+									<Link
+										className={classes.secondary}
+										to={`/scenarios/${encodeURIComponent(scenarioId)}`}
+									>
+										{t("pages.evaluations.viewScenario")}
+										<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
+									</Link>
+								) : null}
+								{activeReport ? (
+									<Link
+										className={classes.secondary}
+										to={conversationPath(scenarioId, provider, model)}
+									>
+										{t("pages.evaluations.viewConversation")}
+										<MessageSquare size={14} strokeWidth={1.65} aria-hidden />
+									</Link>
+								) : (
+									<button type="button" className={classes.secondary} disabled>
+										{t("pages.evaluations.viewConversation")}
+										<MessageSquare size={14} strokeWidth={1.65} aria-hidden />
+									</button>
+								)}
+								<button
+									type="button"
+									className={pinClass}
+									aria-pressed={pins.pinned}
+									disabled={!pinAllowed}
+									onClick={handlePin}
+								>
+									{t("pages.evaluations.pin")}
+									<Pin size={14} strokeWidth={1.65} aria-hidden />
+								</button>
+							</div>
+							<div className={classes.actionsRight}>
 								<button
 									type="button"
 									className={classes.danger}
@@ -441,72 +504,6 @@ export const EvaluationsPage = () => {
 									{t("pages.evaluations.deleteAll")}
 								</button>
 							</div>
-						</div>
-						<div className={classes.detailActions}>
-							<button
-								type="button"
-								className={classes.secondary}
-								disabled={!previous}
-								onClick={() => {
-									if (previous) {
-										openReport(previous.id, provider, model);
-									}
-								}}
-							>
-								<ChevronLeft size={14} strokeWidth={1.65} aria-hidden />
-								{t("pages.evaluations.previous")}
-							</button>
-							<button
-								type="button"
-								className={classes.secondary}
-								disabled={!next}
-								onClick={() => {
-									if (next) {
-										openReport(next.id, provider, model);
-									}
-								}}
-							>
-								{t("pages.evaluations.next")}
-								<ChevronRight size={14} strokeWidth={1.65} aria-hidden />
-							</button>
-							{scenarioId ? (
-								<Link
-									className={classes.secondary}
-									to={`/scenarios/${encodeURIComponent(scenarioId)}`}
-								>
-									{t("pages.evaluations.viewScenario")}
-									<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
-								</Link>
-							) : null}
-							{activeReport ? (
-								<Link
-									className={classes.secondary}
-									to={conversationPath(scenarioId, provider, model)}
-								>
-									{t("pages.evaluations.viewConversation")}
-									<MessageSquare size={14} strokeWidth={1.65} aria-hidden />
-								</Link>
-							) : (
-								<button type="button" className={classes.secondary} disabled>
-									{t("pages.evaluations.viewConversation")}
-									<MessageSquare size={14} strokeWidth={1.65} aria-hidden />
-								</button>
-							)}
-							<button
-								type="button"
-								className={pinClass}
-								aria-pressed={pins.pinned}
-								disabled={!pinAllowed}
-								onClick={handlePin}
-							>
-								{t("pages.evaluations.pin")}
-								<Pin
-									className={classes.pinIcon}
-									size={14}
-									strokeWidth={1.65}
-									aria-hidden
-								/>
-							</button>
 						</div>
 						{activeReport ? (
 							<div
@@ -689,7 +686,7 @@ export const EvaluationsPage = () => {
 					>
 						<ScoreHeading query={query} onQuery={handleQuery} />
 						<ScoreTable
-							scenarioId={activeReport.id}
+							scenario={activeReport.scenario}
 							rows={rows}
 							peaks={peaks}
 							selected={selection}

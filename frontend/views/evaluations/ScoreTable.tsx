@@ -29,7 +29,7 @@ interface ScoreHeadingProps {
 }
 
 interface ScoreTableProps {
-	scenarioId: string;
+	scenario: string;
 	rows: EvaluationScoreView[];
 	peaks: ScorePeaks;
 	selected: ReadonlySet<string>;
@@ -157,7 +157,7 @@ export const ScoreHeading = ({ query, onQuery }: ScoreHeadingProps) => {
 };
 
 export const ScoreTable = ({
-	scenarioId,
+	scenario,
 	rows,
 	peaks,
 	selected,
@@ -168,8 +168,8 @@ export const ScoreTable = ({
 }: ScoreTableProps) => {
 	const { t } = useTranslation();
 	const columns = useMemo(() => {
-		return scoreColumns(t, scenarioId, peaks);
-	}, [t, scenarioId, peaks]);
+		return scoreColumns(t, scenario, peaks);
+	}, [t, scenario, peaks]);
 
 	const handleSort = (columnId: string): void => {
 		if (!isScoreSortColumn(columnId)) {
@@ -202,7 +202,7 @@ export const ScoreTable = ({
 
 const scoreColumns = (
 	t: TFunction,
-	scenarioId: string,
+	scenario: string,
 	peaks: ScorePeaks,
 ): ListColumn<EvaluationScoreView>[] => {
 	const columns: ListColumn<EvaluationScoreView>[] = [
@@ -258,7 +258,7 @@ const scoreColumns = (
 		sortable: false,
 		render: (row) => (
 			<ListIconLink
-				to={`/results/${encodeURIComponent(scenarioId)}/${encodeURIComponent(row.key)}`}
+				to={`/results/${encodeURIComponent(scenario)}/${encodeURIComponent(row.key)}`}
 				label={t("pages.evaluations.viewResult", { name: row.displayName })}
 				title={t("pages.evaluations.viewResultTitle")}
 			>

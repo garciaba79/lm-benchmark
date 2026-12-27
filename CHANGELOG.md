@@ -2,7 +2,15 @@
 
 ## 2026-12-26
 
+### Results
+
+The Scenario and Benchmark Model dropdowns keep a fixed width. Previous and Next stop at the first and last model. The Pin button and icon use the accent color while the current result is pinned. The system prompt uses the same primary ink as the rest of the transcript.
+
+The Results reader follows the results mockup. `/results` opens the newest stored result. The pin bar sits under the subtitle. Scenario and Benchmark Model dropdowns sit under the pin bar. Previous and Next walk the models for that scenario and stop at the ends. View scenario, View evaluation, Pin, Delete result, and Delete all results for this scenario sit on the next row. The stats strip shows Finished, Total time, Average speed, Context used, and Inference. The transcript starts with the system prompt and then each turn, and the page scrolls. `GET /api/results` reads the catalog or one stored result. Delete result and Delete all results for this scenario hard-delete those documents and clear the matching evaluation coverage.
+
 ### Evaluation detail
+
+Delete evaluation and Delete all evaluations for this scenario sit on the same row as Previous, Next, View scenario, View conversation, and Pin, on the right. If the view is not wide enough, those delete buttons move below the other actions. The Pin button and icon use the accent color while the evaluation is pinned.
 
 Overview and Scores are underline tabs under the selection controls. The active tab has an underline. When Overview is taller than the body, the content fades out above the info bar. The bottom fade stays off when the overview fits, and it lifts at the end of the scroll.
 
@@ -22,7 +30,7 @@ The detail is a header, a scrolling body, and an info bar. The header is the sce
 
 ### Evaluation detail
 
-The evaluation detail reads one score table. The breadcrumb ends with the scenario name. Back returns to the page that opened the detail, or to the list when there is no earlier page. The header is the scenario name and the business key. Delete this evaluation and Delete all evaluations for this scenario sit beside the title. Previous, Next, View scenario, View conversation, and Pin sit on the next row. The scenario and evaluation-model menus are gone. The pin bar stays on the list. The stats figures sit together, with the info icon after them.
+The evaluation detail reads one score table. The breadcrumb ends with the scenario name. Back returns to the page that opened the detail, or to the list when there is no earlier page. The header is the scenario name and the business key. Delete evaluation and Delete all evaluations for this scenario sit beside the title. Previous, Next, View scenario, View conversation, and Pin sit on the next row. The scenario and evaluation-model menus are gone. The pin bar stays on the list. The stats figures sit together, with the info icon after them.
 
 ### Evaluations list
 

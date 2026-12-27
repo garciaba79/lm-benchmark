@@ -20,6 +20,7 @@ import { registerJobRoutes } from "./jobs.js";
 import { registerModelRoutes } from "./models.js";
 import { registerNotificationRoutes } from "./notifications.js";
 import { registerPinRoutes } from "./pins.js";
+import { registerResultRoutes } from "./results.js";
 import { registerScenarioRoutes } from "./scenarios.js";
 
 type Role = "evaluation" | "summary";
@@ -58,6 +59,7 @@ export function createApp(): Hono {
 	registerBenchmarkRoutes(app);
 	registerEvaluateRoutes(app);
 	registerEvaluationRoutes(app);
+	registerResultRoutes(app);
 	registerCountRoutes(app);
 	app.get("/api/settings/models", async (c) => {
 		try {

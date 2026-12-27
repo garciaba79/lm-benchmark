@@ -4,7 +4,6 @@ import {
 	RouterProvider,
 	useParams,
 } from "react-router-dom";
-import { stubPaths } from "./code/shellRoutes.ts";
 import { Shell } from "./components/Shell.tsx";
 import { BenchmarkFrame } from "./views/benchmark/BenchmarkFrame.tsx";
 import { EvaluateFrame } from "./views/evaluate/EvaluateFrame.tsx";
@@ -15,18 +14,11 @@ import { InferencePage } from "./views/inference/InferencePage.tsx";
 import { ModelDetailPage } from "./views/models/ModelDetailPage.tsx";
 import { ModelsPage } from "./views/models/ModelsPage.tsx";
 import { UpdateModelsPage } from "./views/models/UpdateModelsPage.tsx";
+import { ResultsPage } from "./views/results/ResultsPage.tsx";
 import { SettingsPage } from "./views/SettingsPage.tsx";
-import { StubPage } from "./views/StubPage.tsx";
 import { ScenarioDetailPage } from "./views/scenarios/ScenarioDetailPage.tsx";
 import { ScenarioEditPage } from "./views/scenarios/ScenarioEditPage.tsx";
 import { ScenariosPage } from "./views/scenarios/ScenariosPage.tsx";
-
-const childPath = (path: string): string => {
-	if (path.startsWith("/")) {
-		return path.slice(1);
-	}
-	return path;
-};
 
 const ModelRouteRedirect = () => {
 	const { id } = useParams();
@@ -51,10 +43,6 @@ const router = createBrowserRouter([
 	{
 		element: <Shell />,
 		children: [
-			...stubPaths.map((path) => ({
-				path: childPath(path),
-				element: <StubPage />,
-			})),
 			{ path: "scenarios", element: <ScenariosPage /> },
 			{ path: "scenarios/add", element: <ScenarioEditPage /> },
 			{ path: "scenarios/:id/edit", element: <ScenarioEditPage /> },
@@ -87,6 +75,11 @@ const router = createBrowserRouter([
 			{
 				path: "evaluations/:scenarioId/:provider/:model",
 				element: <EvaluationsPage />,
+			},
+			{ path: "results", element: <ResultsPage /> },
+			{
+				path: "results/:scenarioId/:modelKey",
+				element: <ResultsPage />,
 			},
 			{ path: "models", element: <ModelsPage /> },
 			{ path: "models/:id", element: <ModelDetailPage /> },

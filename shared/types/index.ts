@@ -139,6 +139,14 @@ export type {
 	ResultDocument,
 	TranscriptMessage,
 } from "./result.js";
+export type {
+	ResultIndex,
+	ResultIndexEvaluation,
+	ResultIndexModel,
+	ResultIndexScenario,
+	ResultTurnView,
+	ResultView,
+} from "./resultView.js";
 export {
 	asScenarioMode,
 	asScenarioStatus,

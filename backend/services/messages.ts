@@ -168,6 +168,11 @@ export const messages = {
 		notFound: "That evaluation is not available.",
 		invalidBody: "The evaluation request was not recognized.",
 	},
+	results: {
+		unavailable: "Result data is unavailable.",
+		notFound: "That result is not available.",
+		invalidBody: "The result request was not recognized.",
+	},
 	counts: {
 		unavailable: "The counts are unavailable.",
 	},

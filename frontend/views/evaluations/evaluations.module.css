@@ -148,7 +148,6 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-start;
-	justify-content: space-between;
 	gap: 16px 24px;
 }
 
@@ -161,20 +160,21 @@
 	line-height: 18px;
 }
 
-.headerActions,
 .detailActions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
-}
-
-.headerActions {
-	flex-shrink: 0;
-}
-
-.detailActions {
+	justify-content: space-between;
+	gap: 10px 16px;
 	margin-top: 22px;
+}
+
+.actionsLeft,
+.actionsRight {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
 }
 
 .secondary,
@@ -207,18 +207,10 @@
 	color: var(--app-ink-secondary);
 }
 
-.pinIcon {
-	transition: transform 100ms ease-out;
-}
-
 .pinned {
 	border-color: var(--app-accent);
 	background: var(--app-nav-active-bg);
 	color: var(--app-accent);
-}
-
-.pinned .pinIcon {
-	transform: rotate(45deg);
 }
 
 .secondary:disabled,

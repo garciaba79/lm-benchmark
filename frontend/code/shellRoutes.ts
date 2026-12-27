@@ -95,11 +95,6 @@ export const settingsItem: NavItem = {
 	match: "exact",
 };
 
-export const stubPaths = [
-	"/results",
-	"/results/:scenarioId/:modelKey",
-] as const;
-
 interface CrumbPattern {
 	pattern: string;
 	crumbs: (params: Record<string, string | undefined>) => Crumb[];
@@ -167,11 +162,7 @@ const crumbPatterns: CrumbPattern[] = [
 	{
 		pattern: "/results/:scenarioId/:modelKey",
 		crumbs: () => {
-			return [
-				dataGroup,
-				{ labelKey: "nav.results", to: "/results" },
-				{ labelKey: "pages.result.title", to: null },
-			];
+			return [dataGroup, { labelKey: "nav.results", to: null }];
 		},
 	},
 	{

@@ -1,11 +1,13 @@
 import type { TFunction } from "i18next";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import type { EvaluationReport } from "shared/types";
 import { loadEvaluationReport } from "../../code/evaluationApi.ts";
 import { evaluationChoiceLabel } from "../../code/evaluationChoices.ts";
 import { itemCount } from "../../code/itemCount.ts";
+import { useDataReady } from "../../hooks/useDataReady.ts";
+import { useReloadWhenReady } from "../../hooks/useReloadWhenReady.ts";
 import { ConversationBatch } from "./ConversationBatch.tsx";
 import classes from "./conversation.module.css";
 import { conversationBatches } from "./conversationBatches.ts";
@@ -19,26 +21,23 @@ export const ConversationPage = () => {
 	const scenarioId = params.scenarioId ?? "";
 	const provider = params.provider ?? "";
 	const model = params.model ?? "";
+	const dataReady = useDataReady();
 	const [phase, setPhase] = useState<Phase>("loading");
 	const [report, setReport] = useState<EvaluationReport | null>(null);
 	const view = useConversationState(scenarioId, provider, model);
 	const bringIntoView = useRef(false);
 
-	useEffect(() => {
+	const reloadReport = useCallback((): void => {
 		if (!scenarioId || !provider || !model) {
 			setReport(null);
 			setPhase("missing");
 			return;
 		}
-		let activeLoad = true;
 		setPhase("loading");
 		setReport(null);
 		bringIntoView.current = false;
 		void loadEvaluationReport(scenarioId, provider, model)
 			.then((next) => {
-				if (!activeLoad) {
-					return;
-				}
 				if (!next) {
 					setPhase("missing");
 					return;
@@ -47,15 +46,14 @@ export const ConversationPage = () => {
 				setPhase("ready");
 			})
 			.catch(() => {
-				if (!activeLoad) {
-					return;
-				}
 				setPhase("missing");
 			});
-		return () => {
-			activeLoad = false;
-		};
 	}, [scenarioId, provider, model]);
+
+	useEffect(() => {
+		reloadReport();
+	}, [reloadReport]);
+	useReloadWhenReady(dataReady, reloadReport);
 
 	const batches = useMemo(
 		() => conversationBatches(report?.messages ?? []),

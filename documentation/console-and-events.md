@@ -112,27 +112,29 @@ One job document records the run. Progress replaces the previous progress. Store
 
 ## Service status
 
-The shell checks the API before it opens the event stream or the notification poll.
+The shell and the pages share one health poll. It runs every 20 seconds. The shell checks the API and MongoDB before it opens the event stream or the notification poll.
 
 `GET /api/health` returns 200 while the API process is up, including when MongoDB or LM Studio is down. The body is `api`, `mongodb` (`ok` or `down`), and `lmstudio` only when the query asks for it.
 
-While the health request fails, the stream and the poll stay closed. The shell tries again every 20 seconds and does not log each refused connection. When the API answers, the stream and the poll start.
+While the API request fails, or while the API reports MongoDB down, the stream and the poll stay closed. The shell tries again on the next poll and does not log each refused connection. When the API and MongoDB are both up, the stream and the poll start.
 
-The page stores the LM Studio base URL in `lm-benchmark.lmStudio.url` after a successful settings load. While the API is down, a view that needs LM Studio may request `{base}/api/v1/models` at that saved address. A refused connection is down. Any other failure is unknown.
+The host sets the header tone from that health report. It does not publish a status frame for a service warning. A running job still shows Busy. Otherwise an unreachable data server or MongoDB shows Error. A required LM Studio that is down or unknown shows Warning. The job Error or Warning returns when the service recovers.
 
-One warning notification is kept for each problem. It is not inserted again while that notification is still in the list. Recovery deletes it. These four warnings stay in the browser. They are merged with the server list, newest first. Mark seen does not post an id that starts with `local:`. Clear all removes them. The next failed check adds a missing one again.
+The page stores the LM Studio base URL in `lm-benchmark.lmStudio.url` after a successful settings load. While the API is down, a view that needs LM Studio requests `{base}/api/v1/models` at that saved address. A failed fetch, including a refused connection, counts as down. An unknown LM Studio result also counts as down. Evaluate uses the provider chosen on that page.
 
-- “The data server is not running.”
-- “MongoDB connection is unknown.” The API is down.
+One warning notification is kept for each problem. It is not inserted again while that notification is still in the list. Each of these rows uses `source` `health` and an id that starts with `local:`. The app does not remove or clear a notification on its own. Recovery leaves that warning in the list, updates the header status, and stops showing that warning in the title bar when it is no longer current. The title bar then shows the highest-precedence unread notification that is still relevant. A page that does not need LM Studio leaves an earlier LM Studio warning in the list. These four warnings stay in the browser. They are merged with the server list, newest first. Mark seen does not post an id that starts with `local:`. Clear all removes them. The next failed check adds a missing one again. The same console error line is not written again while that failure is still open.
+
+- “The data server is not running.” The API request failed. This warning is sent first.
+- “MongoDB connection is unknown.” The API is down. This warning is sent after the data-server warning. Both stay in the list.
 - “MongoDB is not running.” The API reports MongoDB down.
-- “LM Studio is not running.” The API reports it down, or the direct check was refused.
+- “LM Studio is not running.” The check reports it down, or the direct check failed.
 
-Clearing the error log, clearing all logs, or clearing notifications sets a finished Error or Warning header back to Ready and clears the detail. The cache stores that Ready status. A Busy header stays while a job is running. Clearing Info does not change an error header.
+Clearing the error log, clearing all logs, or clearing notifications sets a finished job Error or Warning header back to Ready and clears the detail. The cache stores that Ready status. A service Error or Warning stays while that service is still down. A Busy header stays while a job is running. Clearing Info does not change an error header. When the required services recover, the current page reloads its list.
 
 ## Refresh
 
 1. The feed reads `lm-benchmark.console.buffer` and draws those lines and the last status. This is the first paint.
-2. After the API check succeeds, it opens `GET /api/events/stream` and requests `GET /api/events?limit=200`.
+2. After the API and MongoDB checks succeed, it opens `GET /api/events/stream` and requests `GET /api/events?limit=200`.
 
 The lists merge by id. A line already dismissed in memory stays dismissed. For a line the cache already has, the cached fields stay, and a body that was missing is filled from the incoming frame. The merged list is sorted by timestamp and cut to about 400 lines.
 
@@ -164,6 +166,8 @@ The notifications channel in [console.md](console.md) is a second list. It is no
 
 A `notifications` collection holds `_id` (UUID), `created` (ISO date), `level` (`info`, `success`, `warn`, `error`, or `running`), `title`, optional `body`, optional `source`, and `seen` (boolean, default false). The index is `created` descending. `running` uses the same blue as a busy header. There is no badge setting.
 
+Every notification the console receives has a numeric `rank`. Higher means higher importance. Data server down is 10. MongoDB down or unknown is 8. LM Studio down is 6. Every other notification is 0. Stored rows do not keep `rank`. `toNotification` fills 0 when the field is missing.
+
 A command writes one row when the whole run finishes, is interrupted, or fails. It does not write one row per benchmark unit or evaluation batch. The moments are:
 
 - models refresh finished (`N models updated`), interrupted, or failed
@@ -175,4 +179,4 @@ A dry run still prints its plan and any problems. It does not insert a notificat
 
 A read returns the newest 50 rows. `ConsoleHost` maps each row with `toNotification` and passes the list and `unseenCount` to the console. Pure helpers (`toNotification`, `unseenCount`, `markSeen`, `removeNotification`, `clearAll`, `appendNotification`, `relativeTime`) live in `frontend/lib/notifications.ts`. `useNotifications` only keeps the in-memory list and can replace it. Neither imports the database.
 
-While the API is up, the host fetches the rows on load and about every three seconds. The poll stays stopped while the API check is failing. A fetch does not replace the list while a mark, delete, or clear is in flight. `onMarkSeen` updates `seen`. `onRemoveNotification` deletes one row. `onClearNotifications` deletes them all. The badge is `unseenCount`. It drops while the notifications channel is showing. It does not drop because new log lines arrive. Rows stay until the user deletes them. Seen is not deletion.
+While the API is up, the host fetches the rows on load and about every three seconds. The poll stays stopped while the API check is failing. A fetch does not replace the list while a mark, delete, or clear is in flight. `onMarkSeen` updates `seen`. `onRemoveNotification` deletes one row. `onClearNotifications` deletes them all. The badge is `unseenCount`. The host passes `headerNotification` as the highest-precedence unread notification that is still relevant. When two unread notifications share the same rank, the newest one is chosen. A recovered service-down warning stays in the list and is skipped for that title-bar choice. Other notifications stay eligible until the user views or clears them. While the panel is collapsed, or open on the Log tab, the title bar shows that notification text and the unread count when any row is unseen. While the panel is open on the Notifications tab, the title bar hides both the unread count and the notification text. Opening that tab marks the rows seen and clears the count. A collapsed panel does not mark rows seen. The badge does not drop because new log lines arrive. Rows stay until the user deletes them. Seen is not deletion. Clearing notifications removes both the count and the title-bar text.

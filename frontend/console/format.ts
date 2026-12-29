@@ -64,24 +64,6 @@ export const splitTail = (
 	};
 };
 
-export const titleLine = (
-	messages: ConsoleMessage[],
-	titleLength: number,
-	empty: string,
-): string => {
-	for (let index = messages.length - 1; index >= 0; index -= 1) {
-		const text = messages[index]?.text.trim() ?? "";
-		if (!text) {
-			continue;
-		}
-		if (text.length <= titleLength) {
-			return text;
-		}
-		return `${text.slice(0, Math.max(1, titleLength - 1))}…`;
-	}
-	return empty;
-};
-
 export const clockTime = (iso: string): string => {
 	const date = new Date(iso);
 	if (Number.isNaN(date.getTime())) {

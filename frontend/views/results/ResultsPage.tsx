@@ -1,7 +1,7 @@
 import { Typography } from "@mantine/core";
 import { Markdown } from "@tanstack/markdown/react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pin } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
@@ -23,6 +23,7 @@ import { scenarioDetailPath } from "../../code/scenarioPaths.ts";
 import { PinBar } from "../../components/PinBar.tsx";
 import { useDataReady } from "../../hooks/useDataReady.ts";
 import { usePins } from "../../hooks/usePins.ts";
+import { useReloadWhenReady } from "../../hooks/useReloadWhenReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
 import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { BenchmarkDialog } from "../benchmark/BenchmarkDialog.tsx";
@@ -56,26 +57,21 @@ export const ResultsPage = () => {
 	const [confirm, setConfirm] = useState<"one" | "all" | null>(null);
 	const blocked = running || dataReady !== true;
 
-	useEffect(() => {
-		let active = true;
+	const loadIndex = useCallback((): void => {
 		setIndexError(false);
 		void loadResultIndex()
 			.then((next) => {
-				if (active) {
-					setIndex(next);
-				}
+				setIndex(next);
 			})
 			.catch(() => {
-				if (!active) {
-					return;
-				}
 				setIndex(null);
 				setIndexError(true);
 			});
-		return () => {
-			active = false;
-		};
 	}, []);
+
+	useEffect(() => {
+		loadIndex();
+	}, [loadIndex]);
 
 	useEffect(() => {
 		if (routed || !index) {
@@ -89,33 +85,31 @@ export const ResultsPage = () => {
 		});
 	}, [routed, index, navigate]);
 
-	useEffect(() => {
+	const reloadResult = useCallback((): void => {
 		if (!routed) {
 			setResult(null);
 			setResultMissing(false);
 			return;
 		}
-		let active = true;
 		setResultMissing(false);
 		void loadResultView(scenarioId, modelKey)
 			.then((next) => {
-				if (!active) {
-					return;
-				}
 				setResult(next);
 				setResultMissing(next === null);
 			})
 			.catch(() => {
-				if (!active) {
-					return;
-				}
 				setResult(null);
 				setResultMissing(true);
 			});
-		return () => {
-			active = false;
-		};
 	}, [routed, scenarioId, modelKey]);
+
+	useEffect(() => {
+		reloadResult();
+	}, [reloadResult]);
+	useReloadWhenReady(dataReady, () => {
+		loadIndex();
+		reloadResult();
+	});
 
 	const scenario = findScenario(index?.scenarios ?? [], scenarioId);
 	const models = scenario?.models ?? [];

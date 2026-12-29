@@ -4,7 +4,11 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import type { ColorMode, ConsoleSettings } from "shared/types";
 import { defaultConsoleSettings } from "shared/types";
-import { reportConsoleError } from "../code/consoleReport.ts";
+import {
+	clearConsoleReport,
+	reportConsoleError,
+	reportConsoleErrorOnce,
+} from "../code/consoleReport.ts";
 import {
 	clearNotifications,
 	deleteNotification,
@@ -12,9 +16,12 @@ import {
 	markNotificationsSeen,
 } from "../code/notificationsApi.ts";
 import {
+	dataServicesReady,
+	healthTone,
 	isLocalNotification,
 	lmStudioUrlKey,
 	routeNeedsLmStudio,
+	titleBarNotification,
 } from "../code/serviceHealth.ts";
 import { Console } from "../console/Console.tsx";
 import type {
@@ -26,6 +33,7 @@ import { useConsoleFeed } from "../hooks/useConsoleFeed.ts";
 import { useNotifications } from "../hooks/useNotifications.ts";
 import {
 	readSavedLmStudioUrl,
+	useConfigureHealth,
 	useServiceHealth,
 } from "../hooks/useServiceHealth.ts";
 import { useSettingsStatus } from "../hooks/useSettingsStatus.ts";
@@ -37,8 +45,10 @@ export const ConsoleHost = () => {
 	const { colorScheme } = useMantineColorScheme();
 	const { status } = useSettingsStatus();
 	const settings = status?.console ?? defaultConsoleSettings;
-	const provider = status?.evaluation.providerId ?? "";
-	const askLmStudio = routeNeedsLmStudio(pathname, provider);
+	const health = useServiceHealth();
+	const settingsProvider = status?.evaluation.providerId ?? "";
+	const evaluateProvider = health.evaluateProvider || settingsProvider;
+	const askLmStudio = routeNeedsLmStudio(pathname, evaluateProvider);
 	const [lmUrl, setLmUrl] = useState(readSavedLmStudioUrl);
 	useEffect(() => {
 		if (!status) {
@@ -56,22 +66,23 @@ export const ConsoleHost = () => {
 		}
 		setLmUrl(url);
 	}, [status]);
-	const health = useServiceHealth(askLmStudio, lmUrl);
+	useConfigureHealth(askLmStudio, lmUrl);
+	const feedOpen = health.checked && dataServicesReady(health.report);
 	const hold =
 		settings.progressHoldSeconds ?? defaultConsoleSettings.progressHoldSeconds;
-	const feed = useConsoleFeed(settings.filter, hold, health.apiUp);
+	const feed = useConsoleFeed(settings.filter, hold, feedOpen);
 	const notes = useNotifications([]);
 	const notesRef = useRef(notes);
 	notesRef.current = notes;
 	const actions = useRef({
-		apiUp: health.apiUp,
+		feedOpen,
 		markSeen: health.markSeen,
 		remove: health.remove,
 		clear: health.clear,
 		settle: feed.settleHeader,
 	});
 	actions.current = {
-		apiUp: health.apiUp,
+		feedOpen,
 		markSeen: health.markSeen,
 		remove: health.remove,
 		clear: health.clear,
@@ -79,7 +90,7 @@ export const ConsoleHost = () => {
 	};
 	const pending = useRef(0);
 	useEffect(() => {
-		if (!health.apiUp) {
+		if (!feedOpen) {
 			return;
 		}
 		let active = true;
@@ -94,6 +105,7 @@ export const ConsoleHost = () => {
 						return;
 					}
 					reported = false;
+					clearConsoleReport("notifications");
 					notesRef.current.replace(rows);
 				})
 				.catch((error: unknown) => {
@@ -101,7 +113,7 @@ export const ConsoleHost = () => {
 						return;
 					}
 					reported = true;
-					reportConsoleError(error);
+					reportConsoleErrorOnce("notifications", error);
 				});
 		};
 		load();
@@ -110,9 +122,9 @@ export const ConsoleHost = () => {
 			active = false;
 			window.clearInterval(timer);
 		};
-	}, [health.apiUp]);
+	}, [feedOpen]);
 	const restore = useCallback(() => {
-		if (!actions.current.apiUp) {
+		if (!actions.current.feedOpen) {
 			return;
 		}
 		void fetchNotifications()
@@ -131,7 +143,7 @@ export const ConsoleHost = () => {
 			if (!ids || (remoteIds && remoteIds.length > 0)) {
 				notesRef.current.markSeen(remoteIds);
 			}
-			if (!actions.current.apiUp) {
+			if (!actions.current.feedOpen) {
 				return;
 			}
 			if (remoteIds && remoteIds.length === 0) {
@@ -156,7 +168,7 @@ export const ConsoleHost = () => {
 				return;
 			}
 			notesRef.current.remove(id);
-			if (!actions.current.apiUp) {
+			if (!actions.current.feedOpen) {
 				return;
 			}
 			pending.current += 1;
@@ -175,7 +187,7 @@ export const ConsoleHost = () => {
 		actions.current.clear();
 		notesRef.current.clearAll();
 		actions.current.settle();
-		if (!actions.current.apiUp) {
+		if (!actions.current.feedOpen) {
 			return;
 		}
 		pending.current += 1;
@@ -192,18 +204,25 @@ export const ConsoleHost = () => {
 		() => mergeNotes(notes.notifications, health.notes),
 		[notes.notifications, health.notes],
 	);
+	const headerNotification = useMemo(
+		() => titleBarNotification(merged, health.report, health.checked),
+		[merged, health.checked, health.report],
+	);
 	const options = useMemo(
 		() => toOptions(settings, colorScheme),
 		[settings, colorScheme],
 	);
-	const consoleStatus = useMemo(
-		(): ConsoleStatus => ({
-			tone: feed.status.tone,
-			word: wordFor(feed.status.tone, t),
+	const consoleStatus = useMemo((): ConsoleStatus => {
+		const tone = displayTone(
+			feed.status.tone,
+			healthTone(health.report, health.checked),
+		);
+		return {
+			tone,
+			word: wordFor(tone, t),
 			detail: feed.status.detail,
-		}),
-		[feed.status, t],
-	);
+		};
+	}, [feed.status, health.checked, health.report, t]);
 	const labels = useMemo(
 		() => ({
 			label: t("console.label"),
@@ -253,6 +272,7 @@ export const ConsoleHost = () => {
 			onLoadBody={feed.loadBody}
 			notifications={merged}
 			unseenCount={unseenCount(merged)}
+			headerNotification={headerNotification}
 			onMarkSeen={onMarkSeen}
 			onRemoveNotification={onRemoveNotification}
 			onClearNotifications={onClearNotifications}
@@ -308,6 +328,22 @@ const resolveTheme = (
 			: "light";
 	}
 	return colorScheme;
+};
+
+const displayTone = (
+	jobTone: ConsoleStatus["tone"],
+	serviceTone: "ready" | "warn" | "error",
+): ConsoleStatus["tone"] => {
+	if (jobTone === "busy") {
+		return "busy";
+	}
+	if (serviceTone === "error" || jobTone === "error") {
+		return "error";
+	}
+	if (serviceTone === "warn" || jobTone === "warn") {
+		return "warn";
+	}
+	return "ready";
 };
 
 const wordFor = (

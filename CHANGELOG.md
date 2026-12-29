@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 2026-12-28
+
+### Console notifications
+
+Every notification has a numeric `rank`. Data server down is 10, MongoDB down or unknown is 8, LM Studio down is 6, and every other notification is 0. When the console is collapsed, or open on the Log tab, the title bar shows the highest-precedence unread notification that is still relevant. When two unread notifications share the same rank, the newest one is shown. A data-server-down warning therefore appears over a MongoDB-unknown warning while both are unread. Opening the Notifications tab marks the rows seen and hides both the count and that text. Clearing notifications removes both. Service-down warnings keep the health source and a `local:` id. When a service recovers, a matching down warning leaves the title bar and stays in the list. Other notifications keep rank 0 and follow the same title-bar rules. The header status still follows the current health report.
+
+When the data server is down, the console sends “The data server is not running.” first, then “MongoDB connection is unknown.” Both warnings stay in the list.
+
+## 2026-12-27
+
+### Console notifications
+
+The console title bar always shows the newest notification while any notification exists, including while the panel is open on the Notifications tab. The unread count shows only until the user opens that tab in the current session. Opening the tab marks the rows seen, clears the count, and leaves the newest notification text in place. Clearing notifications removes both the count and that text. Service recovery updates the header status and leaves the earlier down warnings in the list. A page that does not need LM Studio also leaves an earlier LM Studio warning in place.
+
+### Console status
+
+The shell and the pages share one health poll, every 20 seconds. An unreachable data server or MongoDB sets the header to Error and keeps the event stream and notification poll closed. A required service that is down or unknown, including LM Studio, sets the header to Warning and shows the existing warning. Unknown LM Studio counts as down. A failed browser check of the saved LM Studio address counts as down. Evaluate follows the provider chosen on that page. A running job still shows Busy. Service warnings stay in the browser and are not published as status frames. When the required services recover, the current page reloads its list. Update models stays disabled until the data server, MongoDB, and LM Studio are ready. The notifications list uses the same monospace face and font size as the log. The same console error is not written again while that failure is still open. The shell loads settings once at startup. The console header shows the newest notification beside the Console label, and that space stays empty when there are no notifications. While the panel is open on the Notifications tab, the title bar hides the unread count and the newest notification. A collapsed panel keeps both visible and does not mark rows seen. A service recovery updates the header status and leaves the earlier down warnings in the list.
+
 ## 2026-12-26
 
 ### Results

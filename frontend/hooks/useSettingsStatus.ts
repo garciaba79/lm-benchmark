@@ -4,6 +4,8 @@ import {
 	loadSettingsStatus,
 	subscribeSettingsStatus,
 } from "../code/settingsStatus.ts";
+import { useDataReady } from "./useDataReady.ts";
+import { useReloadWhenReady } from "./useReloadWhenReady.ts";
 
 export const useSettingsStatus = (): {
 	status: SettingsStatus | null;
@@ -37,6 +39,18 @@ export const useSettingsStatus = (): {
 			active = false;
 		};
 	}, []);
+
+	const dataReady = useDataReady();
+	useReloadWhenReady(dataReady, () => {
+		void loadSettingsStatus()
+			.then((next) => {
+				setStatus(next);
+				setError(false);
+			})
+			.catch(() => {
+				setError(true);
+			});
+	});
 
 	return { status, error, setStatus };
 };

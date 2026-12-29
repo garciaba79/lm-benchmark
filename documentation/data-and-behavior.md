@@ -125,6 +125,15 @@ Context length is chosen in this order:
 
 The scenario context size applies to every model for that scenario until a pair override sets a different context length. Editing one does not change the other document.
 
+### Operational prompts
+
+These short prompts live in code. They are not stored in the database and have no UI.
+
+- `evalBatchPrompt` in `backend/services/config.ts` — sent with each evaluation batch. Tells the model to score the new transcripts and return the full JSON object.
+- `runSummaryPrompt` in `backend/services/config.ts` — used by the summary model to write a short summary of a benchmark run.
+- `scenariosSummaryPrompt` in `backend/services/config.ts` — used by the summary model to summarize scenario completion status.
+- `repairMessage` in `backend/services/evaluate/prompt.ts` — sent when an evaluation reply cannot be saved. Asks the model to return valid JSON that includes the required keys.
+
 ### Models
 
 Views other than Models show active models and their data only. The Models page can show inactive models. The Scenarios page can show inactive scenarios. Those filters are separate. The Inference settings list shows saved settings for active scenarios and active models.

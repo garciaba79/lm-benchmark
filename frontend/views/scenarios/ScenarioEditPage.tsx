@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	matchPath,
@@ -21,6 +21,7 @@ import {
 	saveScenario,
 } from "../../code/scenariosApi.ts";
 import { useDataReady } from "../../hooks/useDataReady.ts";
+import { useReloadWhenReady } from "../../hooks/useReloadWhenReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
 import { ScenarioDialog } from "./ScenarioDialog.tsx";
 import { ScenarioForm } from "./ScenarioForm.tsx";
@@ -55,6 +56,8 @@ export const ScenarioEditPage = () => {
 	const [phase, setPhase] = useState<
 		"loading" | "ready" | "missing" | "inactive" | "unavailable"
 	>(adding ? "ready" : "loading");
+	const phaseRef = useRef(phase);
+	phaseRef.current = phase;
 	const [draft, setDraft] = useState<ScenarioDraft>(emptyDraft());
 	const [contextRaw, setContextRaw] = useState("");
 	const [baseline, setBaseline] = useState(() =>
@@ -128,11 +131,10 @@ export const ScenarioEditPage = () => {
 		setPhase("ready");
 	}, [adding]);
 
-	useEffect(() => {
+	const reloadScenario = useCallback((): void => {
 		if (adding) {
 			return;
 		}
-		let active = true;
 		setPhase("loading");
 		setShowRequired(false);
 		if (!id) {
@@ -141,9 +143,6 @@ export const ScenarioEditPage = () => {
 		}
 		loadScenario(id)
 			.then((detail) => {
-				if (!active) {
-					return;
-				}
 				if (!detail) {
 					setPhase("missing");
 					return;
@@ -167,14 +166,18 @@ export const ScenarioEditPage = () => {
 				setPhase("ready");
 			})
 			.catch(() => {
-				if (active) {
-					setPhase("unavailable");
-				}
+				setPhase("unavailable");
 			});
-		return () => {
-			active = false;
-		};
 	}, [adding, id, setCrumbLabel]);
+
+	useEffect(() => {
+		reloadScenario();
+	}, [reloadScenario]);
+	useReloadWhenReady(dataReady, () => {
+		if (phaseRef.current === "unavailable") {
+			reloadScenario();
+		}
+	});
 
 	useEffect(() => {
 		let active = true;

@@ -20,6 +20,8 @@ import {
 	putPin,
 	savePinScroll,
 } from "../code/pinsApi.ts";
+import { useDataReady } from "./useDataReady.ts";
+import { useReloadWhenReady } from "./useReloadWhenReady.ts";
 
 export interface PinScroll {
 	read: () => number;
@@ -82,29 +84,31 @@ export const usePins = (config: UsePinsConfig): UsePinsResult => {
 		};
 	}, []);
 
-	useEffect(() => {
-		let cancel = false;
-		setDocuments([]);
-		setReady(false);
+	const dataReady = useDataReady();
+	const reloadPins = useCallback((): void => {
 		void loadPins(config.kind)
 			.then((pins) => {
-				if (cancel || !mounted.current) {
+				if (!mounted.current) {
 					return;
 				}
 				setDocuments(pins);
 				setReady(true);
 			})
 			.catch(() => {
-				if (cancel || !mounted.current) {
+				if (!mounted.current) {
 					return;
 				}
 				setDocuments([]);
 				setReady(false);
 			});
-		return () => {
-			cancel = true;
-		};
 	}, [config.kind]);
+
+	useEffect(() => {
+		setDocuments([]);
+		setReady(false);
+		reloadPins();
+	}, [reloadPins]);
+	useReloadWhenReady(dataReady, reloadPins);
 
 	useEffect(() => {
 		if (!ready) {

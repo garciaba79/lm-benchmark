@@ -464,10 +464,17 @@
 	overflow: auto;
 	border-top: 1px solid var(--console-border);
 	background: var(--console-bg);
+	color: var(--console-ink-primary);
+	font-family: var(--font-mono);
+	font-weight: var(--weight-regular);
+	line-height: 1.55;
+	font-variant-numeric: tabular-nums;
 }
 
 .notes .empty {
 	padding: 8px 12px;
+	font-family: inherit;
+	font-size: inherit;
 }
 
 .noteList {
@@ -532,34 +539,34 @@
 
 .noteTitle {
 	color: var(--console-ink-primary);
-	font-family: var(--font-sans);
-	font-size: 13px;
-	font-weight: var(--weight-medium);
-	line-height: 17px;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+	line-height: inherit;
 }
 
 .noteSource {
 	color: var(--console-ink-muted);
-	font-family: var(--font-mono);
-	font-size: 12px;
-	line-height: 16px;
+	font-family: inherit;
+	font-size: inherit;
+	line-height: inherit;
 }
 
 .noteTime {
 	color: var(--console-header-ink);
-	font-family: var(--font-sans);
-	font-size: 12px;
-	font-weight: var(--weight-regular);
-	line-height: 16px;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: inherit;
+	line-height: inherit;
 	font-variant-numeric: tabular-nums;
 }
 
 .noteBody {
 	margin: 2px 0 0;
 	color: var(--console-header-ink);
-	font-family: var(--font-sans);
-	font-size: 13px;
-	line-height: 18px;
+	font-family: inherit;
+	font-size: inherit;
+	line-height: inherit;
 }
 
 .noteDelete {

@@ -7,7 +7,9 @@ import {
 	loadInferenceFields,
 	loadInferenceOverrides,
 } from "../../code/inferenceApi.ts";
+import { useDataReady } from "../../hooks/useDataReady.ts";
 import { useModelList } from "../../hooks/useModelList.ts";
+import { useReloadWhenReady } from "../../hooks/useReloadWhenReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
 import { useScenarioList } from "../../hooks/useScenarioList.ts";
 import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
@@ -22,6 +24,7 @@ export const InferencePage = () => {
 	const scenarios = useScenarioList("active");
 	const models = useModelList("active");
 	const running = useRunningJob();
+	const dataReady = useDataReady();
 	const [scenarioId, setScenarioId] = useState("");
 	const [modelKey, setModelKey] = useState("");
 	const [fields, setFields] = useState<InferenceFieldsPayload | null>(null);
@@ -103,12 +106,35 @@ export const InferencePage = () => {
 
 	const mongoDown = status !== null && status.mongodb.presence !== "configured";
 	const dataDown =
+		dataReady !== true ||
 		statusError ||
 		mongoDown ||
 		scenarios.error !== null ||
 		models.error !== null ||
 		overridesError ||
 		fieldsError;
+	const reloadFields = useCallback((): void => {
+		if (!modelKey) {
+			return;
+		}
+		setFieldsLoading(true);
+		loadInferenceFields(modelKey)
+			.then((payload) => {
+				setFields(payload);
+				setFieldsError(false);
+			})
+			.catch(() => {
+				setFields(null);
+				setFieldsError(true);
+			})
+			.finally(() => {
+				setFieldsLoading(false);
+			});
+	}, [modelKey]);
+	useReloadWhenReady(dataReady, () => {
+		void reloadOverrides();
+		reloadFields();
+	});
 	const locked = running || dataDown;
 
 	const scenarioOptions = useMemo((): SearchOption[] => {

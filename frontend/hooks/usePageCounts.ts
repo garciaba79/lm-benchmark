@@ -1,25 +1,31 @@
-import { useEffect, useState } from "react";
-import { reportConsoleError } from "../code/consoleReport.ts";
+import { useCallback, useEffect, useState } from "react";
+import {
+	clearConsoleReport,
+	reportConsoleErrorOnce,
+} from "../code/consoleReport.ts";
 import { loadPageCounts, type PageCounts } from "../code/countsApi.ts";
+import { useDataReady } from "./useDataReady.ts";
+import { useReloadWhenReady } from "./useReloadWhenReady.ts";
 
 export const usePageCounts = (): PageCounts | null => {
 	const [counts, setCounts] = useState<PageCounts | null>(null);
+	const dataReady = useDataReady();
 
-	useEffect(() => {
-		let active = true;
+	const reload = useCallback((): void => {
 		void loadPageCounts()
 			.then((next) => {
-				if (active) {
-					setCounts(next);
-				}
+				setCounts(next);
+				clearConsoleReport("page-counts");
 			})
 			.catch((reason: unknown) => {
-				reportConsoleError(reason);
+				reportConsoleErrorOnce("page-counts", reason);
 			});
-		return () => {
-			active = false;
-		};
 	}, []);
+
+	useEffect(() => {
+		reload();
+	}, [reload]);
+	useReloadWhenReady(dataReady, reload);
 
 	return counts;
 };

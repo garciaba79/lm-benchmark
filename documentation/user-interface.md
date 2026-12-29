@@ -47,36 +47,38 @@ Use these when the view calls for them.
 
 The console is a full-width panel flush to the bottom of the window. It is closed by default.
 
-When collapsed, the header shows the label "Console", then the newest notification or, when that list is empty, the newest log line. On the right it shows the job progress detail, the status word, and a colored dot. The progress detail is the model or scenario and how far the job has gone, such as a name and `3/3`. It stays for the configured hold after the last update, then drops. Clicking the header opens the panel.
+When collapsed, the header shows the label "Console", the unread notification count when any notification is unseen, and the highest-precedence unread notification that is still relevant. When two unread notifications share the same precedence, the newest one is shown. When no unread still-relevant notification remains, the space after the label stays empty. The header does not show a log line. On the right it shows the job progress detail, the status word, and a colored dot. The progress detail is the model or scenario and how far the job has gone, such as a name and `3/3`. It stays for the configured hold after the last update, then drops. Clicking the header opens the panel.
 
-When open, the same header stays at the top. A thin toolbar contains Copy, Clear, Clear All, and a filter for Info, Errors, or Both. Clear hides the active section and is disabled while the filter is Both. Clear All hides both sections. The log shows the newest lines at the bottom. It auto-scrolls unless the user has scrolled up.
+When open, the same header stays at the top. On the Log tab it still shows the unread count when any notification is unseen, and the highest-precedence unread notification that is still relevant. On the Notifications tab both the count and the notification text stay hidden. A thin toolbar contains Copy, Clear, Clear All, and a filter for Info, Errors, or Both. Clear hides the active section and is disabled while the filter is Both. Clear All hides both sections. The log shows the newest lines at the bottom. It auto-scrolls unless the user has scrolled up.
 
 Long messages and older groups can be expanded or collapsed inline. Stack traces stay collapsed by default.
 
-The console also has a notifications list. A badge on the console label shows the number of unseen notifications. The user can switch between the log and the notifications. Notifications are persistent messages such as "Benchmark completed" or "Evaluation failed". They remain until the user deletes them. While the notifications list is showing, unseen rows are marked seen and the badge clears. A running process may use the same blue as the busy status, on a log line and on a notification.
+The console also has a notifications list. A badge on the console label shows the number of unseen notifications while the panel is collapsed, and while it is open on the Log tab. The user can switch between the log and the notifications. Notifications are persistent messages such as "Benchmark completed" or "Evaluation failed". They remain until the user deletes them. The app does not remove or clear them on its own. Every notification has a numeric precedence. Data server down is 10, MongoDB down or unknown is 8, LM Studio down is 6, and every other notification is 0. While the panel is open on the notifications list, unseen rows are marked seen, and the title bar hides both the unread count and the notification text. A collapsed panel does not mark rows seen. Clearing notifications removes both the count and the title-bar text. A running process may use the same blue as the busy status, on a log line and on a notification.
 
 The console only displays information. It does not start work.
 
-Clearing the error log, clearing all logs, or clearing notifications returns a finished Error or Warning header to Ready. A Busy header stays while a job is running. Clearing Info does not change an error header.
+Clearing the error log, clearing all logs, or clearing notifications returns a finished job Error or Warning header to Ready. A service Error or Warning stays while that service is still down. A Busy header stays while a job is running. Clearing Info does not change an error header.
 
 A view reports a failed action through one console notification. It does not paint that failure as a red line on the page.
 
 ## Service status
 
-The shell checks the data server before it opens the event stream or the notification poll. While that check fails, both stay stopped and the shell tries again every 20 seconds. When the check succeeds, the stream and the poll start. The browser does not record each refused connection.
+The shell and the pages share one health poll, every 20 seconds. The shell checks the data server and MongoDB before it opens the event stream or the notification poll. While either check fails, both stay stopped. When both succeed, the stream and the poll start. The browser does not record each refused connection.
 
-`GET /api/health` returns 200 while the API process is up. The body reports the API and MongoDB. It reports LM Studio only when the request asks for it.
+`GET /api/health` returns 200 while the API process is up. The body reports the API and MongoDB. It reports LM Studio only when the request asks for it. An unknown LM Studio result counts as down.
 
-The shell keeps one warning notification per problem, and it does not send that notification again while it is still in the list. The user can delete it. The next failed check sends it again. A check that recovers removes its notification.
+The header follows that report. A running job stays Busy. An unreachable data server or MongoDB shows Error. A required LM Studio that is down or unknown shows Warning. The host sets that tone itself. It does not publish a status frame for it.
 
-- “The data server is not running.” The request to the API failed.
-- “MongoDB connection is unknown.” The API is down, so the page cannot see MongoDB.
+The shell keeps one warning notification per problem, and it does not send that notification again while it is still in the list. Those warnings use the health source and a `local:` id. The app does not remove or clear a notification on its own. The user can delete it. The next failed check sends it again. A check that recovers leaves the earlier warning in the list, updates the header status, and stops showing that warning in the title bar when it is the current title-bar text. Other notifications stay in the title bar under the usual collapsed and Log-tab rules until the user views or clears them. A page that does not need LM Studio also leaves an earlier LM Studio warning in the list. The same console error is not written again while that failure is still open. When the required services recover, the current page reloads its list.
+
+- “The data server is not running.” The request to the API failed. This warning is sent first.
+- “MongoDB connection is unknown.” The API is down, so the page cannot see MongoDB. This warning is sent after the data-server warning. Both stay in the list.
 - “MongoDB is not running.” The API is up and reports MongoDB down.
-- “LM Studio is not running.” The API reports LM Studio down, or the page reached the saved address directly and the connection was refused.
+- “LM Studio is not running.” The check reports LM Studio down, or the page reached the saved address and the request failed.
 
-The page remembers the LM Studio address after a successful settings load. While the API is down, the page may use that saved address. A direct check that does not clearly refuse the connection stays unknown and sends no notification. A view that does not need LM Studio does not check it.
+The page remembers the LM Studio address after a successful settings load. While the API is down, the page may use that saved address. A failed direct check counts as down. A view that does not need LM Studio does not check it. Evaluate checks LM Studio only when the provider chosen on that page is LM Studio.
 
-Results and Evaluations need the data server and MongoDB. Update models and Benchmark also need LM Studio. Evaluate needs LM Studio only when the provider chosen on that page is LM Studio. Inference settings needs the data server and MongoDB to save or delete. Its live form also needs LM Studio. When LM Studio is down, the stored overrides stay visible and Delete still works. A data page that cannot load shows one line in the muted text color, such as “The model list is unavailable.” An action page shows no failure sentence. Its buttons stay disabled while the global lock is held. The console status, its log, and its notifications are the indication when a required service is down or unknown.
+Results and Evaluations need the data server and MongoDB. Update models and Benchmark also need LM Studio. Evaluate needs LM Studio only when the provider chosen on that page is LM Studio. Inference settings needs the data server and MongoDB to save or delete. Its live form also needs LM Studio. When LM Studio is down, the stored overrides stay visible and Delete still works. A data page that cannot load shows one line in the muted text color, such as “The model list is unavailable.” An action page shows no failure sentence. Its buttons stay disabled while the global lock is held, and while a required service is not ready. The console status, its log, and its notifications are the indication when a required service is down or unknown.
 
 ## Models (Data)
 
@@ -106,7 +108,7 @@ The search placeholder is "Search models...", the same text as the Models list. 
 
 Refresh models reads LM Studio, marks listed models active, marks missing models inactive, and records the refresh time. It does not delete models. Dry run may call LM Studio so it can show what would change. It writes nothing.
 
-Both buttons are disabled while the global process lock is held, and while the model list cannot load. The page shows no failure sentence for a refresh. The console status, its log, and its notifications show when the data server, MongoDB, or LM Studio is not ready. A list that cannot load shows one muted line: "The model list is unavailable."
+Both buttons are disabled while the global process lock is held, while the data server, MongoDB, or LM Studio is not ready, and while the model list cannot load. The page shows no failure sentence for a refresh. The console status, its log, and its notifications show when a required service is not ready. A list that cannot load shows one muted line: "The model list is unavailable."
 
 ## Scenarios
 

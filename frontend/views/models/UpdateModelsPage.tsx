@@ -11,6 +11,7 @@ import {
 } from "../../code/modelsApi.ts";
 import { readIdList, toggleRow, writeIdList } from "../../code/rowSelection.ts";
 import { useModelList } from "../../hooks/useModelList.ts";
+import { useServicesReady } from "../../hooks/useServicesReady.ts";
 import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { modelSearchText, refreshAge } from "./formatModel.ts";
 import { ModelTable } from "./ModelTable.tsx";
@@ -31,6 +32,7 @@ const readUpdateSelection = (): string[] => {
 export const UpdateModelsPage = () => {
 	const { t } = useTranslation();
 	const { payload, error, loading, reload } = useModelList("active");
+	const servicesReady = useServicesReady() === true;
 	const { status } = useSettingsStatus();
 	const showDryRun = status?.benchmark.showDryRun === true;
 	const [query, setQuery] = useState("");
@@ -140,7 +142,8 @@ export const UpdateModelsPage = () => {
 		}
 	};
 
-	const busy = currentJob !== null || pending !== null || error !== null;
+	const busy =
+		currentJob !== null || pending !== null || !servicesReady || error !== null;
 	const keysClass = showKeys
 		? `${classes.keys} ${classes.keysOn}`
 		: classes.keys;

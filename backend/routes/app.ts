@@ -21,6 +21,7 @@ import { registerModelRoutes } from "./models.js";
 import { registerNotificationRoutes } from "./notifications.js";
 import { registerPinRoutes } from "./pins.js";
 import { registerResultRoutes } from "./results.js";
+import { registerScenarioPromptRoutes } from "./scenarioPrompt.js";
 import { registerScenarioRoutes } from "./scenarios.js";
 
 type Role = "evaluation" | "summary";
@@ -55,6 +56,7 @@ export function createApp(): Hono {
 	registerModelRoutes(app);
 	registerPinRoutes(app);
 	registerScenarioRoutes(app);
+	registerScenarioPromptRoutes(app);
 	registerInferenceRoutes(app);
 	registerBenchmarkRoutes(app);
 	registerEvaluateRoutes(app);

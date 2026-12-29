@@ -21,6 +21,7 @@ The left navigation has two groups.
 - Benchmark
 - Evaluate
 - Inference settings
+- Scenario prompt
 
 Each item has an icon. Data items use quieter list or document icons. Action items use icons that suggest starting work. When the panel is collapsed, only the icons remain. The active page is highlighted.
 
@@ -146,7 +147,7 @@ Edit and Delete are outline buttons. Edit is not a solid primary button. Delete 
 
 Add is `/scenarios/add`. Edit is `/scenarios/:id/edit`. They share one form. Add creates a scenario. Edit updates one. The editor does not write the question folder.
 
-The form has no section headings. The fields are Name, Description, System prompt, then Category and Context size on one row, then Questions. Name and category are required. The name box is at most 380px wide and its placeholder is "e.g. Expense Builder". Description and the system prompt are the full width of the form, about five rows. Their placeholders are "Describe what this scenario tests..." and "Optional system prompt for all questions in this scenario...". Category is a 220px select, a plus button that opens an inline name row, and a trash button. The new-category placeholder is "Single-level category...". Removing a category is disabled when other scenarios use it, with the tooltip "Can't remove a category when used by other scenarios." Context size is a 200px number, greater than zero, or empty to leave it unset. Its placeholder is "Optional (0–128000)". Questions are a 270px list and an editor. The question placeholder is "Enter question text or Markdown...". The question box stretches to the bottom of the page, just above the console. The list stays when there are no questions. Questions can be selected, edited, added, removed, and reordered. The latest removal can be undone until the user leaves. The path line shows the business key. Edit's button is Cancel. Add's button is Delete. Neither is a solid primary button. Add and edit use the same placeholders.
+The form has no section headings. The fields are Name, Description, System prompt, then Category and Context size on one row, then Questions. Add starts with a copy of the current default system prompt. The user can edit, clear, or replace it. After that copy, the scenario owns its own prompt. Name and category are required. The name box is at most 380px wide and its placeholder is "e.g. Expense Builder". Description and the system prompt are the full width of the form, about five rows. Their placeholders are "Describe what this scenario tests..." and "Optional system prompt for all questions in this scenario...". Category is a 220px select, a plus button that opens an inline name row, and a trash button. The new-category placeholder is "Single-level category...". Removing a category is disabled when other scenarios use it, with the tooltip "Can't remove a category when used by other scenarios." Context size is a 200px number, greater than zero, or empty to leave it unset. Its placeholder is "Optional (0–128000)". Questions are a 270px list and an editor. The question placeholder is "Enter question text or Markdown...". The question box stretches to the bottom of the page, just above the console. The list stays when there are no questions. Questions can be selected, edited, added, removed, and reordered. The latest removal can be undone until the user leaves. The path line shows the business key. Edit's button is Cancel. Add's button is Delete. Neither is a solid primary button. Add and edit use the same placeholders.
 
 The form saves when the user leaves the page. It does not save on each field. Leaving with a blank name or category, or an invalid context size, stays on the page and shows the validation. Nothing is written.
 
@@ -177,6 +178,16 @@ The list below the form is titled Scenario and model settings. It uses the same 
 While the global lock is held, the page stays readable. The user can still select a pair and read the form and the list. Field controls, reset, and Delete are disabled. Those controls are also disabled while the data server or MongoDB is not ready. The nav item and the Benchmark button still open the page. When those services are down, the page shows one muted line and no failure sentence. A failed save or delete is one console notification.
 
 If LM Studio is not running, the form still shows empty sampler fields and one muted line says so. Saved settings stay visible, and Delete still works when the data server is ready.
+
+## Scenario prompt (Action)
+
+The route is `/scenario-prompt`. The edit route is `/scenario-prompt/edit`. The page does not pin. The shell breadcrumb is Actions, then Scenario prompt. The details view is the default. Edit opens the edit view.
+
+The title is "Scenario prompt". The subtitle is "Default system prompt scenarios use for benchmarks." Edit is an outline button. The stored prompt is shown under the header. When the text contains Markdown, it is rendered with the same Markdown renderer as scenario questions. Plain text stays text. When no prompt is set, the page says "No default system prompt is set. New scenarios created in the app will start with an empty system prompt."
+
+The edit title is "Edit scenario prompt". The subtitle is the same as the details view. The field is System prompt, a full-width text area. The hint is "Supports plain text or Markdown." Clear prompt empties the text area. Cancel is an outline button. There is no Save button. The form saves when the user leaves the page. Cancel and Back undo the changes and return to the details view. With changes, Cancel asks "Are you sure you want to cancel editing the scenario prompt and undo your changes?" Changing this default does not alter existing scenarios and does not delete their data.
+
+Edit, the text area, and Clear prompt are disabled while the global lock is held or the data server or MongoDB is not ready. A failed save is one console notification. The page does not need LM Studio.
 
 ## Benchmark (Action)
 

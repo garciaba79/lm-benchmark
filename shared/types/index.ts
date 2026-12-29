@@ -187,6 +187,7 @@ export type {
 	ScoreRow,
 } from "./score.js";
 export type {
+	ScenarioPromptPayload,
 	SettingsBenchmarkStatus,
 	SettingsEvaluationStatus,
 	SettingsLmStudioStatus,

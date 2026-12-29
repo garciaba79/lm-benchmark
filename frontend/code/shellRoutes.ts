@@ -10,6 +10,7 @@ export type NavIcon =
 	| "play"
 	| "sliders"
 	| "squareCheck"
+	| "messageSquareText"
 	| "settings";
 
 export interface NavItem {
@@ -83,6 +84,12 @@ export const navGroups: NavGroup[] = [
 				labelKey: "nav.inference",
 				icon: "sliders",
 				match: "exact",
+			},
+			{
+				to: "/scenario-prompt",
+				labelKey: "nav.scenarioPrompt",
+				icon: "messageSquareText",
+				match: "prefix",
 			},
 		],
 	},
@@ -235,6 +242,22 @@ const crumbPatterns: CrumbPattern[] = [
 		pattern: "/inference",
 		crumbs: () => {
 			return [actionsGroup, { labelKey: "nav.inference", to: null }];
+		},
+	},
+	{
+		pattern: "/scenario-prompt/edit",
+		crumbs: () => {
+			return [
+				actionsGroup,
+				{ labelKey: "nav.scenarioPrompt", to: "/scenario-prompt" },
+				{ labelKey: "pages.scenarioPrompt.editCrumb", to: null },
+			];
+		},
+	},
+	{
+		pattern: "/scenario-prompt",
+		crumbs: () => {
+			return [actionsGroup, { labelKey: "nav.scenarioPrompt", to: null }];
 		},
 	},
 	{

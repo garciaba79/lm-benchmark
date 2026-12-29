@@ -113,6 +113,7 @@ export function seedSettings(): Omit<AppSettingsDocument, "_id"> {
 			...defaultConsoleSettings,
 			sources: { ...defaultConsoleSettings.sources },
 		},
+		defaultSystemPrompt: "",
 	};
 }
 
@@ -220,6 +221,7 @@ export function parseStoredSettings(value: unknown): AppSettingsDocument {
 			),
 		},
 		console: readConsole(value.console, seed.console),
+		defaultSystemPrompt: storedPrompt(value.defaultSystemPrompt),
 	};
 }
 
@@ -794,6 +796,13 @@ function httpUrl(value: unknown, fallback: string): string {
 		return fallback;
 	}
 	return stripTrailingSlashes(value.trim());
+}
+
+function storedPrompt(value: unknown): string {
+	if (typeof value !== "string") {
+		return "";
+	}
+	return value.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

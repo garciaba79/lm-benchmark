@@ -6,7 +6,7 @@ Briefing for a cloud model that needs to understand this project without opening
 
 LM Benchmark tests local models in LM Studio by asking them a series of questions across topics and categories. It saves each model's answers and the speed numbers, and can send those answers to a cloud model to evaluate, rank, and score them.
 
-The app is TypeScript. A shell in `backend/shell/` starts a workflow. The service under `backend/services/` does the work and writes MongoDB. MongoDB is the source of truth. A missing document is missing. The scenario document holds the questions, name, description, system prompt, and context size. `pnpm scenarios` updates that document from the question folders. Import inserts a missing id and does not replace one that is already stored.
+The app is TypeScript. A shell in `backend/shell/` starts a workflow. The service under `backend/services/` does the work and writes MongoDB. MongoDB is the source of truth. A missing document is missing. The scenario document holds the questions, name, description, system prompt, and context size. `pnpm scenarios` updates that document from the question folders. Import inserts a missing id and does not replace one that is already stored. Settings stores a default system prompt. A scenario created in the app receives a copy of that prompt. Changing the default later does not change existing scenarios.
 
 LM Studio's address is saved in Settings. A new settings document uses `http://localhost:1234`. The same address and optional token are used by benchmarks and by evaluation when the provider is LM Studio. Settings also stores a summary model. No service uses that model.
 

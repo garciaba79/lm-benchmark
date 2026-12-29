@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+### Scenario prompt
+
+Settings stores a default system prompt. The Actions page Scenario prompt shows that text and can edit it. A scenario created in the app receives a copy. Changing the default does not alter existing scenarios or delete their data. Changing a scenario’s own system prompt still wipes that scenario’s related data after confirmation. `pnpm scenarios` still writes a folder’s nearest `system.md`.
+
 ### Helper summaries
 
 `pnpm scenarios` and `pnpm benchmark` no longer ask a helper model for a summary, and they no longer store that text. Import no longer copies `info.json` or `info.md` helper notes into MongoDB. Existing `scenarios_helper` meta documents and `helper_summary` fields on scenario documents are removed. Settings still saves the Summary model. No service uses that model.

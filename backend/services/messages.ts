@@ -100,6 +100,9 @@ export const messages = {
 			`${label} model list failed: ${error}`,
 		storageUnavailable: "Settings storage is unavailable.",
 		invalidConsole: "Console settings were not recognized.",
+		invalidPrompt: "The scenario prompt was not recognized.",
+		promptUnavailable: "The scenario prompt is unavailable.",
+		promptSaveFailed: "The scenario prompt could not be saved.",
 		expectedRange: (name: string, min: number, max: number) =>
 			`${name} must be from ${min} to ${max}.`,
 		expectedNonNegativeInt: (name: string) =>

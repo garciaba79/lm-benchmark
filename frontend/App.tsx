@@ -16,6 +16,8 @@ import { ModelsPage } from "./views/models/ModelsPage.tsx";
 import { UpdateModelsPage } from "./views/models/UpdateModelsPage.tsx";
 import { ResultsPage } from "./views/results/ResultsPage.tsx";
 import { SettingsPage } from "./views/SettingsPage.tsx";
+import { ScenarioPromptEditPage } from "./views/scenarioPrompt/ScenarioPromptEditPage.tsx";
+import { ScenarioPromptPage } from "./views/scenarioPrompt/ScenarioPromptPage.tsx";
 import { ScenarioDetailPage } from "./views/scenarios/ScenarioDetailPage.tsx";
 import { ScenarioEditPage } from "./views/scenarios/ScenarioEditPage.tsx";
 import { ScenariosPage } from "./views/scenarios/ScenariosPage.tsx";
@@ -84,6 +86,8 @@ const router = createBrowserRouter([
 			{ path: "models", element: <ModelsPage /> },
 			{ path: "models/:id", element: <ModelDetailPage /> },
 			{ path: "inference", element: <InferencePage /> },
+			{ path: "scenario-prompt", element: <ScenarioPromptPage /> },
+			{ path: "scenario-prompt/edit", element: <ScenarioPromptEditPage /> },
 			{ path: "update-models", element: <UpdateModelsPage /> },
 			{ path: "settings", element: <SettingsPage /> },
 		],

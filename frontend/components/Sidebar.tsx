@@ -5,6 +5,7 @@ import {
 	FileText,
 	List,
 	type LucideIcon,
+	MessageSquareText,
 	Play,
 	RefreshCw,
 	Settings,
@@ -33,6 +34,7 @@ const navIcons: Record<NavIcon, LucideIcon> = {
 	play: Play,
 	sliders: SlidersHorizontal,
 	squareCheck: SquareCheck,
+	messageSquareText: MessageSquareText,
 	settings: Settings,
 };
 

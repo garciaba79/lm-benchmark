@@ -415,7 +415,7 @@ export const BenchmarkPage = () => {
 							{t("pages.benchmark.all")}
 						</button>
 					</fieldset>
-					<Link to="/inference" className={classes.secondary}>
+					<Link to="/inference-settings" className={classes.secondary}>
 						<SlidersHorizontal size={14} strokeWidth={1.65} aria-hidden />
 						{t("pages.benchmark.inference")}
 					</Link>

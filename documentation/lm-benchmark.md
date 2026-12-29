@@ -54,7 +54,7 @@ documentation/    these documents
 meta/             lock files for benchmark and evaluate
 ```
 
-A scenario folder under `scenarios/` that contains `test.json` is one source of a scenario. The stored id is the business key `category/name`, such as `function/fetch weather`. The page route uses the document id. The user can also add a scenario in the app. That scenario has no question folder.
+A scenario folder under `scenarios/` that contains `test.json` is one source of a scenario. The stored id is the business key `category/name`, such as `function/fetch weather`. The page route uses the document id. The Results pair route is `/results/scenarios/{scenarioId}/models/{modelId}` and uses those document ids. The user can also add a scenario in the app. That scenario has no question folder.
 
 ## Run and Update
 

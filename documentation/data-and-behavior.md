@@ -8,7 +8,7 @@ Benchmark and evaluation are different actions. A benchmark writes results. An e
 
 ## Keys and identity
 
-- **Scenario id**: The business key `category/name`. Both parts are lowercased, repeated spaces are collapsed, and slashes are removed from each part, so the key has one slash. Example: `agentic/expense builder`. A scenario that still comes from a question folder uses that folder path until the user changes the category or name. The page route uses the document UUID, not this key. One live document per key.
+- **Scenario id**: The business key `category/name`. Both parts are lowercased, repeated spaces are collapsed, and slashes are removed from each part, so the key has one slash. Example: `agentic/expense builder`. A scenario that still comes from a question folder uses that folder path until the user changes the category or name. The page route uses the document UUID, not this key. One live document per key. The Results pair route is `/results/scenarios/{scenarioId}/models/{modelId}` and uses those document UUIDs.
 - **Model key**: The unique string LM Studio uses for a model.
 - **Result**: Scenario id + model key. One live document. The document's `created` time identifies that run.
 - **Evaluation**: Scenario id + evaluation provider + evaluation model id. One live conversation.

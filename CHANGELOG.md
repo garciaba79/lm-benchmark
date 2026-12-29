@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+### Routes and breadcrumbs
+
+The Results pair route is `/results/scenarios/{scenarioId}/models/{modelId}` and uses the scenario and model document ids. The Results breadcrumb shows Results, the scenario name, and the model name. Those names are plain text. Breadcrumbs no longer start with Data or Actions. Inference settings is at `/inference-settings`.
+
 ### Scenario prompt
 
 Settings stores a default system prompt. The Actions page Scenario prompt shows that text and can edit it. A scenario created in the app receives a copy. Changing the default does not alter existing scenarios or delete their data. Changing a scenario’s own system prompt still wipes that scenario’s related data after confirmation. `pnpm scenarios` still writes a folder’s nearest `system.md`.

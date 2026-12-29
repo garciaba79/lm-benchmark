@@ -1,9 +1,11 @@
 /**
  * Read models for the Results page.
- * Routes use the scenario business key. Stored identity stays scenario + model key.
+ * Routes use the scenario and model document UUIDs.
+ * Stored identity stays scenario + model key.
  */
 
 export interface ResultIndexModel {
+	id: string;
 	key: string;
 	displayName: string;
 }
@@ -24,8 +26,8 @@ export interface ResultIndexScenario {
 
 export interface ResultIndex {
 	newest: {
-		scenario: string;
-		key: string;
+		scenarioId: string;
+		modelId: string;
 	} | null;
 	scenarios: ResultIndexScenario[];
 }
@@ -38,6 +40,7 @@ export interface ResultTurnView {
 
 export interface ResultView {
 	id: string;
+	modelId: string;
 	scenario: string;
 	name: string;
 	key: string;

@@ -3,6 +3,7 @@
  * This read does not call LM Studio.
  */
 
+import type { ModelDocument } from "../../shared/types/model.js";
 import type {
 	ResultIndex,
 	ResultIndexEvaluation,
@@ -11,6 +12,7 @@ import type {
 	ResultView,
 } from "../../shared/types/resultView.js";
 import type { ScenarioDocument } from "../../shared/types/scenario.js";
+import { isDocumentId } from "../../shared/types/scenarioKey.js";
 import { parseDate } from "../services/import/dates.js";
 import { getDb } from "./connection.js";
 import { isRecord } from "./documents.js";
@@ -101,6 +103,7 @@ export async function listResultIndex(): Promise<ResultIndex> {
 		};
 		if (!row.models.some((item) => item.key === modelKey)) {
 			row.models.push({
+				id: model.id,
 				key: modelKey,
 				displayName: modelName(model, record),
 			});
@@ -109,7 +112,7 @@ export async function listResultIndex(): Promise<ResultIndex> {
 		const stamp = resultMillis(record);
 		if (stamp !== null && stamp >= newestMs) {
 			newestMs = stamp;
-			newest = { scenario: scenarioKey, key: modelKey };
+			newest = { scenarioId: scenario._id, modelId: model.id };
 		}
 	}
 	addEvaluations(grouped, scores, "judge_model");
@@ -127,14 +130,25 @@ export async function listResultIndex(): Promise<ResultIndex> {
 
 export async function loadResultView(
 	scenarioId: string,
-	modelKey: string,
+	modelId: string,
 ): Promise<ResultView | null> {
-	const scenarioKey = scenarioId.trim();
-	const key = modelKey.trim();
-	if (!scenarioKey || !key) {
+	const scenarioDocumentId = scenarioId.trim();
+	const modelDocumentId = modelId.trim();
+	if (!isDocumentId(scenarioDocumentId) || !isDocumentId(modelDocumentId)) {
 		return null;
 	}
 	const db = await getDb();
+	const scenario = await db
+		.collection<ScenarioDocument>(collections.scenarios)
+		.findOne({ _id: scenarioDocumentId });
+	const model = await db
+		.collection<ModelDocument>(collections.models)
+		.findOne({ _id: modelDocumentId });
+	if (!scenario?.scenario || !model?.key) {
+		return null;
+	}
+	const scenarioKey = scenario.scenario;
+	const key = model.key;
 	const result = asRecord(
 		await db
 			.collection(collections.results)
@@ -143,17 +157,14 @@ export async function loadResultView(
 	if (!result) {
 		return null;
 	}
-	const scenario = await db
-		.collection<ScenarioDocument>(collections.scenarios)
-		.findOne({ scenario: scenarioKey });
-	const model = await db.collection(collections.models).findOne({ key });
 	const messages = turnViews(result.messages);
 	const stats = turnStats(messages);
 	const contextLength = contextLengthFrom(result);
 	return {
-		id: scenario?._id ?? "",
+		id: scenario._id,
+		modelId: model._id,
 		scenario: scenarioKey,
-		name: scenario ? scenarioName(scenario) : scenarioKey,
+		name: scenarioName(scenario),
 		key,
 		displayName: modelDisplayName(result, model, key),
 		finished: finishedIso(result),
@@ -199,20 +210,25 @@ function addEvaluations(
 }
 
 async function loadActiveModels(): Promise<
-	Map<string, { key: string; displayName: string }>
+	Map<string, { id: string; key: string; displayName: string }>
 > {
 	const db = await getDb();
 	const documents = await db
 		.collection(collections.models)
 		.find({ active: true }, { projection: { key: 1, display_name: 1 } })
 		.toArray();
-	const models = new Map<string, { key: string; displayName: string }>();
+	const models = new Map<
+		string,
+		{ id: string; key: string; displayName: string }
+	>();
 	for (const document of documents) {
 		const key = text(document.key);
-		if (!key) {
+		const id = text(document._id);
+		if (!key || !id) {
 			continue;
 		}
 		models.set(key, {
+			id,
 			key,
 			displayName: text(document.display_name) || key,
 		});

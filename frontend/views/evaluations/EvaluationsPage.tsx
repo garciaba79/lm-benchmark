@@ -686,7 +686,7 @@ export const EvaluationsPage = () => {
 					>
 						<ScoreHeading query={query} onQuery={handleQuery} />
 						<ScoreTable
-							scenario={activeReport.scenario}
+							scenarioId={activeReport.id}
 							rows={rows}
 							peaks={peaks}
 							selected={selection}

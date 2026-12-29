@@ -19,10 +19,10 @@ export const loadResultIndex = async (): Promise<ResultIndex> => {
 };
 
 export const loadResultView = async (
-	scenario: string,
-	key: string,
+	scenarioId: string,
+	modelId: string,
 ): Promise<ResultView | null> => {
-	const path = `/api/results?scenario=${encodeURIComponent(scenario)}&key=${encodeURIComponent(key)}`;
+	const path = `/api/results?scenarioId=${encodeURIComponent(scenarioId)}&modelId=${encodeURIComponent(modelId)}`;
 	const response = await fetch(path);
 	const body = await readBody(response);
 	if (response.status === 404) {
@@ -90,11 +90,15 @@ const isView = (body: unknown): body is ResultView => {
 		return false;
 	}
 	const record = body as {
+		id?: unknown;
+		modelId?: unknown;
 		scenario?: unknown;
 		key?: unknown;
 		messages?: unknown;
 	};
 	return (
+		typeof record.id === "string" &&
+		typeof record.modelId === "string" &&
 		typeof record.scenario === "string" &&
 		typeof record.key === "string" &&
 		Array.isArray(record.messages)

@@ -1,4 +1,5 @@
 import type { ModelFilter, ModelListPayload, ModelView } from "shared/types";
+import { readMessengerSnapshot } from "./messengerStore.ts";
 
 export class ModelsRequestError extends Error {
 	readonly status: number;
@@ -81,7 +82,7 @@ export const waitUntilJobEnds = async (
 	isActive: () => boolean,
 ): Promise<void> => {
 	while (isActive()) {
-		await delay(500);
+		await delay(readMessengerSnapshot().jobWaitMs);
 		if (!isActive()) {
 			return;
 		}

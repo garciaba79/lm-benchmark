@@ -30,6 +30,8 @@ The header is visible whether the panel is open or closed. The toolbar and the l
 
 When the host omits `notifications`, the badge and the Log / Notifications switch stay hidden, and the panel behaves as the log only.
 
+The host may include browser-only notices in that list. The panel draws them like any other notification. A row with `notDeletable` set has no delete control. Clear still asks the host to remove rows. The host keeps a `notDeletable` row.
+
 ## Messages
 
 Each message has `id`, `timestamp`, `level`, `source`, `kind`, and `text`. Optional fields are `body`, `stack`, `bodyOmitted`, `dismissed`, and `jobId`.
@@ -68,8 +70,9 @@ Notifications are a second list. They are not mixed into `messages`. The shape i
 | `source` | Optional label for where it came from. |
 | `seen` | Whether the user has opened the list or marked it seen. |
 | `rank` | Numeric precedence. Higher means higher importance. The host chooses `headerNotification` from this field. |
+| `notDeletable` | Optional. When true, the row has no delete control. |
 
-The row is compact: a level dot, the title, the source, a relative time, the optional body, and a delete control. The list, including the empty line, uses the same monospace face and font size as the log. Info and success use the same green as an ordinary line. `running` uses the busy blue. Warn uses the warning color. Error uses the error color. Newest rows are at the top. The list stays until the host removes a row. While the panel is open and the notifications channel is showing, the unseen ids are passed to `onMarkSeen`, including a row that arrives during that view. A collapsed panel does not mark rows seen. Scrolling does not mark them. The badge does not change because new log lines arrive. An empty list shows `labels.emptyNotifications`.
+The row is compact: a level dot, the title, the source, a relative time, the optional body, and a delete control unless `notDeletable` is set. The list, including the empty line, uses the same monospace face and font size as the log. Info and success use the same green as an ordinary line. `running` uses the busy blue. Warn uses the warning color. Error uses the error color. Newest rows are at the top. The list stays until the host removes a row. While the panel is open and the notifications channel is showing, the unseen ids are passed to `onMarkSeen`, including a row that arrives during that view. A collapsed panel does not mark rows seen. Scrolling does not mark them. The badge does not change because new log lines arrive. An empty list shows `labels.emptyNotifications`.
 
 ## Header
 

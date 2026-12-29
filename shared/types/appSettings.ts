@@ -55,6 +55,13 @@ export interface ConsoleSettings {
 	filter: ConsoleFilterSetting;
 	/** Seconds to keep the last job progress line in the header. */
 	progressHoldSeconds: number;
+	/** When false, the UI stops the event stream, notification pull, and health poll. */
+	messenger: boolean;
+	healthSeconds: number;
+	notificationSeconds: number;
+	jobCheckSeconds: number;
+	jobWaitMs: number;
+	logCheckMs: number;
 	sources: ConsoleSourceSettings;
 }
 
@@ -71,6 +78,12 @@ export const defaultConsoleSettings: ConsoleSettings = {
 	showStacks: true,
 	filter: "both",
 	progressHoldSeconds: 300,
+	messenger: true,
+	healthSeconds: 20,
+	notificationSeconds: 3,
+	jobCheckSeconds: 1,
+	jobWaitMs: 500,
+	logCheckMs: 500,
 	sources: {
 		frontend: true,
 		backend: true,
@@ -90,6 +103,15 @@ export const settingsNumberLimits = {
 	timeoutSeconds: { min: 1, max: 3600 },
 	maxTokens: { min: 1, max: 128000 },
 	chatTimeoutSeconds: { min: 1, max: 3600 },
+} as const;
+
+/** Inclusive bounds for the console messenger timers. */
+export const consoleTimerLimits = {
+	healthSeconds: { min: 5, max: 120 },
+	notificationSeconds: { min: 1, max: 60 },
+	jobCheckSeconds: { min: 1, max: 30 },
+	jobWaitMs: { min: 250, max: 5000 },
+	logCheckMs: { min: 200, max: 5000 },
 } as const;
 
 /** AES-256-GCM ciphertext. `null` means the secret is not set. */

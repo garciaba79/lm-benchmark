@@ -22,6 +22,7 @@ export type Notification = {
 	source?: string;
 	seen: boolean;
 	rank: number;
+	notDeletable?: boolean;
 };
 
 export const toNotification = (raw: object): Notification => {

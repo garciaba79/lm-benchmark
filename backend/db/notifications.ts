@@ -52,9 +52,12 @@ export async function deleteNotification(id: string): Promise<boolean> {
 	return result.deletedCount === 1;
 }
 
-export async function deleteNotifications(): Promise<void> {
+export async function deleteNotifications(
+	keep?: readonly string[],
+): Promise<void> {
 	const db = await getDb();
+	const filter = keep && keep.length > 0 ? { _id: { $nin: [...keep] } } : {};
 	await db
 		.collection<NotificationDocument>(collections.notifications)
-		.deleteMany({});
+		.deleteMany(filter);
 }

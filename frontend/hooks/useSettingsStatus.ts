@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SettingsStatus } from "shared/types";
+import { applyMessengerSettings } from "../code/messengerStore.ts";
 import {
 	loadSettingsStatus,
 	subscribeSettingsStatus,
@@ -17,6 +18,7 @@ export const useSettingsStatus = (): {
 
 	useEffect(() => {
 		return subscribeSettingsStatus((next) => {
+			applyMessengerSettings(next.console);
 			setStatus(next);
 			setError(false);
 		});
@@ -27,6 +29,7 @@ export const useSettingsStatus = (): {
 		loadSettingsStatus()
 			.then((next) => {
 				if (active) {
+					applyMessengerSettings(next.console);
 					setStatus(next);
 				}
 			})
@@ -44,6 +47,7 @@ export const useSettingsStatus = (): {
 	useReloadWhenReady(dataReady, () => {
 		void loadSettingsStatus()
 			.then((next) => {
+				applyMessengerSettings(next.console);
 				setStatus(next);
 				setError(false);
 			})

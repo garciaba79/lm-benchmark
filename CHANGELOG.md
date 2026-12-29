@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 2026-12-29
+
+### Messenger service notices
+
+The console setting is named Messenger service. Each time that service is turned off, the app stores “Messenger is not running.” and “Actions need the messenger service.” before the switch is saved. Each time it is turned back on, the app stores “Messenger is now running”. Those rows stay in MongoDB until they are cleared. While the service is off, the newest off pair has no delete control, and Clear leaves that pair. Other notifications can still be deleted or cleared while the service is off.
+
+### Settings switches
+
+Boolean Settings options use a Switch. That includes Messenger service, the other console on/off options, and Show dry run.
+
+### Messenger and console timers
+
+Settings has a Messenger service switch, default on, and five timers: Health, Notifications, Job check, Job wait, and Log check. A blank or out-of-range timer is rejected. A new settings document stores those defaults. While the messenger service is off, the UI stops the event stream, the notification pull, and the health poll, unless a job is already running. The console shows “Messenger is not running.” and “Actions need the messenger service.” Action buttons stay disabled. Pages can still be opened and read. Appearance, language, and console settings stay writable. Turning the messenger service back on resumes the stream and the pulls. One shared job watch serves the app. Progress ticks write the job document, and an open stream pushes a status frame when that stored progress changes, so a terminal run can update the console header. Pages fetch their data without waiting for the first health reply.
+
 ## 2026-12-28
 
 ### Routes and breadcrumbs

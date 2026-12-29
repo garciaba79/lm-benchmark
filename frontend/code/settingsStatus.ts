@@ -231,6 +231,12 @@ const isConsole = (value: unknown): value is SettingsStatus["console"] => {
 		typeof value.autoScroll === "boolean" &&
 		typeof value.showErrors === "boolean" &&
 		typeof value.showStacks === "boolean" &&
+		typeof value.messenger === "boolean" &&
+		isFiniteNumber(value.healthSeconds) &&
+		isFiniteNumber(value.notificationSeconds) &&
+		isFiniteNumber(value.jobCheckSeconds) &&
+		isFiniteNumber(value.jobWaitMs) &&
+		isFiniteNumber(value.logCheckMs) &&
 		typeof value.sources.frontend === "boolean" &&
 		typeof value.sources.backend === "boolean" &&
 		typeof value.sources.process === "boolean"

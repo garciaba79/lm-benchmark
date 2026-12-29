@@ -2,9 +2,9 @@
 
 Instructions for a coding agent. Run commands from the repo root.
 
-The working app is the TypeScript shells and services. A shell in `backend/shell/` parses arguments and calls a service `run(options)`. The service writes MongoDB through `backend/db/`. MongoDB is the source of truth. A missing document is missing. The scenario document holds the questions. `pnpm scenarios` updates the single live document for each scenario id.
+The working app is the TypeScript services, API, and UI. A shell in `backend/shell/` parses arguments and calls a service `run(options)`. The service writes MongoDB through `backend/db/`. MongoDB is the source of truth. A missing document is missing. The scenario document holds the questions. `pnpm scenarios` updates the single live document for each scenario id.
 
-`documentation/data-and-behavior.md` is the data and behavior contract. The shells follow it. When a shell and that document disagree, the shell wins and the document is updated. `documentation/lm-benchmark.md` is a briefing for models outside the repo. This file is how to change the code.
+`documentation/data-and-behavior.md` is the data and behavior contract. The services own that contract. The API, the UI, and the shells follow the services. When a shell and a service disagree, the service wins and the shell is updated. When a service and `documentation/data-and-behavior.md` disagree, the service wins and the document is updated. `documentation/lm-benchmark.md` is a briefing for models outside the repo. This file is how to change the code.
 
 ## Stack
 
@@ -125,14 +125,14 @@ Change a question, `test.json`, or `system.md` only when the user wants that tes
 
 `documentation/instructions.md` is sent to the evaluation model on every batch. Edit it when the scoring contract changes.
 
-When behavior changes: update the relevant doc in the table above, update `documentation/lm-benchmark.md` and `documentation/data-and-behavior.md` if the briefing or rules would be wrong, and add a dated entry at the top of `CHANGELOG.md`.
+When behavior changes: update the service first, then the matching shell if its flags or messages would be wrong, then the relevant doc in the table above, update `documentation/lm-benchmark.md` and `documentation/data-and-behavior.md` if the briefing or rules would be wrong, and add a dated entry at the top of `CHANGELOG.md`.
 
 ## Code style
 
 Match the file you are editing. The Stack section names the skills that add more rules.
 
-- One shell file per command under `backend/shell/`. It parses `process.argv`, calls `run(options)`, and exits with the code from `follow`.
-- One workflow folder under `backend/services/`, exposing `run(options)`.
+- One shell file per command under `backend/shell/`. It parses `process.argv`, calls `run(options)`, and exits with the code from `follow`. A shell does not call the HTTP API, and it does not write MongoDB itself.
+- One workflow folder under `backend/services/`, exposing `run(options)`. Workflow rules, job records, and database writes live here. After a service or rule change, keep the matching shell as a thin caller of that same `run(options)`.
 - Shared paths, prompts, and shell flags live in `backend/services/config.ts`. Secrets and the LM Studio address are stored in the settings document.
 - Imports use a `.js` extension.
 - Print one clear error line and exit 1 for a bad option.

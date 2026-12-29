@@ -15,6 +15,7 @@ import {
 	colorModes,
 	consoleFilters,
 	consoleThemes,
+	consoleTimerLimits,
 	defaultConsoleSettings,
 	type EvaluationProviderId,
 	evaluationProviderIds,
@@ -624,6 +625,54 @@ function parseConsolePatch(value: unknown): SettingsPatch["console"] {
 			true,
 		);
 	}
+	if ("messenger" in value) {
+		patch.messenger = requireBoolean(value.messenger);
+	}
+	if ("healthSeconds" in value) {
+		patch.healthSeconds = requireRange(
+			"Health",
+			value.healthSeconds,
+			consoleTimerLimits.healthSeconds.min,
+			consoleTimerLimits.healthSeconds.max,
+			true,
+		);
+	}
+	if ("notificationSeconds" in value) {
+		patch.notificationSeconds = requireRange(
+			"Notifications",
+			value.notificationSeconds,
+			consoleTimerLimits.notificationSeconds.min,
+			consoleTimerLimits.notificationSeconds.max,
+			true,
+		);
+	}
+	if ("jobCheckSeconds" in value) {
+		patch.jobCheckSeconds = requireRange(
+			"Job check",
+			value.jobCheckSeconds,
+			consoleTimerLimits.jobCheckSeconds.min,
+			consoleTimerLimits.jobCheckSeconds.max,
+			true,
+		);
+	}
+	if ("jobWaitMs" in value) {
+		patch.jobWaitMs = requireRange(
+			"Job wait",
+			value.jobWaitMs,
+			consoleTimerLimits.jobWaitMs.min,
+			consoleTimerLimits.jobWaitMs.max,
+			true,
+		);
+	}
+	if ("logCheckMs" in value) {
+		patch.logCheckMs = requireRange(
+			"Log check",
+			value.logCheckMs,
+			consoleTimerLimits.logCheckMs.min,
+			consoleTimerLimits.logCheckMs.max,
+			true,
+		);
+	}
 	if ("sources" in value) {
 		patch.sources = parseSources(value.sources);
 	}
@@ -671,6 +720,42 @@ function readConsole(value: unknown, seed: ConsoleSettings): ConsoleSettings {
 			seed.progressHoldSeconds,
 			30,
 			3600,
+			true,
+		),
+		messenger: boolOr(record.messenger, seed.messenger),
+		healthSeconds: rangeOr(
+			record.healthSeconds,
+			seed.healthSeconds,
+			consoleTimerLimits.healthSeconds.min,
+			consoleTimerLimits.healthSeconds.max,
+			true,
+		),
+		notificationSeconds: rangeOr(
+			record.notificationSeconds,
+			seed.notificationSeconds,
+			consoleTimerLimits.notificationSeconds.min,
+			consoleTimerLimits.notificationSeconds.max,
+			true,
+		),
+		jobCheckSeconds: rangeOr(
+			record.jobCheckSeconds,
+			seed.jobCheckSeconds,
+			consoleTimerLimits.jobCheckSeconds.min,
+			consoleTimerLimits.jobCheckSeconds.max,
+			true,
+		),
+		jobWaitMs: rangeOr(
+			record.jobWaitMs,
+			seed.jobWaitMs,
+			consoleTimerLimits.jobWaitMs.min,
+			consoleTimerLimits.jobWaitMs.max,
+			true,
+		),
+		logCheckMs: rangeOr(
+			record.logCheckMs,
+			seed.logCheckMs,
+			consoleTimerLimits.logCheckMs.min,
+			consoleTimerLimits.logCheckMs.max,
 			true,
 		),
 		sources: {

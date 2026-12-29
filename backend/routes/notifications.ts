@@ -9,17 +9,16 @@ import type {
 	NotificationLevel,
 } from "../../shared/types/notification.js";
 import { notificationLevels } from "../../shared/types/notification.js";
+import { documentId } from "../db/documentId.js";
 import {
 	deleteNotification,
 	deleteNotifications,
+	insertNotification,
 	listRecentNotifications,
 	markNotificationsSeen,
 } from "../db/notifications.js";
 import { messages } from "../services/messages.js";
-import {
-	type NotificationDraft,
-	recordNotification,
-} from "../services/notifications/record.js";
+import type { NotificationDraft } from "../services/notifications/record.js";
 
 const recentLimit = 50;
 const maxLimit = 200;
@@ -46,8 +45,9 @@ export function registerNotificationRoutes(app: Hono): void {
 			return c.json({ error: messages.notifications.invalidBody }, 400);
 		}
 		try {
-			await recordNotification(draft);
-			return c.json({ ok: true });
+			const row = storedNotification(draft);
+			await insertNotification(row);
+			return c.json(toNotificationRow(row), 201);
 		} catch (error) {
 			return storageFailure(c, error);
 		}
@@ -65,8 +65,12 @@ export function registerNotificationRoutes(app: Hono): void {
 		}
 	});
 	app.post("/api/notifications/clear", async (c) => {
+		const keep = await readKeep(c);
+		if (keep === null) {
+			return c.json({ error: messages.notifications.invalidBody }, 400);
+		}
 		try {
-			await deleteNotifications();
+			await deleteNotifications(keep);
 			return c.json({ ok: true });
 		} catch (error) {
 			return storageFailure(c, error);
@@ -94,6 +98,20 @@ function toNotificationRow(row: NotificationDocument) {
 		body: row.body,
 		source: row.source,
 		seen: row.seen,
+	};
+}
+
+function storedNotification(draft: NotificationDraft): NotificationDocument {
+	const body = draft.body?.trim() ? draft.body.trim() : null;
+	const source = draft.source?.trim() ? draft.source.trim() : null;
+	return {
+		_id: documentId(),
+		created: new Date().toISOString(),
+		level: draft.level,
+		title: draft.title,
+		body,
+		source,
+		seen: false,
 	};
 }
 
@@ -127,6 +145,36 @@ function readLimit(value: string | undefined): number {
 		return recentLimit;
 	}
 	return Math.min(parsed, maxLimit);
+}
+
+async function readKeep(c: Context): Promise<string[] | undefined | null> {
+	const text = await c.req.text();
+	if (!text.trim()) {
+		return undefined;
+	}
+	let body: unknown;
+	try {
+		body = JSON.parse(text);
+	} catch {
+		return null;
+	}
+	if (!isRecord(body)) {
+		return null;
+	}
+	if (body.keep === undefined) {
+		return undefined;
+	}
+	if (!Array.isArray(body.keep)) {
+		return null;
+	}
+	const ids: string[] = [];
+	for (const id of body.keep) {
+		if (typeof id !== "string" || !id.trim()) {
+			return null;
+		}
+		ids.push(id);
+	}
+	return ids;
 }
 
 async function readSeenBody(c: Context): Promise<string[] | undefined | null> {

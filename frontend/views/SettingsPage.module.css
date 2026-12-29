@@ -283,11 +283,9 @@
 	color: #e11d48;
 }
 
-.check {
-	display: flex;
-	align-items: center;
-	gap: 8px;
+.switchLabel {
 	font-size: 13px;
+	font-weight: var(--weight-regular);
 	line-height: 18px;
 	color: var(--app-ink-secondary);
 }

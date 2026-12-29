@@ -26,6 +26,7 @@ export {
 	colorModes,
 	consoleFilters,
 	consoleThemes,
+	consoleTimerLimits,
 	defaultConsoleSettings,
 	evaluationProviderIds,
 	settingsDocumentName,

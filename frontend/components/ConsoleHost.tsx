@@ -9,6 +9,7 @@ import {
 	reportConsoleError,
 	reportConsoleErrorOnce,
 } from "../code/consoleReport.ts";
+import { setNotificationReload } from "../code/notificationReload.ts";
 import {
 	clearNotifications,
 	deleteNotification,
@@ -20,6 +21,7 @@ import {
 	healthTone,
 	isLocalNotification,
 	lmStudioUrlKey,
+	lockedMessengerIds,
 	routeNeedsLmStudio,
 	titleBarNotification,
 } from "../code/serviceHealth.ts";
@@ -30,7 +32,9 @@ import type {
 	ConsoleTheme,
 } from "../console/types.ts";
 import { useConsoleFeed } from "../hooks/useConsoleFeed.ts";
+import { useMessenger } from "../hooks/useMessenger.ts";
 import { useNotifications } from "../hooks/useNotifications.ts";
+import { useRunningJob } from "../hooks/useRunningJob.ts";
 import {
 	readSavedLmStudioUrl,
 	useConfigureHealth,
@@ -45,6 +49,8 @@ export const ConsoleHost = () => {
 	const { colorScheme } = useMantineColorScheme();
 	const { status } = useSettingsStatus();
 	const settings = status?.console ?? defaultConsoleSettings;
+	const messenger = useMessenger();
+	const running = useRunningJob();
 	const health = useServiceHealth();
 	const settingsProvider = status?.evaluation.providerId ?? "";
 	const evaluateProvider = health.evaluateProvider || settingsProvider;
@@ -67,72 +73,87 @@ export const ConsoleHost = () => {
 		setLmUrl(url);
 	}, [status]);
 	useConfigureHealth(askLmStudio, lmUrl);
-	const feedOpen = health.checked && dataServicesReady(health.report);
+	const healthReady = health.checked && dataServicesReady(health.report);
+	const feedOpen = messenger.on ? healthReady : running;
+	const notesOpen = messenger.on && healthReady;
 	const hold =
 		settings.progressHoldSeconds ?? defaultConsoleSettings.progressHoldSeconds;
 	const feed = useConsoleFeed(settings.filter, hold, feedOpen);
 	const notes = useNotifications([]);
 	const notesRef = useRef(notes);
 	notesRef.current = notes;
+	const lockedIds = useRef<string[]>([]);
 	const actions = useRef({
-		feedOpen,
+		notesOpen,
+		messengerOn: messenger.on,
 		markSeen: health.markSeen,
 		remove: health.remove,
 		clear: health.clear,
 		settle: feed.settleHeader,
 	});
 	actions.current = {
-		feedOpen,
+		notesOpen,
+		messengerOn: messenger.on,
 		markSeen: health.markSeen,
 		remove: health.remove,
 		clear: health.clear,
 		settle: feed.settleHeader,
 	};
 	const pending = useRef(0);
+	const loadNotes = useCallback(async (): Promise<void> => {
+		if (pending.current > 0) {
+			return;
+		}
+		const rows = await fetchNotifications();
+		if (pending.current > 0) {
+			return;
+		}
+		clearConsoleReport("notifications");
+		notesRef.current.replace(rows);
+	}, []);
 	useEffect(() => {
-		if (!feedOpen) {
+		setNotificationReload(loadNotes);
+		void loadNotes().catch((error: unknown) => {
+			reportConsoleErrorOnce("notifications", error);
+		});
+		return () => {
+			setNotificationReload(null);
+		};
+	}, [loadNotes]);
+	useEffect(() => {
+		if (!notesOpen) {
 			return;
 		}
 		let active = true;
 		let reported = false;
 		const load = (): void => {
-			if (pending.current > 0) {
-				return;
-			}
-			void fetchNotifications()
-				.then((rows) => {
-					if (!active || pending.current > 0) {
-						return;
-					}
-					reported = false;
-					clearConsoleReport("notifications");
-					notesRef.current.replace(rows);
-				})
-				.catch((error: unknown) => {
-					if (!active || reported) {
-						return;
-					}
-					reported = true;
-					reportConsoleErrorOnce("notifications", error);
-				});
+			void loadNotes().catch((error: unknown) => {
+				if (!active || reported) {
+					return;
+				}
+				reported = true;
+				reportConsoleErrorOnce("notifications", error);
+			});
 		};
 		load();
-		const timer = window.setInterval(load, 3000);
+		const timer = window.setInterval(
+			load,
+			messenger.notificationSeconds * 1000,
+		);
 		return () => {
 			active = false;
 			window.clearInterval(timer);
 		};
-	}, [feedOpen]);
-	const restore = useCallback(() => {
-		if (!actions.current.feedOpen) {
+	}, [loadNotes, notesOpen, messenger.notificationSeconds]);
+	useEffect(() => {
+		if (messenger.on) {
 			return;
 		}
-		void fetchNotifications()
-			.then((rows) => {
-				notesRef.current.replace(rows);
-			})
-			.catch(() => undefined);
-	}, []);
+		void loadNotes().catch(() => undefined);
+	}, [loadNotes, messenger.on]);
+	const restore = useCallback(() => {
+		void loadNotes().catch(() => undefined);
+	}, [loadNotes]);
 	const onMarkSeen = useCallback(
 		(ids?: string[]) => {
 			const localIds = ids?.filter((id) => isLocalNotification(id));
@@ -142,9 +163,6 @@ export const ConsoleHost = () => {
 			}
 			if (!ids || (remoteIds && remoteIds.length > 0)) {
 				notesRef.current.markSeen(remoteIds);
-			}
-			if (!actions.current.feedOpen) {
-				return;
 			}
 			if (remoteIds && remoteIds.length === 0) {
 				return;
@@ -163,14 +181,14 @@ export const ConsoleHost = () => {
 	);
 	const onRemoveNotification = useCallback(
 		(id: string) => {
+			if (!actions.current.messengerOn && lockedIds.current.includes(id)) {
+				return;
+			}
 			if (isLocalNotification(id)) {
 				actions.current.remove(id);
 				return;
 			}
 			notesRef.current.remove(id);
-			if (!actions.current.feedOpen) {
-				return;
-			}
 			pending.current += 1;
 			void deleteNotification(id)
 				.catch((error: unknown) => {
@@ -184,14 +202,14 @@ export const ConsoleHost = () => {
 		[restore],
 	);
 	const onClearNotifications = useCallback(() => {
+		const keep = actions.current.messengerOn ? [] : lockedIds.current;
 		actions.current.clear();
-		notesRef.current.clearAll();
+		notesRef.current.replace(
+			notesRef.current.notifications.filter((item) => keep.includes(item.id)),
+		);
 		actions.current.settle();
-		if (!actions.current.feedOpen) {
-			return;
-		}
 		pending.current += 1;
-		void clearNotifications()
+		void clearNotifications(keep)
 			.catch((error: unknown) => {
 				reportConsoleError(error);
 				restore();
@@ -200,29 +218,41 @@ export const ConsoleHost = () => {
 				pending.current -= 1;
 			});
 	}, [restore]);
-	const merged = useMemo(
-		() => mergeNotes(notes.notifications, health.notes),
-		[notes.notifications, health.notes],
-	);
+	const merged = useMemo(() => {
+		const rows = mergeNotes(notes.notifications, health.notes);
+		if (messenger.on) {
+			lockedIds.current = [];
+			return rows;
+		}
+		const locked = lockedMessengerIds(rows);
+		lockedIds.current = locked;
+		return rows.map((item) => {
+			if (!locked.includes(item.id)) {
+				return item;
+			}
+			return { ...item, notDeletable: true };
+		});
+	}, [notes.notifications, health.notes, messenger.on]);
 	const headerNotification = useMemo(
-		() => titleBarNotification(merged, health.report, health.checked),
-		[merged, health.checked, health.report],
+		() =>
+			titleBarNotification(merged, health.report, health.checked, messenger.on),
+		[merged, health.checked, health.report, messenger.on],
 	);
 	const options = useMemo(
 		() => toOptions(settings, colorScheme),
 		[settings, colorScheme],
 	);
 	const consoleStatus = useMemo((): ConsoleStatus => {
-		const tone = displayTone(
-			feed.status.tone,
-			healthTone(health.report, health.checked),
-		);
+		const serviceTone = messenger.on
+			? healthTone(health.report, health.checked)
+			: "ready";
+		const tone = displayTone(feed.status.tone, serviceTone);
 		return {
 			tone,
 			word: wordFor(tone, t),
 			detail: feed.status.detail,
 		};
-	}, [feed.status, health.checked, health.report, t]);
+	}, [feed.status, health.checked, health.report, messenger.on, t]);
 	const labels = useMemo(
 		() => ({
 			label: t("console.label"),

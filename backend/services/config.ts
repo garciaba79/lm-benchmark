@@ -13,10 +13,6 @@ const scenariosDir = path.join(repoRoot, "scenarios");
 const resultsDir = path.join(repoRoot, "results");
 
 export const config = {
-	runSummaryPrompt:
-		"Write a short simple summary of these test results. Mention overall speed and any notable differences.",
-	scenariosSummaryPrompt:
-		"Provide a simple summary for the test scenarios. Mention how many tests are complete, partial, or not started.",
 	paths: {
 		repoRoot,
 		scenariosDir,
@@ -25,8 +21,6 @@ export const config = {
 		modelsPath: path.join(scenariosDir, "models.json"),
 		scenariosJson: path.join(scenariosDir, "scenarios.json"),
 		scenariosMd: path.join(scenariosDir, "scenarios.md"),
-		scenariosInfoJson: path.join(scenariosDir, "info.json"),
-		scenariosInfoMd: path.join(scenariosDir, "info.md"),
 		rootStatsJson: path.join(resultsDir, "stats.json"),
 		rootStatsMd: path.join(resultsDir, "stats.md"),
 		inferencePath: path.join(scenariosDir, "inference.json"),
@@ -100,12 +94,6 @@ function isRepoPackage(pkgPath: string): boolean {
 
 function validateConfig(): void {
 	requireMode("defaultMode", config.defaultMode);
-	if (!config.runSummaryPrompt.trim()) {
-		throw new Error(messages.config.expectedNonEmpty("runSummaryPrompt"));
-	}
-	if (!config.scenariosSummaryPrompt.trim()) {
-		throw new Error(messages.config.expectedNonEmpty("scenariosSummaryPrompt"));
-	}
 	if (!config.evalBatchPrompt.trim()) {
 		throw new Error(messages.config.expectedNonEmpty("evalBatchPrompt"));
 	}

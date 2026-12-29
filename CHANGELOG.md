@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+### Helper summaries
+
+`pnpm scenarios` and `pnpm benchmark` no longer ask a helper model for a summary, and they no longer store that text. Import no longer copies `info.json` or `info.md` helper notes into MongoDB. Existing `scenarios_helper` meta documents and `helper_summary` fields on scenario documents are removed. Settings still saves the Summary model. No service uses that model.
+
 ### Console notifications
 
 Every notification has a numeric `rank`. Data server down is 10, MongoDB down or unknown is 8, LM Studio down is 6, and every other notification is 0. When the console is collapsed, or open on the Log tab, the title bar shows the highest-precedence unread notification that is still relevant. When two unread notifications share the same rank, the newest one is shown. A data-server-down warning therefore appears over a MongoDB-unknown warning while both are unread. Opening the Notifications tab marks the rows seen and hides both the count and that text. Clearing notifications removes both. Service-down warnings keep the health source and a `local:` id. When a service recovers, a matching down warning leaves the title bar and stays in the list. Other notifications keep rank 0 and follow the same title-bar rules. The header status still follows the current health report.

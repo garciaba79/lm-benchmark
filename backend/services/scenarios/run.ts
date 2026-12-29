@@ -1,4 +1,4 @@
-import { helperStore, jobStore, scenarioStore } from "../../db/store.js";
+import { jobStore, scenarioStore } from "../../db/store.js";
 import { config } from "../config.js";
 import { messages } from "../messages.js";
 import { recordNotification } from "../notifications/record.js";
@@ -13,7 +13,6 @@ import type { CatalogWrite } from "../storage/scenarioFiles.js";
 import { errorText } from "../utils.js";
 import { assembleScenario } from "./assemble.js";
 import { completionFromMtimes } from "./completion.js";
-import { helperSummaryUrl, requestHelperSummary } from "./helperSummary.js";
 import { scenariosJson, scenariosMarkdown } from "./recordJson.js";
 import { activeModelKeys, savedModes, testFields } from "./records.js";
 import type { ScenarioRecord } from "./types.js";
@@ -60,9 +59,7 @@ export async function execute(
 ): Promise<CatalogWrite | null> {
 	await activateSettings();
 	if (options.dryRun) {
-		log(
-			messages.scenarios.dryRun(config.paths.scenariosDir, helperSummaryUrl()),
-		);
+		log(messages.scenarios.dryRun(config.paths.scenariosDir));
 		return null;
 	}
 	const scenarios = scenarioStore();
@@ -77,7 +74,6 @@ export async function execute(
 		log,
 	);
 	log(messages.scenarios.wroteJson(records.length));
-	await writeHelperSummary(records, log);
 	return written;
 }
 
@@ -160,29 +156,4 @@ async function writeScenarioFiles(
 		log(messages.scenarios.saveFailed(errorText(error)));
 		throw error;
 	}
-}
-
-async function writeHelperSummary(
-	records: readonly ScenarioRecord[],
-	log: (line: string) => void,
-): Promise<void> {
-	const summary = await requestHelperSummary(records);
-	if (!summary) {
-		log(messages.helper.scenariosSkipped);
-		return;
-	}
-	let infoPath: string | null;
-	try {
-		infoPath = await helperStore().saveScenarios({
-			helper_summary: summary,
-		});
-	} catch (error) {
-		log(messages.scenarios.saveFailed(errorText(error)));
-		throw error;
-	}
-	if (!infoPath) {
-		log(messages.helper.scenariosSkipped);
-		return;
-	}
-	log(messages.scenarios.wrote(infoPath));
 }

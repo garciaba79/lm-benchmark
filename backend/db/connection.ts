@@ -6,8 +6,8 @@
  * lm_benchmark.
  *
  * Collection shapes and indexes are defined in setup-indexes.ts. Job
- * documents, and the scenario fields for questions, prompts, and helper
- * text, are written when the services switch to this database.
+ * documents, and the scenario fields for questions and prompts, are
+ * written when the services switch to this database.
  */
 
 import { type Db, MongoClient } from "mongodb";

@@ -62,7 +62,7 @@ One collection. Each document is one pin: a kind (`result`, `evaluation`, `model
 
 ### Other collections
 
-Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, console options, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length and Show dry run), the summary model, and the retention period for deleted scenarios. Batch size is a whole number from 1 to 100. Evaluation timeout and chat timeout are whole seconds from 1 to 3600. Max tokens is a whole number from 1 to 128000. Console options live on that settings document. `progressHoldSeconds` is how long the last job progress line stays in the console header. It is a whole number of seconds from 30 to 3600. The default is 300.
+Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, console options, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length and Show dry run), the summary model, and the retention period for deleted scenarios. The summary model is saved. No service uses it. Batch size is a whole number from 1 to 100. Evaluation timeout and chat timeout are whole seconds from 1 to 3600. Max tokens is a whole number from 1 to 128000. Console options live on that settings document. `progressHoldSeconds` is how long the last job progress line stays in the console header. It is a whole number of seconds from 30 to 3600. The default is 300.
 
 ## Behavior rules
 
@@ -130,8 +130,6 @@ The scenario context size applies to every model for that scenario until a pair 
 These short prompts live in code. They are not stored in the database and have no UI.
 
 - `evalBatchPrompt` in `backend/services/config.ts` — sent with each evaluation batch. Tells the model to score the new transcripts and return the full JSON object.
-- `runSummaryPrompt` in `backend/services/config.ts` — used by the summary model to write a short summary of a benchmark run.
-- `scenariosSummaryPrompt` in `backend/services/config.ts` — used by the summary model to summarize scenario completion status.
 - `repairMessage` in `backend/services/evaluate/prompt.ts` — sent when an evaluation reply cannot be saved. Asks the model to return valid JSON that includes the required keys.
 
 ### Models

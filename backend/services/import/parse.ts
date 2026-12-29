@@ -219,12 +219,6 @@ export function scoreTableKeys(text: string): string[] {
 	return keys;
 }
 
-export function helperText(markdown: string): string {
-	return normalize(markdown)
-		.replace(/^#\s+Info\s*\n+/i, "")
-		.trim();
-}
-
 export function contextLengthFromLabel(label: string): number | null {
 	const text = label.replace(/^Context:?\s+/i, "").trim();
 	if (!text || text.toLowerCase() === "unknown") {

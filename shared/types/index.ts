@@ -111,7 +111,6 @@ export {
 	type AppInfoMetaDocument,
 	type CatalogMetaDocument,
 	type HardwareMetaDocument,
-	type HelperMetaDocument,
 	type MetaDocument,
 	MetaName,
 	type PurgedScenariosMetaDocument,

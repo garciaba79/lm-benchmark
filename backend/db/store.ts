@@ -8,11 +8,9 @@
 import type { JobStore } from "../services/process/job.js";
 import type { ActiveModelsStorage } from "../services/storage/activeModels.js";
 import type { EvaluationStorage } from "../services/storage/evaluationFiles.js";
-import type { HelperInfoStorage } from "../services/storage/helperInfo.js";
 import type { RunStorage } from "../services/storage/runFiles.js";
 import type { ScenarioStorage } from "../services/storage/scenarioFiles.js";
 import { mongoEvaluationStorage } from "./evaluationStorage.js";
-import { mongoHelperStorage } from "./helperStorage.js";
 import { mongoJobs } from "./jobs.js";
 import { loadModelDocuments, saveActiveModels } from "./modelsStorage.js";
 import { mongoRunStorage } from "./runStorage.js";
@@ -33,10 +31,6 @@ export function modelsStorage(): ActiveModelsStorage {
 
 export function scenarioStore(): ScenarioStorage {
 	return mongoScenarioStorage;
-}
-
-export function helperStore(): HelperInfoStorage {
-	return mongoHelperStorage;
 }
 
 export function runStore(): RunStorage {

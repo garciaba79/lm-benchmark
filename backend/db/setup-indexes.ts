@@ -16,8 +16,8 @@
  * run_time.
  *
  * Questions, the system prompt, and the context size live on the scenario
- * document. The catalog helper and the latest hardware snapshot are meta
- * documents named scenarios_helper and hardware. Benchmark and evaluate
+ * document. The latest hardware snapshot is the meta document named
+ * hardware. Benchmark and evaluate
  * write one job document per run. settings stores one document named app.
  * events stores console lines worth keeping. notifications stores one
  * completion or failure row per real command.

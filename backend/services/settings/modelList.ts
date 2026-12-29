@@ -159,19 +159,6 @@ export async function resolveEvaluationModel(
 	return listed.selected.trim();
 }
 
-export async function resolveSummaryModel(): Promise<string> {
-	const settings = await readRuntimeSettings();
-	if (settings.lmStudio.summaryModel.trim()) {
-		return settings.lmStudio.summaryModel.trim();
-	}
-	try {
-		const listed = await listSettingsModels("lm_studio", "summary");
-		return listed.selected.trim();
-	} catch {
-		return "";
-	}
-}
-
 async function fetchCloudIds(
 	provider: CloudProviderId,
 	apiKey: string,

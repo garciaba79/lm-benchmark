@@ -8,7 +8,7 @@ LM Benchmark tests local models in LM Studio by asking them a series of question
 
 The app is TypeScript. A shell in `backend/shell/` starts a workflow. The service under `backend/services/` does the work and writes MongoDB. MongoDB is the source of truth. A missing document is missing. The scenario document holds the questions, name, description, system prompt, and context size. `pnpm scenarios` updates that document from the question folders. Import inserts a missing id and does not replace one that is already stored.
 
-LM Studio's address is saved in Settings. A new settings document uses `http://localhost:1234`. The same address and optional token are used by benchmarks, summaries, and evaluation when the provider is LM Studio.
+LM Studio's address is saved in Settings. A new settings document uses `http://localhost:1234`. The same address and optional token are used by benchmarks and by evaluation when the provider is LM Studio. Settings also stores a summary model. No service uses that model.
 
 ## Shells
 

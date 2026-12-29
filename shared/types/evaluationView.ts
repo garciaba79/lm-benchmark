@@ -67,6 +67,7 @@ export interface EvaluationList {
 }
 
 export interface EvaluationScoreView {
+	id: string;
 	key: string;
 	displayName: string;
 	subtitle: string;

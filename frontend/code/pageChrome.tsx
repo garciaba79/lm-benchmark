@@ -9,13 +9,19 @@ import {
 interface PageChromeValue {
 	crumbLabel: string | null;
 	setCrumbLabel: (label: string | null) => void;
+	crumbTrail: string[];
+	setCrumbTrail: (labels: string[]) => void;
 }
 
 const PageChromeContext = createContext<PageChromeValue | null>(null);
 
 export const PageChromeProvider = ({ children }: { children: ReactNode }) => {
 	const [crumbLabel, setCrumbLabel] = useState<string | null>(null);
-	const value = useMemo(() => ({ crumbLabel, setCrumbLabel }), [crumbLabel]);
+	const [crumbTrail, setCrumbTrail] = useState<string[]>([]);
+	const value = useMemo(
+		() => ({ crumbLabel, setCrumbLabel, crumbTrail, setCrumbTrail }),
+		[crumbLabel, crumbTrail],
+	);
 
 	return (
 		<PageChromeContext.Provider value={value}>

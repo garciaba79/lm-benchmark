@@ -238,6 +238,7 @@ export async function loadEvaluationReport(
 				{},
 				{
 					projection: {
+						_id: 1,
 						key: 1,
 						display_name: 1,
 						params: 1,
@@ -368,6 +369,7 @@ function scoreRows(
 		const profile = profiles.get(key);
 		const spent = seconds.get(key);
 		rows.push({
+			id: profile?.id ?? "",
 			key,
 			displayName: profile?.displayName || key,
 			subtitle: subtitle(profile, spent),
@@ -453,6 +455,7 @@ function usageNumber(
 }
 
 interface ModelProfile {
+	id: string;
 	displayName: string;
 	params: string;
 	quant: string;
@@ -469,6 +472,7 @@ function modelProfiles(
 			continue;
 		}
 		profiles.set(key, {
+			id: text(document._id),
 			displayName: text(document.display_name) || key,
 			params: text(document.params),
 			quant: text(document.quant),

@@ -76,7 +76,7 @@ export const routeNeedsLmStudio = (
 	if (pathname === "/update-models" || pathname.startsWith("/benchmark")) {
 		return true;
 	}
-	if (pathname === "/inference") {
+	if (pathname === "/inference-settings") {
 		return true;
 	}
 	if (pathname === "/evaluate") {

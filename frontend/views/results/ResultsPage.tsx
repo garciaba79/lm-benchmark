@@ -12,6 +12,7 @@ import type {
 } from "shared/types";
 import { reportConsoleError } from "../../code/consoleReport.ts";
 import { evaluationPath } from "../../code/evaluationChoices.ts";
+import { usePageChrome } from "../../code/pageChrome.tsx";
 import { resultPath, resultsPath } from "../../code/resultPaths.ts";
 import {
 	deleteScenarioResults,
@@ -29,6 +30,7 @@ import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { BenchmarkDialog } from "../benchmark/BenchmarkDialog.tsx";
 import {
 	findScenario,
+	findScenarioByKey,
 	formatContextUsed,
 	formatFinishedDate,
 	formatInference,
@@ -44,9 +46,10 @@ export const ResultsPage = () => {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const params = useParams();
+	const { setCrumbLabel, setCrumbTrail } = usePageChrome();
 	const scenarioId = decodeParam(params.scenarioId);
-	const modelKey = decodeParam(params.modelKey);
-	const routed = Boolean(scenarioId && modelKey);
+	const modelId = decodeParam(params.modelId);
+	const routed = Boolean(scenarioId && modelId);
 	const running = useRunningJob();
 	const dataReady = useDataReady(false);
 	const { status } = useSettingsStatus();
@@ -80,7 +83,7 @@ export const ResultsPage = () => {
 		if (!index.newest) {
 			return;
 		}
-		navigate(resultPath(index.newest.scenario, index.newest.key), {
+		navigate(resultPath(index.newest.scenarioId, index.newest.modelId), {
 			replace: true,
 		});
 	}, [routed, index, navigate]);
@@ -92,7 +95,7 @@ export const ResultsPage = () => {
 			return;
 		}
 		setResultMissing(false);
-		void loadResultView(scenarioId, modelKey)
+		void loadResultView(scenarioId, modelId)
 			.then((next) => {
 				setResult(next);
 				setResultMissing(next === null);
@@ -101,7 +104,7 @@ export const ResultsPage = () => {
 				setResult(null);
 				setResultMissing(true);
 			});
-	}, [routed, scenarioId, modelKey]);
+	}, [routed, scenarioId, modelId]);
 
 	useEffect(() => {
 		reloadResult();
@@ -113,44 +116,73 @@ export const ResultsPage = () => {
 
 	const scenario = findScenario(index?.scenarios ?? [], scenarioId);
 	const models = scenario?.models ?? [];
-	const modelIndex = models.findIndex((item) => item.key === modelKey);
+	const selectedModel = models.find((item) => item.id === modelId) ?? null;
+	const modelKey = selectedModel?.key ?? activeResultKey(result, modelId);
+	const modelIndex = models.findIndex((item) => item.id === modelId);
 	const evaluation = preferredEvaluation(
 		scenario?.evaluations ?? [],
 		status?.evaluation.providerId ?? "",
 		status?.evaluation.model.trim() ?? "",
 	);
 	const activeResult =
-		result && result.scenario === scenarioId && result.key === modelKey
+		result && result.id === scenarioId && result.modelId === modelId
 			? result
 			: null;
 	const displayName =
-		activeResult?.displayName ||
-		models.find((item) => item.key === modelKey)?.displayName ||
-		modelKey;
+		activeResult?.displayName || selectedModel?.displayName || modelId;
 	const scenarioName = activeResult?.name || scenario?.name || scenarioId;
 
-	const openPair = (nextScenario: string, nextKey: string): void => {
-		navigate(resultPath(nextScenario, nextKey));
+	useEffect(() => {
+		if (!routed) {
+			setCrumbTrail([]);
+			setCrumbLabel(null);
+			return;
+		}
+		const trail: string[] = [];
+		if (scenarioName && scenarioName !== scenarioId) {
+			trail.push(scenarioName);
+		}
+		if (displayName && displayName !== modelId) {
+			trail.push(displayName);
+		}
+		setCrumbTrail(trail);
+		setCrumbLabel(displayName && displayName !== modelId ? displayName : null);
+		return () => {
+			setCrumbTrail([]);
+			setCrumbLabel(null);
+		};
+	}, [
+		routed,
+		scenarioName,
+		scenarioId,
+		displayName,
+		modelId,
+		setCrumbLabel,
+		setCrumbTrail,
+	]);
+
+	const openPair = (nextScenarioId: string, nextModelId: string): void => {
+		navigate(resultPath(nextScenarioId, nextModelId));
 	};
 
-	const handleScenario = (nextScenario: string): void => {
-		const next = findScenario(index?.scenarios ?? [], nextScenario);
+	const handleScenario = (nextScenarioId: string): void => {
+		const next = findScenario(index?.scenarios ?? [], nextScenarioId);
 		if (!next || next.models.length === 0) {
 			return;
 		}
-		const keep = next.models.some((item) => item.key === modelKey);
-		const nextKey = keep ? modelKey : (next.models[0]?.key ?? "");
-		if (!nextKey) {
+		const keep = next.models.some((item) => item.id === modelId);
+		const nextModelId = keep ? modelId : (next.models[0]?.id ?? "");
+		if (!nextModelId) {
 			return;
 		}
-		openPair(next.scenario, nextKey);
+		openPair(next.id, nextModelId);
 	};
 
-	const handleModel = (nextKey: string): void => {
-		if (!scenarioId || !nextKey) {
+	const handleModel = (nextModelId: string): void => {
+		if (!scenarioId || !nextModelId) {
 			return;
 		}
-		openPair(scenarioId, nextKey);
+		openPair(scenarioId, nextModelId);
 	};
 
 	const previous = modelIndex > 0 ? (models[modelIndex - 1] ?? null) : null;
@@ -173,8 +205,10 @@ export const ResultsPage = () => {
 		}
 	};
 
+	const scenarioKey = activeResult?.scenario || scenario?.scenario || "";
+
 	const handleDelete = async (): Promise<void> => {
-		if (!confirm || !scenarioId) {
+		if (!confirm || !scenarioKey) {
 			return;
 		}
 		const mode = confirm;
@@ -184,9 +218,9 @@ export const ResultsPage = () => {
 				if (!modelKey) {
 					return;
 				}
-				await deleteStoredResult({ scenario: scenarioId, key: modelKey });
+				await deleteStoredResult({ scenario: scenarioKey, key: modelKey });
 			} else {
-				await deleteScenarioResults(scenarioId);
+				await deleteScenarioResults(scenarioKey);
 			}
 			const next = await reloadIndex();
 			const destination = next?.newest;
@@ -194,7 +228,7 @@ export const ResultsPage = () => {
 				navigate(resultsPath(), { replace: true });
 				return;
 			}
-			navigate(resultPath(destination.scenario, destination.key), {
+			navigate(resultPath(destination.scenarioId, destination.modelId), {
 				replace: true,
 			});
 		} catch (error) {
@@ -203,10 +237,10 @@ export const ResultsPage = () => {
 	};
 
 	const currentRef = (): PinRef | null => {
-		if (!scenarioId || !modelKey) {
+		if (!scenarioKey || !modelKey) {
 			return null;
 		}
-		return { scenario: scenarioId, key: modelKey };
+		return { scenario: scenarioKey, key: modelKey };
 	};
 
 	const pins = usePins({
@@ -217,7 +251,12 @@ export const ResultsPage = () => {
 			if (!ref.scenario || !ref.key) {
 				return;
 			}
-			navigate(resultPath(ref.scenario, ref.key));
+			const pinned = findScenarioByKey(index?.scenarios ?? [], ref.scenario);
+			const pinnedModel = pinned?.models.find((item) => item.key === ref.key);
+			if (!pinned || !pinnedModel) {
+				return;
+			}
+			navigate(resultPath(pinned.id, pinnedModel.id));
 		},
 		exists: (ref) => {
 			if (!index) {
@@ -296,7 +335,7 @@ export const ResultsPage = () => {
 						</span>
 						<select
 							className={classes.select}
-							value={scenario?.scenario ?? ""}
+							value={scenario?.id ?? ""}
 							disabled={!index || index.scenarios.length === 0}
 							onChange={(event) => {
 								handleScenario(event.target.value);
@@ -304,7 +343,7 @@ export const ResultsPage = () => {
 						>
 							{scenario ? null : <option value="">{""}</option>}
 							{(index?.scenarios ?? []).map((item) => (
-								<option key={item.scenario} value={item.scenario}>
+								<option key={item.id} value={item.id}>
 									{optionLabel(item.name, item.scenario)}
 								</option>
 							))}
@@ -316,19 +355,15 @@ export const ResultsPage = () => {
 						</span>
 						<select
 							className={classes.select}
-							value={
-								models.some((item) => item.key === modelKey) ? modelKey : ""
-							}
+							value={selectedModel ? modelId : ""}
 							disabled={models.length === 0}
 							onChange={(event) => {
 								handleModel(event.target.value);
 							}}
 						>
-							{models.some((item) => item.key === modelKey) ? null : (
-								<option value="">{""}</option>
-							)}
+							{selectedModel ? null : <option value="">{""}</option>}
 							{models.map((item) => (
-								<option key={item.key} value={item.key}>
+								<option key={item.id} value={item.id}>
 									{optionLabel(item.displayName, item.key)}
 								</option>
 							))}
@@ -343,7 +378,7 @@ export const ResultsPage = () => {
 							disabled={!previous}
 							onClick={() => {
 								if (previous && scenarioId) {
-									openPair(scenarioId, previous.key);
+									openPair(scenarioId, previous.id);
 								}
 							}}
 						>
@@ -356,7 +391,7 @@ export const ResultsPage = () => {
 							disabled={!next}
 							onClick={() => {
 								if (next && scenarioId) {
-									openPair(scenarioId, next.key);
+									openPair(scenarioId, next.id);
 								}
 							}}
 						>
@@ -621,9 +656,22 @@ const Stat = ({ label, value }: { label: string; value: string }) => {
 };
 
 const pinLabel = (index: ResultIndex | null, ref: PinRef): string => {
-	const scenario = findScenario(index?.scenarios ?? [], ref.scenario ?? "");
+	const scenario = findScenarioByKey(
+		index?.scenarios ?? [],
+		ref.scenario ?? "",
+	);
 	const name = scenario?.name ?? ref.scenario ?? "";
 	return `${name} · ${ref.key ?? ""}`;
+};
+
+const activeResultKey = (
+	result: ResultView | null,
+	modelId: string,
+): string => {
+	if (!result || result.modelId !== modelId) {
+		return "";
+	}
+	return result.key;
 };
 
 const pageScroll = (): number => {

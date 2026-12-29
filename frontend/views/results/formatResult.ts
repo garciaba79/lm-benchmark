@@ -105,6 +105,13 @@ export const preferredEvaluation = (
 
 export const findScenario = (
 	scenarios: readonly ResultIndexScenario[],
+	scenarioId: string,
+): ResultIndexScenario | null => {
+	return scenarios.find((item) => item.id === scenarioId) ?? null;
+};
+
+export const findScenarioByKey = (
+	scenarios: readonly ResultIndexScenario[],
 	scenario: string,
 ): ResultIndexScenario | null => {
 	return scenarios.find((item) => item.scenario === scenario) ?? null;

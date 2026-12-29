@@ -4,31 +4,58 @@ import { Link, matchPath, useLocation, useNavigate } from "react-router-dom";
 import { evaluationPath } from "../code/evaluationChoices.ts";
 import { usePageChrome } from "../code/pageChrome.tsx";
 import { scenarioDetailPath, scenarioListPath } from "../code/scenarioPaths.ts";
-import { getCrumbs } from "../code/shellRoutes.ts";
+import { type Crumb, getCrumbs } from "../code/shellRoutes.ts";
 import classes from "./BreadcrumbBar.module.css";
 
 const crumbText = (
-	labelKey: string,
+	crumb: Crumb,
 	isCurrent: boolean,
 	useCrumbLabel: boolean,
 	crumbLabel: string | null,
+	crumbTrail: readonly string[],
 	translate: (key: string) => string,
 ): string => {
-	if (crumbLabel && labelKey === "pages.scenario.title") {
+	if (crumb.label) {
+		return crumb.label;
+	}
+	if (crumb.labelKey === "pages.results.scenario" && crumbTrail[0]) {
+		return crumbTrail[0];
+	}
+	if (crumb.labelKey === "pages.results.model" && crumbTrail[1]) {
+		return crumbTrail[1];
+	}
+	if (crumbLabel && crumb.labelKey === "pages.scenario.title") {
 		return crumbLabel;
 	}
 	if (isCurrent && useCrumbLabel && crumbLabel) {
 		return crumbLabel;
 	}
-	return translate(labelKey);
+	return translate(crumb.labelKey);
+};
+
+const visibleCrumbs = (
+	crumbs: Crumb[],
+	crumbTrail: readonly string[],
+): Crumb[] => {
+	const named: Crumb[] = [];
+	for (const crumb of crumbs) {
+		if (crumb.labelKey === "pages.results.scenario" && !crumbTrail[0]) {
+			continue;
+		}
+		if (crumb.labelKey === "pages.results.model" && !crumbTrail[1]) {
+			continue;
+		}
+		named.push(crumb);
+	}
+	return named;
 };
 
 export const BreadcrumbBar = () => {
 	const { t } = useTranslation();
 	const { pathname } = useLocation();
 	const navigate = useNavigate();
-	const { crumbLabel } = usePageChrome();
-	const crumbs = getCrumbs(pathname);
+	const { crumbLabel, crumbTrail } = usePageChrome();
+	const crumbs = visibleCrumbs(getCrumbs(pathname), crumbTrail);
 	const lastIndex = crumbs.length - 1;
 	const onModelsDetail = Boolean(
 		matchPath({ path: "/models/:id", end: true }, pathname),
@@ -98,10 +125,11 @@ export const BreadcrumbBar = () => {
 						const isCurrent = index === lastIndex;
 						const showSeparator = index < lastIndex;
 						const label = crumbText(
-							crumb.labelKey,
+							crumb,
 							isCurrent,
 							onModelsDetail || onEvaluationDetail,
 							crumbLabel,
+							crumbTrail,
 							t,
 						);
 						return (

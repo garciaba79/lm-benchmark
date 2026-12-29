@@ -28,6 +28,7 @@ export interface NavGroup {
 
 export interface Crumb {
 	labelKey: string;
+	label?: string;
 	to: string | null;
 }
 
@@ -80,7 +81,7 @@ export const navGroups: NavGroup[] = [
 				match: "prefix",
 			},
 			{
-				to: "/inference",
+				to: "/inference-settings",
 				labelKey: "nav.inference",
 				icon: "sliders",
 				match: "exact",
@@ -107,13 +108,6 @@ interface CrumbPattern {
 	crumbs: (params: Record<string, string | undefined>) => Crumb[];
 }
 
-// Group labels are not routes. They link to the first page in that group.
-const dataGroup: Crumb = { labelKey: "nav.groups.data", to: "/models" };
-const actionsGroup: Crumb = {
-	labelKey: "nav.groups.actions",
-	to: "/update-models",
-};
-
 const encodedScenarioPath = (root: string, id: string | undefined): string => {
 	return `${root}/${encodeURIComponent(decodeParam(id))}`;
 };
@@ -132,7 +126,6 @@ const crumbPatterns: CrumbPattern[] = [
 		pattern: "/scenarios/add",
 		crumbs: () => {
 			return [
-				dataGroup,
 				{ labelKey: "nav.scenarios", to: "/scenarios" },
 				{ labelKey: "pages.scenarioEdit.addTitle", to: null },
 			];
@@ -143,7 +136,6 @@ const crumbPatterns: CrumbPattern[] = [
 		crumbs: (params) => {
 			const scenarioPath = encodedScenarioPath("/scenarios", params.id);
 			return [
-				dataGroup,
 				{ labelKey: "nav.scenarios", to: "/scenarios" },
 				{ labelKey: "pages.scenario.title", to: scenarioPath },
 				{ labelKey: "pages.scenarioEdit.title", to: null },
@@ -154,7 +146,6 @@ const crumbPatterns: CrumbPattern[] = [
 		pattern: "/scenarios/:id",
 		crumbs: () => {
 			return [
-				dataGroup,
 				{ labelKey: "nav.scenarios", to: "/scenarios" },
 				{ labelKey: "pages.scenario.title", to: null },
 			];
@@ -163,19 +154,23 @@ const crumbPatterns: CrumbPattern[] = [
 	{
 		pattern: "/scenarios",
 		crumbs: () => {
-			return [dataGroup, { labelKey: "nav.scenarios", to: null }];
+			return [{ labelKey: "nav.scenarios", to: null }];
 		},
 	},
 	{
-		pattern: "/results/:scenarioId/:modelKey",
+		pattern: "/results/scenarios/:scenarioId/models/:modelId",
 		crumbs: () => {
-			return [dataGroup, { labelKey: "nav.results", to: null }];
+			return [
+				{ labelKey: "nav.results", to: "/results" },
+				{ labelKey: "pages.results.scenario", to: null },
+				{ labelKey: "pages.results.model", to: null },
+			];
 		},
 	},
 	{
 		pattern: "/results",
 		crumbs: () => {
-			return [dataGroup, { labelKey: "nav.results", to: null }];
+			return [{ labelKey: "nav.results", to: null }];
 		},
 	},
 	{
@@ -187,7 +182,6 @@ const crumbPatterns: CrumbPattern[] = [
 				decodeParam(params.model),
 			);
 			return [
-				dataGroup,
 				{ labelKey: "nav.evaluations", to: "/evaluations" },
 				{ labelKey: "pages.evaluation.title", to: reader },
 				{ labelKey: "pages.evaluations.conversationTitle", to: null },
@@ -198,7 +192,6 @@ const crumbPatterns: CrumbPattern[] = [
 		pattern: "/evaluations/:scenarioId/:provider/:model",
 		crumbs: () => {
 			return [
-				dataGroup,
 				{ labelKey: "nav.evaluations", to: "/evaluations" },
 				{ labelKey: "pages.evaluation.title", to: null },
 			];
@@ -207,14 +200,13 @@ const crumbPatterns: CrumbPattern[] = [
 	{
 		pattern: "/evaluations",
 		crumbs: () => {
-			return [dataGroup, { labelKey: "nav.evaluations", to: null }];
+			return [{ labelKey: "nav.evaluations", to: null }];
 		},
 	},
 	{
 		pattern: "/models/:id",
 		crumbs: () => {
 			return [
-				dataGroup,
 				{ labelKey: "nav.models", to: "/models" },
 				{ labelKey: "pages.models.detailTitle", to: null },
 			];
@@ -223,32 +215,31 @@ const crumbPatterns: CrumbPattern[] = [
 	{
 		pattern: "/models",
 		crumbs: () => {
-			return [dataGroup, { labelKey: "nav.models", to: null }];
+			return [{ labelKey: "nav.models", to: null }];
 		},
 	},
 	{
 		pattern: "/benchmark",
 		crumbs: () => {
-			return [actionsGroup, { labelKey: "nav.benchmark", to: null }];
+			return [{ labelKey: "nav.benchmark", to: null }];
 		},
 	},
 	{
 		pattern: "/update-models",
 		crumbs: () => {
-			return [actionsGroup, { labelKey: "nav.updateModels", to: null }];
+			return [{ labelKey: "nav.updateModels", to: null }];
 		},
 	},
 	{
-		pattern: "/inference",
+		pattern: "/inference-settings",
 		crumbs: () => {
-			return [actionsGroup, { labelKey: "nav.inference", to: null }];
+			return [{ labelKey: "nav.inference", to: null }];
 		},
 	},
 	{
 		pattern: "/scenario-prompt/edit",
 		crumbs: () => {
 			return [
-				actionsGroup,
 				{ labelKey: "nav.scenarioPrompt", to: "/scenario-prompt" },
 				{ labelKey: "pages.scenarioPrompt.editCrumb", to: null },
 			];
@@ -257,13 +248,13 @@ const crumbPatterns: CrumbPattern[] = [
 	{
 		pattern: "/scenario-prompt",
 		crumbs: () => {
-			return [actionsGroup, { labelKey: "nav.scenarioPrompt", to: null }];
+			return [{ labelKey: "nav.scenarioPrompt", to: null }];
 		},
 	},
 	{
 		pattern: "/evaluate",
 		crumbs: () => {
-			return [actionsGroup, { labelKey: "nav.evaluate", to: null }];
+			return [{ labelKey: "nav.evaluate", to: null }];
 		},
 	},
 	{

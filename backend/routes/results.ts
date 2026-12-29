@@ -14,15 +14,15 @@ import {
 export function registerResultRoutes(app: Hono): void {
 	app.get("/api/results", async (c) => {
 		try {
-			const scenario = text(c.req.query("scenario"));
-			const key = text(c.req.query("key"));
-			if (!scenario && !key) {
+			const scenarioId = text(c.req.query("scenarioId"));
+			const modelId = text(c.req.query("modelId"));
+			if (!scenarioId && !modelId) {
 				return c.json(await listResultIndex());
 			}
-			if (!scenario || !key) {
+			if (!scenarioId || !modelId) {
 				return c.json({ error: messages.results.invalidBody }, 400);
 			}
-			const result = await loadResultView(scenario, key);
+			const result = await loadResultView(scenarioId, modelId);
 			if (!result) {
 				return c.json({ error: messages.results.notFound }, 404);
 			}

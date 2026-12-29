@@ -4,6 +4,7 @@ import { ArrowUpRight, Search } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { EvaluationScoreView } from "shared/types";
+import { resultPath } from "../../code/resultPaths.ts";
 import help from "../../components/HelpPopover.module.css";
 import { HelpPopover } from "../../components/HelpPopover.tsx";
 import {
@@ -29,7 +30,7 @@ interface ScoreHeadingProps {
 }
 
 interface ScoreTableProps {
-	scenario: string;
+	scenarioId: string;
 	rows: EvaluationScoreView[];
 	peaks: ScorePeaks;
 	selected: ReadonlySet<string>;
@@ -157,7 +158,7 @@ export const ScoreHeading = ({ query, onQuery }: ScoreHeadingProps) => {
 };
 
 export const ScoreTable = ({
-	scenario,
+	scenarioId,
 	rows,
 	peaks,
 	selected,
@@ -168,8 +169,8 @@ export const ScoreTable = ({
 }: ScoreTableProps) => {
 	const { t } = useTranslation();
 	const columns = useMemo(() => {
-		return scoreColumns(t, scenario, peaks);
-	}, [t, scenario, peaks]);
+		return scoreColumns(t, scenarioId, peaks);
+	}, [t, scenarioId, peaks]);
 
 	const handleSort = (columnId: string): void => {
 		if (!isScoreSortColumn(columnId)) {
@@ -202,7 +203,7 @@ export const ScoreTable = ({
 
 const scoreColumns = (
 	t: TFunction,
-	scenario: string,
+	scenarioId: string,
 	peaks: ScorePeaks,
 ): ListColumn<EvaluationScoreView>[] => {
 	const columns: ListColumn<EvaluationScoreView>[] = [
@@ -256,15 +257,20 @@ const scoreColumns = (
 		title: t("pages.evaluations.columns.result"),
 		width: 72,
 		sortable: false,
-		render: (row) => (
-			<ListIconLink
-				to={`/results/${encodeURIComponent(scenario)}/${encodeURIComponent(row.key)}`}
-				label={t("pages.evaluations.viewResult", { name: row.displayName })}
-				title={t("pages.evaluations.viewResultTitle")}
-			>
-				<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
-			</ListIconLink>
-		),
+		render: (row) => {
+			if (!scenarioId || !row.id) {
+				return null;
+			}
+			return (
+				<ListIconLink
+					to={resultPath(scenarioId, row.id)}
+					label={t("pages.evaluations.viewResult", { name: row.displayName })}
+					title={t("pages.evaluations.viewResultTitle")}
+				>
+					<ArrowUpRight size={14} strokeWidth={1.65} aria-hidden />
+				</ListIconLink>
+			);
+		},
 	});
 	return columns;
 };

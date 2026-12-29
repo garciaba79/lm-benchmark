@@ -4,6 +4,7 @@
  */
 
 import type { Notification } from "../lib/notifications.ts";
+import { readMessengerSnapshot, subscribeMessenger } from "./messengerStore.ts";
 import {
 	applyServiceReport,
 	isLocalNotification,
@@ -11,7 +12,6 @@ import {
 	type ServiceReport,
 } from "./serviceHealth.ts";
 
-const retryMs = 20_000;
 const probeMs = 2_000;
 
 export type HealthSnapshot = {
@@ -28,6 +28,7 @@ const emptyReport = (): ServiceReport => ({
 });
 
 let started = false;
+let timer: number | null = null;
 let askLmStudio = false;
 let lmStudioUrl = "";
 let evaluateProvider = "";
@@ -108,13 +109,36 @@ const startHealthWatch = (): void => {
 		return;
 	}
 	started = true;
-	void runCheck();
-	window.setInterval(() => {
+	subscribeMessenger(() => {
+		syncTimer();
+		if (readMessengerSnapshot().on) {
+			void runCheck();
+		}
+	});
+	syncTimer();
+	if (readMessengerSnapshot().on) {
 		void runCheck();
-	}, retryMs);
+	}
+};
+
+const syncTimer = (): void => {
+	if (timer !== null) {
+		window.clearInterval(timer);
+		timer = null;
+	}
+	if (!readMessengerSnapshot().on) {
+		return;
+	}
+	const ms = readMessengerSnapshot().healthSeconds * 1000;
+	timer = window.setInterval(() => {
+		void runCheck();
+	}, ms);
 };
 
 const runCheck = async (): Promise<void> => {
+	if (!readMessengerSnapshot().on) {
+		return;
+	}
 	const id = checkId + 1;
 	checkId = id;
 	const report = await readReport(askLmStudio, lmStudioUrl);

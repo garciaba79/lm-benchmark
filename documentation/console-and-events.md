@@ -12,6 +12,8 @@ This page is how LM Benchmark hosts the console and the event feed. The panel it
 
 `useConsoleFeed` owns the browser cache, the history request, the `EventSource`, the filter, and Clear. The saved filter is the initial filter. Changing the saved default resets the toolbar filter. Until that happens, the toolbar filter is session state.
 
+The messenger service switch lives on `console.messenger`. It defaults to on. While it is on, the host opens the stream and the notification pull after the API and MongoDB checks succeed. While it is off, those pulls stop, the health poll stops, and the stream closes unless a job is already running. A job that is already running may finish. When that job ends, the stream closes if the messenger is still off. Turning the messenger back on starts the stream, the history request, the notification pull, and the health poll, and catches up from MongoDB. Services still write logs, notifications, jobs, and data while the messenger is off. Terminal shells stay independent.
+
 | Piece | File | Role |
 | --- | --- | --- |
 | Panel | `frontend/console/` | Draws the drawer. Types, options, and pure helpers live here. |
@@ -27,6 +29,8 @@ This page is how LM Benchmark hosts the console and the event feed. The panel it
 | Job routes | `backend/routes/jobs.ts` | Current job, start, and cancel for work in the API process. |
 
 The host sits under the main content in `frontend/components/Shell.tsx`. There is no context provider and no fetch interceptor. Later views call `reportConsoleMessage`. They do not reach into the component.
+
+One job watch serves the app. `useRunningJob` reads that shared answer. The interval is the Job check setting. Update models uses the same watch. `waitUntilJobEnds` keeps its own wait loop and uses the Job wait setting.
 
 ## Browser cache
 
@@ -73,7 +77,7 @@ Info dismisses `info`, `debug`, and `running`. Errors dismisses `warn` and `erro
 | Method and path | What it does |
 | --- | --- |
 | `GET /api/events` | Recent kept rows that are not dismissed. `limit` defaults to 200 and stops at 400. A long body is omitted. |
-| `GET /api/events/stream` | The live feed. In-process events arrive at once. Kept rows from any process arrive on a 500 ms poll. |
+| `GET /api/events/stream` | The live feed. In-process events arrive at once. Kept rows from any process arrive on the Log check poll. While a stored job is running, the stream also pushes a status frame when that job's progress changes. |
 | `GET /api/events/:id` | One kept row, including a long body. A missing or dismissed row is 404. |
 | `POST /api/events` | A line from the page. Stored unless `keep` is false. Returns the frame with 201. |
 | `POST /api/events/clear` | `{ "section": "info" \| "errors" \| "all" }`. Sets `dismissed`. |
@@ -84,8 +88,9 @@ Info dismisses `info`, `debug`, and `running`. Errors dismisses `warn` and `erro
 | `POST /api/jobs` | Starts `models`, `scenarios`, `benchmark`, `evaluate`, or `import` in this process. Returns 202. The same type already running in this process returns that job. Any other live workflow returns 409. A benchmark body may include `dryRun`, `action` (`run` or `update`), `scenario`, `scenarios`, and `models`. An omitted or empty list means every non-deleted scenario or every active model. `scenario` and `scenarios` together are rejected. |
 | `POST /api/jobs/cancel` | Cancels a job in this process. An optional body is `{ "id": "..." }`. |
 | `GET /api/notifications` | The newest notification rows. `limit` defaults to 50 and stops at 200. Newest first. |
+| `POST /api/notifications` | Stores one notification and returns that row with 201. |
 | `POST /api/notifications/seen` | `{ "ids": ["..."] }` marks those rows seen. An empty body marks every unseen row. |
-| `POST /api/notifications/clear` | Deletes every notification row. |
+| `POST /api/notifications/clear` | Deletes notification rows. An optional `{ "keep": ["..."] }` leaves those ids. |
 | `DELETE /api/notifications/:id` | Deletes one notification row. |
 
 The stream uses Hono `streamSSE` (`writeSSE`, `sleep`, `onAbort`). Frames use the default event name `message`. On connect the handler subscribes first, replays recent kept rows, then polls. `Last-Event-ID` resumes from the stored row with that id when the row is still there. A named id that is no longer stored replays a shorter recent list. An empty replay sets the poll cursor to the current time.
@@ -98,13 +103,13 @@ A shell and `pnpm api` are different processes. They do not share listeners.
 
 `log(line)` on a job pushes the shell queue and, when the line is not blank, publishes a kept `text` event. A blank line is printed by the shell and is not published. `follow` prints that queue about once a second. It does not talk to the browser.
 
-`publishStatus` sends `kind: "status"` and `keep: false`. The body is JSON: `state`, `model`, `scenario`, `unit`, `total`, `label`, `error`, `cancelReason`. The feed turns `state` into the header tone. `running` and `cancelling` are busy. `error` is error. `cancelled` is warning. Anything else is ready. The header detail is the model name, or the scenario when the model is empty, then ` · ` and `unit/total`. The label is not that detail. A frame without both counts leaves the current detail in place, unless the tone is busy and the job id is new, which clears it. The detail stays for `progressHoldSeconds` after the last progress frame, then clears. The default is 300 seconds. The allowed range is 30 to 3600.
+`publishStatus` sends `kind: "status"` and `keep: false`. The body is JSON: `state`, `model`, `scenario`, `unit`, `total`, `label`, `error`, `cancelReason`. The feed turns `state` into the header tone. `running` and `cancelling` are busy. `error` is error. `cancelled` is warning. Anything else is ready. The header detail is the model name, or the scenario when the model is empty, then ` · ` and `unit/total`. The label is not that detail. A frame without both counts leaves the current detail in place, unless the tone is busy and the job id is new, which clears it. The detail stays for `progressHoldSeconds` after the last progress frame, then clears. The default is 300 seconds. The allowed range is 30 to 3600. The console header stays stream-only.
 
-A models fetch, the benchmark line for the scenario that is running, and an evaluation scenario header are published at level `running`. Progress ticks stay status events. They are not log rows.
+A models fetch, the benchmark line for the scenario that is running, and an evaluation scenario header are published at level `running`. Progress ticks stay status events. They are not log rows. Each progress tick also writes the latest progress to the job document.
 
 - The shell still prints its log.
 - Kept lines from the shell show in an open console after the batch lands and the stream polls.
-- Live progress from the shell stays in that process. The job document still stores the latest progress.
+- While the stream is open, the API reads the running job and pushes a status frame when that stored progress changes. A terminal benchmark or evaluation can update Busy and `model · 3/10` in the console.
 
 `POST /api/jobs` runs the workflow in the API process, so kept lines and live ticks both reach an open console immediately. Starting the same type that is already running in this process returns the existing job. Starting any other type while a live workflow exists, including a shell whose process is still alive, returns 409.
 
@@ -112,11 +117,13 @@ One job document records the run. Progress replaces the previous progress. Store
 
 ## Service status
 
-The shell and the pages share one health poll. It runs every 20 seconds. The shell checks the API and MongoDB before it opens the event stream or the notification poll.
+The shell and the pages share one health poll. The interval is the Health setting, default 20 seconds. The shell checks the API and MongoDB before it opens the event stream or the notification poll. The messenger switch is an extra gate on top of that check. Pages open and fetch their data immediately. They do not wait for the first health reply.
 
 `GET /api/health` returns 200 while the API process is up, including when MongoDB or LM Studio is down. The body is `api`, `mongodb` (`ok` or `down`), and `lmstudio` only when the query asks for it.
 
-While the API request fails, or while the API reports MongoDB down, the stream and the poll stay closed. The shell tries again on the next poll and does not log each refused connection. When the API and MongoDB are both up, the stream and the poll start.
+While the messenger is on, and while the API request fails or the API reports MongoDB down, the stream and the poll stay closed. The shell tries again on the next poll and does not log each refused connection. When the API and MongoDB are both up, the stream and the poll start.
+
+While the messenger is off, the health poll is off. The console may show Ready. A failed page request shows the usual unavailable line or console error. Lists do not auto-reload after a service comes back. A later visit, reload, or request loads them.
 
 The host sets the header tone from that health report. It does not publish a status frame for a service warning. A running job still shows Busy. Otherwise an unreachable data server or MongoDB shows Error. A required LM Studio that is down or unknown shows Warning. The job Error or Warning returns when the service recovers.
 
@@ -129,18 +136,26 @@ One warning notification is kept for each problem. It is not inserted again whil
 - “MongoDB is not running.” The API reports MongoDB down.
 - “LM Studio is not running.” The check reports it down, or the direct check failed.
 
+Turning the messenger service off first stores two notifications, “Messenger is not running.” and “Actions need the messenger service.”, then saves the switch. The host reloads the notification list while the messenger is still on, so those rows appear before the poll stops. Each off writes a new pair. Turning it back on saves the switch, then stores “Messenger is now running”. Those rows stay in MongoDB until the user deletes them. While the messenger is off, the newest pair of off notices has `notDeletable` set. Clear and delete do not remove that pair. Older messenger notices and every other notification can still be deleted or cleared, and that request still reaches the API. After a reload while the messenger is off, the host reads the stored list once.
+
+| Title | Rank |
+| --- | --- |
+| Messenger is not running. | 7 |
+| Actions need the messenger service. | 5 |
+| Messenger is now running | 0 |
+
 Clearing the error log, clearing all logs, or clearing notifications sets a finished job Error or Warning header back to Ready and clears the detail. The cache stores that Ready status. A service Error or Warning stays while that service is still down. A Busy header stays while a job is running. Clearing Info does not change an error header. When the required services recover, the current page reloads its list.
 
 ## Refresh
 
 1. The feed reads `lm-benchmark.console.buffer` and draws those lines and the last status. This is the first paint.
-2. After the API and MongoDB checks succeed, it opens `GET /api/events/stream` and requests `GET /api/events?limit=200`.
+2. While the messenger is on, after the API and MongoDB checks succeed, it opens `GET /api/events/stream` and requests `GET /api/events?limit=200`. While the messenger is off, it opens that stream only while a job is already running.
 
 The lists merge by id. A line already dismissed in memory stays dismissed. For a line the cache already has, the cached fields stay, and a body that was missing is filled from the incoming frame. The merged list is sorted by timestamp and cut to about 400 lines.
 
 ## Settings
 
-Console options are fields on the application settings document, under `console`. There is no `console_settings` collection. The form is `frontend/views/ConsoleSettings.tsx`. It saves with `PUT /api/settings`. The Settings page renders that form and does not choose the fields. The panel never reads the document. A choice saves on change. A number saves on blur when it is inside the allowed range. Writes are still accepted while a workflow lock is held. A missing `progressHoldSeconds` is filled from the default on read.
+Console options are fields on the application settings document, under `console`. There is no `console_settings` collection. The form is `frontend/views/ConsoleSettings.tsx`. It saves with `PUT /api/settings`. The Settings page renders that form and does not choose the fields. The panel never reads the document. A choice saves on change. A number saves on blur when it is inside the allowed range. A blank or out-of-range timer is rejected and is not saved. Writes are still accepted while a workflow lock is held, including the messenger switch. A missing messenger or timer value is filled from the default on read.
 
 | Field | Default | Allowed |
 | --- | --- | --- |
@@ -156,6 +171,12 @@ Console options are fields on the application settings document, under `console`
 | `showStacks` | true | |
 | `filter` | `both` | `info`, `errors`, `both` |
 | `progressHoldSeconds` | 300 | 30 to 3600 |
+| `messenger` | true | |
+| `healthSeconds` | 20 | 5 to 120 |
+| `notificationSeconds` | 3 | 1 to 60 |
+| `jobCheckSeconds` | 1 | 1 to 30 |
+| `jobWaitMs` | 500 | 250 to 5000 |
+| `logCheckMs` | 500 | 200 to 5000 |
 | `sources` | all on | `frontend`, `backend`, `process` |
 
 `ConsoleHost` copies these into the component options after resolving `match`. `filter` stays a separate prop.
@@ -164,9 +185,9 @@ Console options are fields on the application settings document, under `console`
 
 The notifications channel in [console.md](console.md) is a second list. It is not mixed with the process log.
 
-A `notifications` collection holds `_id` (UUID), `created` (ISO date), `level` (`info`, `success`, `warn`, `error`, or `running`), `title`, optional `body`, optional `source`, and `seen` (boolean, default false). The index is `created` descending. `running` uses the same blue as a busy header. There is no badge setting.
+A `notifications` collection holds `_id` (UUID), `created` (ISO date), `level` (`info`, `success`, `warn`, `error`, or `running`), `title`, optional `body`, optional `source`, and `seen` (boolean, default false). The index is `created` descending. `running` uses the same blue as a busy header. There is no badge setting. Messenger service notices are stored rows with `source` `messenger`.
 
-Every notification the console receives has a numeric `rank`. Higher means higher importance. Data server down is 10. MongoDB down or unknown is 8. LM Studio down is 6. Every other notification is 0. Stored rows do not keep `rank`. `toNotification` fills 0 when the field is missing.
+Every notification the console receives has a numeric `rank`. Higher means higher importance. Data server down is 10. MongoDB down or unknown is 8. Messenger is not running is 7. LM Studio down is 6. Actions need the messenger service is 5. Every other notification is 0. Stored rows do not keep `rank`. `toNotification` fills 0 when the field is missing. A browser notice may also set `notDeletable`.
 
 A command writes one row when the whole run finishes, is interrupted, or fails. It does not write one row per benchmark unit or evaluation batch. The moments are:
 
@@ -179,4 +200,4 @@ A dry run still prints its plan and any problems. It does not insert a notificat
 
 A read returns the newest 50 rows. `ConsoleHost` maps each row with `toNotification` and passes the list and `unseenCount` to the console. Pure helpers (`toNotification`, `unseenCount`, `markSeen`, `removeNotification`, `clearAll`, `appendNotification`, `relativeTime`) live in `frontend/lib/notifications.ts`. `useNotifications` only keeps the in-memory list and can replace it. Neither imports the database.
 
-While the API is up, the host fetches the rows on load and about every three seconds. The poll stays stopped while the API check is failing. A fetch does not replace the list while a mark, delete, or clear is in flight. `onMarkSeen` updates `seen`. `onRemoveNotification` deletes one row. `onClearNotifications` deletes them all. The badge is `unseenCount`. The host passes `headerNotification` as the highest-precedence unread notification that is still relevant. When two unread notifications share the same rank, the newest one is chosen. A recovered service-down warning stays in the list and is skipped for that title-bar choice. Other notifications stay eligible until the user views or clears them. While the panel is collapsed, or open on the Log tab, the title bar shows that notification text and the unread count when any row is unseen. While the panel is open on the Notifications tab, the title bar hides both the unread count and the notification text. Opening that tab marks the rows seen and clears the count. A collapsed panel does not mark rows seen. The badge does not drop because new log lines arrive. Rows stay until the user deletes them. Seen is not deletion. Clearing notifications removes both the count and the title-bar text.
+The host fetches the rows on load. While the messenger is on and the API is up, it also fetches on the Notifications interval, default 3 seconds. The poll stays stopped while the API check is failing, and while the messenger is off. A fetch does not replace the list while a mark, delete, or clear is in flight. `onMarkSeen` updates `seen`. `onRemoveNotification` deletes one row. `onClearNotifications` deletes them all, except a row that is still `notDeletable`. Delete and clear still reach MongoDB while the messenger is off. The badge is `unseenCount`. The host passes `headerNotification` as the highest-precedence unread notification that is still relevant. When two unread notifications share the same rank, the newest one is chosen. A recovered service-down warning stays in the list and is skipped for that title-bar choice. Other notifications stay eligible until the user views or clears them. While the panel is collapsed, or open on the Log tab, the title bar shows that notification text and the unread count when any row is unseen. While the panel is open on the Notifications tab, the title bar hides both the unread count and the notification text. Opening that tab marks the rows seen and clears the count. A collapsed panel does not mark rows seen. The badge does not drop because new log lines arrive. Rows stay until the user deletes them. Seen is not deletion. Clearing notifications removes both the count and the title-bar text.

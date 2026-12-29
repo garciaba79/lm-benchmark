@@ -15,6 +15,42 @@ export const serviceNoteIds = {
 	lmStudio: "local:lm-studio",
 } as const;
 
+export const messengerNotes = {
+	off: "Messenger is not running.",
+	jobs: "Actions need the messenger service.",
+	on: "Messenger is now running",
+	source: "messenger",
+} as const;
+
+export const isMessengerOffNotification = (note: Notification): boolean => {
+	return (
+		note.title === messengerNotes.off || note.title === messengerNotes.jobs
+	);
+};
+
+export const messengerNoteRank = (title: string): number => {
+	if (title === messengerNotes.off) {
+		return 7;
+	}
+	if (title === messengerNotes.jobs) {
+		return 5;
+	}
+	return 0;
+};
+
+export const lockedMessengerIds = (notes: Notification[]): string[] => {
+	const ids: string[] = [];
+	const off = notes.find((note) => note.title === messengerNotes.off);
+	const jobs = notes.find((note) => note.title === messengerNotes.jobs);
+	if (off) {
+		ids.push(off.id);
+	}
+	if (jobs) {
+		ids.push(jobs.id);
+	}
+	return ids;
+};
+
 const titles: Record<string, string> = {
 	[serviceNoteIds.dataServer]: "The data server is not running.",
 	[serviceNoteIds.mongodbUnknown]: "MongoDB connection is unknown.",
@@ -53,10 +89,14 @@ export const titleBarNotification = (
 	notes: Notification[],
 	report: ServiceReport,
 	checked: boolean,
+	messengerOn = true,
 ): Notification | null => {
 	let chosen: Notification | null = null;
 	for (const note of notes) {
 		if (note.seen) {
+			continue;
+		}
+		if (messengerOn && isMessengerOffNotification(note)) {
 			continue;
 		}
 		if (checked && serviceNoteResolved(note, report)) {

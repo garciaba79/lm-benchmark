@@ -1,6 +1,7 @@
 import {
 	NativeSelect,
 	PasswordInput,
+	Switch,
 	TextInput,
 	useMantineColorScheme,
 } from "@mantine/core";
@@ -28,7 +29,6 @@ import {
 	loadSettingsStatus,
 	saveSettings,
 } from "../code/settingsStatus.ts";
-import check from "../components/check.module.css";
 import { useRunningJob } from "../hooks/useRunningJob.ts";
 import { useSettingsStatus } from "../hooks/useSettingsStatus.ts";
 import { i18n } from "../lib/i18n.ts";
@@ -42,6 +42,10 @@ type ThemeValue = (typeof themeValues)[number];
 const inputNames = {
 	root: classes.languageControl,
 	input: classes.languageInput,
+};
+
+const switchNames = {
+	label: classes.switchLabel,
 };
 
 const isThemeValue = (value: string | undefined): value is ThemeValue => {
@@ -140,6 +144,8 @@ export const SettingsPage = () => {
 	const { colorScheme, setColorScheme } = useMantineColorScheme();
 	const { status, error, setStatus } = useSettingsStatus();
 	const running = useRunningJob();
+	const messengerOff = status?.console.messenger === false;
+	const locked = running || messengerOff;
 	const [savedVisible, setSavedVisible] = useState(false);
 	const [appearanceError, setAppearanceError] = useState("");
 	const savedTimer = useRef<number | null>(null);
@@ -297,15 +303,15 @@ export const SettingsPage = () => {
 			{status ? (
 				<>
 					<ConsoleSettingsForm status={status} onSaved={onSaved} />
-					<LmStudioForm status={status} onSaved={onSaved} locked={running} />
-					<EvaluationForm status={status} onSaved={onSaved} locked={running} />
-					<SummaryForm status={status} onSaved={onSaved} locked={running} />
-					<BenchmarkForm status={status} onSaved={onSaved} locked={running} />
+					<LmStudioForm status={status} onSaved={onSaved} locked={locked} />
+					<EvaluationForm status={status} onSaved={onSaved} locked={locked} />
+					<SummaryForm status={status} onSaved={onSaved} locked={locked} />
+					<BenchmarkForm status={status} onSaved={onSaved} locked={locked} />
 					<DeletionForm
 						status={status}
 						onSaved={onSaved}
 						onRefresh={setStatus}
-						locked={running}
+						locked={locked}
 					/>
 					<MongoSection status={status} />
 				</>
@@ -848,6 +854,17 @@ const BenchmarkForm = ({
 		);
 	};
 
+	const handleShowDryRun = (value: boolean): void => {
+		if (locked) {
+			return;
+		}
+		reportSave(
+			saveSettings({ benchmark: { showDryRun: value } }),
+			onSaved,
+			setError,
+		);
+	};
+
 	return (
 		<section className={classes.section} aria-labelledby="section-benchmark">
 			<div>
@@ -985,26 +1002,15 @@ const BenchmarkForm = ({
 						/>
 					</Field>
 					<div className={classes.field}>
-						<label className={classes.check}>
-							<input
-								className={check.input}
-								type="checkbox"
-								checked={benchmark.showDryRun}
-								onChange={(event) => {
-									if (locked) {
-										return;
-									}
-									reportSave(
-										saveSettings({
-											benchmark: { showDryRun: event.currentTarget.checked },
-										}),
-										onSaved,
-										setError,
-									);
-								}}
-							/>
-							{t("settings.benchmark.showDryRun")}
-						</label>
+						<Switch
+							label={t("settings.benchmark.showDryRun")}
+							checked={benchmark.showDryRun}
+							disabled={locked}
+							classNames={switchNames}
+							onChange={(event) => {
+								handleShowDryRun(event.currentTarget.checked);
+							}}
+						/>
 						<span className={classes.hint}>
 							{t("settings.benchmark.showDryRunNote")}
 						</span>

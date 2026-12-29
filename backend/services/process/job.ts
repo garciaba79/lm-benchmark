@@ -58,6 +58,11 @@ type ActiveJob = {
 	id: string;
 	type: JobType | null;
 	record: JobRecord;
+	created: string;
+	jobs?: JobStore;
+	scenario?: string;
+	dryRun?: boolean;
+	persist: Promise<void>;
 };
 
 const jobs = new Map<string, JobRecord>();
@@ -85,7 +90,16 @@ export function startJob(
 		cancelReason: null,
 	};
 	jobs.set(id, record);
-	activeJobs.set(id, { id, type: options.type ?? null, record });
+	activeJobs.set(id, {
+		id,
+		type: options.type ?? null,
+		record,
+		created,
+		jobs: options.jobs,
+		scenario: options.scenario,
+		dryRun: options.dryRun,
+		persist: Promise.resolve(),
+	});
 	const queue: string[] = [];
 	const log: JobLog = (line, level = "info") => {
 		queue.push(line);
@@ -108,6 +122,7 @@ export function startJob(
 		progress: (update) => {
 			record.progress = { ...(record.progress ?? emptyProgress), ...update };
 			publishStatus(id, record);
+			queueProgressSave(id, log);
 		},
 	};
 	publishStatus(id, record);
@@ -179,8 +194,9 @@ async function runStoredJob(
 		if (record.abort) {
 			record.cancelReason = "user";
 		}
-		await persistJob(options, log, id, created, record, state);
 		record.state = state;
+		await waitForProgressSave(id);
+		await persistJob(options, log, id, created, record, state);
 		publishStatus(id, record);
 	} catch (reason) {
 		if (record.state !== JobState.Running) {
@@ -188,8 +204,9 @@ async function runStoredJob(
 		}
 		record.error = errorText(reason).trim() || "the request failed";
 		record.cancelReason = "error";
-		await persistJob(options, log, id, created, record, JobState.Error);
 		record.state = JobState.Error;
+		await waitForProgressSave(id);
+		await persistJob(options, log, id, created, record, JobState.Error);
 		if (record.error) {
 			publish({
 				jobId: id,
@@ -243,6 +260,43 @@ async function persistJob(
 		}
 		log(`Failed to record job status: ${errorText(error)}`);
 	}
+}
+
+async function waitForProgressSave(id: string): Promise<void> {
+	const active = activeJobs.get(id);
+	if (!active) {
+		return;
+	}
+	await active.persist;
+}
+
+function queueProgressSave(id: string, log: JobLog): void {
+	const active = activeJobs.get(id);
+	if (!active?.jobs || !active.type) {
+		return;
+	}
+	active.persist = active.persist
+		.then(async () => {
+			if (active.record.state !== JobState.Running) {
+				return;
+			}
+			await persistJob(
+				{
+					type: active.type ?? undefined,
+					jobs: active.jobs,
+					scenario: active.scenario,
+					dryRun: active.dryRun,
+				},
+				log,
+				id,
+				active.created,
+				active.record,
+				null,
+			);
+		})
+		.catch((error: unknown) => {
+			log(`Failed to record job progress: ${errorText(error)}`);
+		});
 }
 
 export function cancelJob(handle: JobHandle): void {

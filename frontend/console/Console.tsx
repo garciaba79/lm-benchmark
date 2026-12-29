@@ -473,16 +473,18 @@ const NotificationRow = ({
 					{item.body ? <p className={classes.noteBody}>{item.body}</p> : null}
 				</div>
 			</div>
-			<button
-				type="button"
-				className={classes.noteDelete}
-				aria-label={labels.deleteNotification(item.title)}
-				onClick={() => {
-					onRemove?.(item.id);
-				}}
-			>
-				<X size={14} strokeWidth={1.65} aria-hidden />
-			</button>
+			{item.notDeletable ? null : (
+				<button
+					type="button"
+					className={classes.noteDelete}
+					aria-label={labels.deleteNotification(item.title)}
+					onClick={() => {
+						onRemove?.(item.id);
+					}}
+				>
+					<X size={14} strokeWidth={1.65} aria-hidden />
+				</button>
+			)}
 		</li>
 	);
 };

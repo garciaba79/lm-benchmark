@@ -26,10 +26,19 @@ export async function runningJob(): Promise<{
 	id: string;
 	type: JobDocument["type"];
 } | null> {
+	const document = await runningJobDocument();
+	if (!document) {
+		return null;
+	}
+	return { id: document._id, type: document.type };
+}
+
+/** The newest stored running job whose process is still alive, including progress. */
+export async function runningJobDocument(): Promise<JobDocument | null> {
 	const db = await getDb();
 	const documents = await db
 		.collection<JobDocument>(collections.jobs)
-		.find({ state: JobState.Running }, { projection: { type: 1, pid: 1 } })
+		.find({ state: JobState.Running })
 		.sort({ created: -1 })
 		.limit(20)
 		.toArray();
@@ -37,9 +46,14 @@ export async function runningJob(): Promise<{
 		if (!processAlive(document.pid)) {
 			continue;
 		}
-		return { id: document._id, type: document.type };
+		return document;
 	}
 	return null;
+}
+
+export async function findJob(id: string): Promise<JobDocument | null> {
+	const db = await getDb();
+	return db.collection<JobDocument>(collections.jobs).findOne({ _id: id });
 }
 
 function processAlive(pid: number | undefined): boolean {

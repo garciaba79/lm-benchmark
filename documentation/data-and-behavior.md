@@ -62,7 +62,7 @@ One collection. Each document is one pin: a kind (`result`, `evaluation`, `model
 
 ### Other collections
 
-Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, console options, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length and Show dry run), the summary model, the default system prompt, and the retention period for deleted scenarios. The summary model is saved. No service uses it. Batch size is a whole number from 1 to 100. Evaluation timeout and chat timeout are whole seconds from 1 to 3600. Max tokens is a whole number from 1 to 128000. Console options live on that settings document. `progressHoldSeconds` is how long the last job progress line stays in the console header. It is a whole number of seconds from 30 to 3600. The default is 300.
+Jobs are status records for live runs. Events and notifications support the console. Meta holds small facts such as the last models refresh. Settings holds appearance, language, console options, the evaluation provider and model, API keys, the LM Studio address and token, benchmark numbers (including the default context length and Show dry run), the summary model, the default system prompt, and the retention period for deleted scenarios. The summary model is saved. No service uses it. Batch size is a whole number from 1 to 100. Evaluation timeout and chat timeout are whole seconds from 1 to 3600. Max tokens is a whole number from 1 to 128000. Console options live on that settings document. `progressHoldSeconds` is how long the last job progress line stays in the console header. It is a whole number of seconds from 30 to 3600. The default is 300. `messenger` turns the console delivery path on or off and defaults to on. The timer fields are `healthSeconds` (5 to 120, default 20), `notificationSeconds` (1 to 60, default 3), `jobCheckSeconds` (1 to 30, default 1), `jobWaitMs` (250 to 5000, default 500), and `logCheckMs` (200 to 5000, default 500). A missing value is filled from the default on read. A blank or out-of-range write is rejected.
 
 ## Behavior rules
 
@@ -148,6 +148,8 @@ Scenarios use `deleted_at` until they are removed. Settings stores the retention
 ### Lock
 
 Models refresh, scenario sync, benchmark, evaluation, and import take the global lock. While it is held, another long-running process cannot start. Pages can still be read. Controls that write scenarios, results, evaluations, scores, inference overrides, or the settings a run reads are disabled, and the services refuse those writes. The lock is released when the process finishes, fails, or is cancelled.
+
+The messenger service switch does not take that lock. While the messenger is off, the UI disables the same action and write controls, keeps pages readable, and leaves terminal shells free to run a job. A job that is already running may finish.
 
 ### Import
 

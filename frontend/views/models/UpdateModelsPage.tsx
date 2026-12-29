@@ -3,14 +3,10 @@ import { FlaskConical, KeyRound, RefreshCw, Search } from "lucide-react";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { reportConsoleError } from "../../code/consoleReport.ts";
-import {
-	type CurrentJob,
-	loadCurrentJob,
-	startModelsJob,
-	waitUntilJobEnds,
-} from "../../code/modelsApi.ts";
+import { startModelsJob, waitUntilJobEnds } from "../../code/modelsApi.ts";
 import { readIdList, toggleRow, writeIdList } from "../../code/rowSelection.ts";
 import { useModelList } from "../../hooks/useModelList.ts";
+import { useRunningJob } from "../../hooks/useRunningJob.ts";
 import { useServicesReady } from "../../hooks/useServicesReady.ts";
 import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { modelSearchText, refreshAge } from "./formatModel.ts";
@@ -33,12 +29,12 @@ export const UpdateModelsPage = () => {
 	const { t } = useTranslation();
 	const { payload, error, loading, reload } = useModelList("active");
 	const servicesReady = useServicesReady() === true;
+	const running = useRunningJob();
 	const { status } = useSettingsStatus();
 	const showDryRun = status?.benchmark.showDryRun === true;
 	const [query, setQuery] = useState("");
 	const [selectedIds, setSelectedIds] = useState<string[]>(readUpdateSelection);
 	const [showKeys, setShowKeys] = useState(false);
-	const [currentJob, setCurrentJob] = useState<CurrentJob | null>(null);
 	const [pending, setPending] = useState<PendingJob | null>(null);
 	const [now, setNow] = useState(() => Date.now());
 	const mounted = useRef(true);
@@ -48,29 +44,6 @@ export const UpdateModelsPage = () => {
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
-		};
-	}, []);
-
-	useEffect(() => {
-		let active = true;
-		const readJob = (): void => {
-			loadCurrentJob()
-				.then((job) => {
-					if (active) {
-						setCurrentJob(job);
-					}
-				})
-				.catch(() => {
-					if (active) {
-						setCurrentJob(null);
-					}
-				});
-		};
-		readJob();
-		const timer = window.setInterval(readJob, 1000);
-		return () => {
-			active = false;
-			window.clearInterval(timer);
 		};
 	}, []);
 
@@ -109,7 +82,7 @@ export const UpdateModelsPage = () => {
 	};
 
 	const handleStart = (dryRun: boolean): void => {
-		if (currentJob || pendingKind.current) {
+		if (running || pendingKind.current) {
 			return;
 		}
 		const kind: PendingJob = dryRun ? "dry" : "refresh";
@@ -142,8 +115,7 @@ export const UpdateModelsPage = () => {
 		}
 	};
 
-	const busy =
-		currentJob !== null || pending !== null || !servicesReady || error !== null;
+	const busy = running || pending !== null || !servicesReady || error !== null;
 	const keysClass = showKeys
 		? `${classes.keys} ${classes.keysOn}`
 		: classes.keys;

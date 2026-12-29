@@ -10,6 +10,8 @@ The app is TypeScript. A shell in `backend/shell/` starts a workflow. The servic
 
 LM Studio's address is saved in Settings. A new settings document uses `http://localhost:1234`. The same address and optional token are used by benchmarks and by evaluation when the provider is LM Studio. Settings also stores a summary model. No service uses that model.
 
+Settings stores a messenger service switch, default on, and five console timers: Health, Notifications, Job check, Job wait, and Log check. The messenger service is the UI delivery path for the event stream, the notification pull, and the health poll. While it is off, those pulls stop unless a job is already running, pages stay readable, and action buttons stay disabled. Each time it is turned off, the app stores “Messenger is not running.” and “Actions need the messenger service.” Each time it is turned back on, the app stores “Messenger is now running”. Services still write MongoDB. A shell may still run a job. Progress ticks write the job document. While the stream is open, the API pushes a status frame when that stored progress changes, so a terminal run can update the console header.
+
 ## Shells
 
 The app has two `package.json` files. The root package, `lm-benchmark`, covers the backend and the project: the shells, `pnpm api`, lint, format, and the backend typecheck. The `frontend` package covers the React app: `pnpm dev`, `pnpm build`, and `pnpm preview`. Run a root command from the repository root. Run a frontend command from `frontend/`, or as `pnpm --dir frontend <script>` from the root. `pnpm-workspace.yaml` includes `frontend`, so one `pnpm install` at the root installs both.

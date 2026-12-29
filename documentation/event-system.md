@@ -63,5 +63,6 @@ A worker and the process that holds the open listeners are different processes. 
 
 - Kept events the worker writes show up in open clients after the store is polled.
 - Live events the worker publishes stay in that process. Open clients of the other process do not see them.
+- A host may also read a stored job document and push a live status frame when that stored progress changes. Those status frames stay off the stored event log.
 
 A publish inside the process that holds the listeners reaches those listeners at once, whether the event is kept or live.

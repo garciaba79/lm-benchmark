@@ -1,4 +1,4 @@
-import { createTheme } from "@mantine/core";
+import { createTheme, Switch } from "@mantine/core";
 
 const sans =
 	'Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -22,4 +22,11 @@ export const theme = createTheme({
 		fontWeight: "500",
 	},
 	primaryColor: "blue",
+	components: {
+		Switch: Switch.extend({
+			defaultProps: {
+				radius: 9999,
+			},
+		}),
+	},
 });

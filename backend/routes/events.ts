@@ -6,6 +6,7 @@
 
 import type { Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { defaultConsoleSettings } from "../../shared/types/appSettings.js";
 import type { EventDocument, FeedEvent } from "../../shared/types/event.js";
 import {
 	type ClearSection,
@@ -14,17 +15,20 @@ import {
 	eventLevels,
 	eventSources,
 } from "../../shared/types/event.js";
+import { type JobDocument, JobState } from "../../shared/types/job.js";
 import {
 	dismissEvents,
 	findEvent,
 	listEventsSince,
 	listRecentEvents,
 } from "../db/events.js";
+import { findJob, runningJobDocument } from "../db/jobs.js";
+import { ensureSettingsDocument } from "../db/settings/store.js";
 import { messages } from "../services/messages.js";
 import { publish, subscribe, toFrame } from "../services/process/feed.js";
+import { findActive } from "../services/process/job.js";
 
 const recentLimit = 200;
-const pollMs = 500;
 const maxSummary = 500;
 const maxBody = 32000;
 
@@ -68,6 +72,8 @@ export function registerEventRoutes(app: Hono): void {
 				closed = true;
 				stop();
 			});
+			let lastJobKey = "";
+			let lastJobId = "";
 			try {
 				const lastId = c.req.header("last-event-id");
 				const prior = lastId ? await findEvent(lastId) : null;
@@ -85,13 +91,21 @@ export function registerEventRoutes(app: Hono): void {
 					write(documentToFeed(row));
 				}
 				while (!closed) {
-					await stream.sleep(pollMs);
+					await stream.sleep(await readLogCheckMs());
 					if (closed) {
 						continue;
 					}
 					const found = await listEventsSince(cursor, 100);
 					for (const row of found) {
 						write(documentToFeed(row));
+					}
+					const status = await readStoredJobStatus(lastJobId, lastJobKey);
+					if (status.jobId) {
+						lastJobId = status.jobId;
+					}
+					if (status.event) {
+						lastJobKey = status.key;
+						write(status.event);
 					}
 				}
 			} finally {
@@ -240,4 +254,101 @@ function storageFailure(c: Context, error: unknown): Response {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+async function readLogCheckMs(): Promise<number> {
+	try {
+		const settings = await ensureSettingsDocument();
+		return settings.console.logCheckMs;
+	} catch {
+		return defaultConsoleSettings.logCheckMs;
+	}
+}
+
+async function readStoredJobStatus(
+	lastJobId: string,
+	lastJobKey: string,
+): Promise<{ jobId: string; key: string; event: FeedEvent | null }> {
+	try {
+		const running = await runningJobDocument();
+		if (running) {
+			if (findActive()?.id === running._id) {
+				return { jobId: running._id, key: lastJobKey, event: null };
+			}
+			return statusFromJob(running, lastJobKey);
+		}
+		if (!lastJobId) {
+			return { jobId: "", key: lastJobKey, event: null };
+		}
+		const finished = await findJob(lastJobId);
+		if (!finished || finished.state === JobState.Running) {
+			return { jobId: lastJobId, key: lastJobKey, event: null };
+		}
+		return statusFromJob(finished, lastJobKey);
+	} catch {
+		return { jobId: lastJobId, key: lastJobKey, event: null };
+	}
+}
+
+function statusFromJob(
+	job: JobDocument,
+	lastJobKey: string,
+): { jobId: string; key: string; event: FeedEvent | null } {
+	const key = jobStatusKey(job);
+	if (key === lastJobKey) {
+		return { jobId: job._id, key, event: null };
+	}
+	const state = job.state;
+	const body = JSON.stringify({
+		state,
+		model: job.progress?.model ?? null,
+		scenario: job.progress?.scenario ?? null,
+		unit: job.progress?.unit ?? null,
+		total: job.progress?.total ?? null,
+		label: job.progress?.label ?? null,
+		error: job.error,
+		cancelReason: job.cancelReason,
+	});
+	return {
+		jobId: job._id,
+		key,
+		event: {
+			id: `status:${job._id}:${job.updated}`,
+			jobId: job._id,
+			time: job.updated,
+			level: statusLevel(state),
+			source: "process",
+			kind: "status",
+			summary: job.progress?.label || state,
+			body,
+			stack: null,
+			keep: false,
+		},
+	};
+}
+
+function jobStatusKey(job: JobDocument): string {
+	const progress = job.progress;
+	return [
+		job._id,
+		job.state,
+		job.updated,
+		progress?.model ?? "",
+		progress?.scenario ?? "",
+		progress?.unit ?? "",
+		progress?.total ?? "",
+		progress?.label ?? "",
+		job.error ?? "",
+		job.cancelReason ?? "",
+	].join("|");
+}
+
+function statusLevel(state: string): FeedEvent["level"] {
+	if (state === "error") {
+		return "error";
+	}
+	if (state === "cancelled") {
+		return "warn";
+	}
+	return "info";
 }

@@ -1,9 +1,17 @@
-import { NativeSelect, TextInput } from "@mantine/core";
+import { NativeSelect, Switch, TextInput } from "@mantine/core";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { defaultConsoleSettings, type SettingsStatus } from "shared/types";
+import {
+	consoleTimerLimits,
+	defaultConsoleSettings,
+	type SettingsStatus,
+} from "shared/types";
+import { reloadNotifications } from "../code/notificationReload.ts";
+import { postNotification } from "../code/notificationsApi.ts";
+import { messengerNotes } from "../code/serviceHealth.ts";
 import { saveSettings } from "../code/settingsStatus.ts";
-import check from "../components/check.module.css";
+import helpStyles from "../components/HelpPopover.module.css";
+import { HelpPopover } from "../components/HelpPopover.tsx";
 import classes from "./SettingsPage.module.css";
 
 const themes = ["dark", "light", "match"] as const;
@@ -13,6 +21,17 @@ const inputNames = {
 	root: classes.languageControl,
 	input: classes.languageInput,
 };
+
+const switchNames = {
+	label: classes.switchLabel,
+};
+
+type TimerField =
+	| "healthSeconds"
+	| "notificationSeconds"
+	| "jobCheckSeconds"
+	| "jobWaitMs"
+	| "logCheckMs";
 
 export const ConsoleSettingsForm = ({
 	status,
@@ -32,6 +51,26 @@ export const ConsoleSettingsForm = ({
 		String(
 			stored.progressHoldSeconds ?? defaultConsoleSettings.progressHoldSeconds,
 		),
+	);
+	const [messenger, setMessenger] = useState(
+		stored.messenger ?? defaultConsoleSettings.messenger,
+	);
+	const [healthSeconds, setHealthSeconds] = useState(
+		String(stored.healthSeconds ?? defaultConsoleSettings.healthSeconds),
+	);
+	const [notificationSeconds, setNotificationSeconds] = useState(
+		String(
+			stored.notificationSeconds ?? defaultConsoleSettings.notificationSeconds,
+		),
+	);
+	const [jobCheckSeconds, setJobCheckSeconds] = useState(
+		String(stored.jobCheckSeconds ?? defaultConsoleSettings.jobCheckSeconds),
+	);
+	const [jobWaitMs, setJobWaitMs] = useState(
+		String(stored.jobWaitMs ?? defaultConsoleSettings.jobWaitMs),
+	);
+	const [logCheckMs, setLogCheckMs] = useState(
+		String(stored.logCheckMs ?? defaultConsoleSettings.logCheckMs),
 	);
 	const [fontSize, setFontSize] = useState(String(stored.fontSize));
 	const [filter, setFilter] = useState(stored.filter);
@@ -57,6 +96,40 @@ export const ConsoleSettingsForm = ({
 			});
 	};
 
+	const saveMessenger = async (value: boolean): Promise<void> => {
+		setError("");
+		try {
+			if (!value) {
+				await postNotification({
+					level: "warn",
+					title: messengerNotes.off,
+					source: messengerNotes.source,
+				});
+				await postNotification({
+					level: "warn",
+					title: messengerNotes.jobs,
+					source: messengerNotes.source,
+				});
+				await reloadNotifications();
+			}
+			const next = await saveSettings({ console: { messenger: value } });
+			onSaved(next);
+			if (value) {
+				await postNotification({
+					level: "info",
+					title: messengerNotes.on,
+					source: messengerNotes.source,
+				});
+				await reloadNotifications();
+			}
+		} catch (saveError: unknown) {
+			setMessenger(!value);
+			setError(
+				saveError instanceof Error ? saveError.message : String(saveError),
+			);
+		}
+	};
+
 	const saveNumber = (
 		raw: string,
 		current: number,
@@ -67,7 +140,8 @@ export const ConsoleSettingsForm = ({
 			| "maxLength"
 			| "titleLength"
 			| "fontSize"
-			| "progressHoldSeconds",
+			| "progressHoldSeconds"
+			| TimerField,
 	): void => {
 		const parsed = read(raw);
 		if (parsed === null) {
@@ -116,6 +190,16 @@ export const ConsoleSettingsForm = ({
 						classNames={inputNames}
 					/>
 				</Field>
+				<Switch
+					label={t("settings.console.messenger")}
+					checked={messenger}
+					classNames={switchNames}
+					onChange={(event) => {
+						const value = event.currentTarget.checked;
+						setMessenger(value);
+						void saveMessenger(value);
+					}}
+				/>
 				<Field
 					label={t("settings.console.height")}
 					htmlFor="console-height"
@@ -238,6 +322,112 @@ export const ConsoleSettingsForm = ({
 						classNames={inputNames}
 					/>
 				</Field>
+				<TimerInput
+					id="console-health"
+					label={t("settings.console.health")}
+					help={t("settings.console.healthHelp")}
+					value={healthSeconds}
+					onValue={setHealthSeconds}
+					onSave={() => {
+						saveNumber(
+							healthSeconds,
+							stored.healthSeconds ?? defaultConsoleSettings.healthSeconds,
+							(value) => {
+								return whole(
+									value,
+									consoleTimerLimits.healthSeconds.min,
+									consoleTimerLimits.healthSeconds.max,
+								);
+							},
+							"healthSeconds",
+						);
+					}}
+				/>
+				<TimerInput
+					id="console-notifications"
+					label={t("settings.console.notifications")}
+					help={t("settings.console.notificationsHelp")}
+					value={notificationSeconds}
+					onValue={setNotificationSeconds}
+					onSave={() => {
+						saveNumber(
+							notificationSeconds,
+							stored.notificationSeconds ??
+								defaultConsoleSettings.notificationSeconds,
+							(value) => {
+								return whole(
+									value,
+									consoleTimerLimits.notificationSeconds.min,
+									consoleTimerLimits.notificationSeconds.max,
+								);
+							},
+							"notificationSeconds",
+						);
+					}}
+				/>
+				<TimerInput
+					id="console-job-check"
+					label={t("settings.console.jobCheck")}
+					help={t("settings.console.jobCheckHelp")}
+					value={jobCheckSeconds}
+					onValue={setJobCheckSeconds}
+					onSave={() => {
+						saveNumber(
+							jobCheckSeconds,
+							stored.jobCheckSeconds ?? defaultConsoleSettings.jobCheckSeconds,
+							(value) => {
+								return whole(
+									value,
+									consoleTimerLimits.jobCheckSeconds.min,
+									consoleTimerLimits.jobCheckSeconds.max,
+								);
+							},
+							"jobCheckSeconds",
+						);
+					}}
+				/>
+				<TimerInput
+					id="console-job-wait"
+					label={t("settings.console.jobWait")}
+					help={t("settings.console.jobWaitHelp")}
+					value={jobWaitMs}
+					onValue={setJobWaitMs}
+					onSave={() => {
+						saveNumber(
+							jobWaitMs,
+							stored.jobWaitMs ?? defaultConsoleSettings.jobWaitMs,
+							(value) => {
+								return whole(
+									value,
+									consoleTimerLimits.jobWaitMs.min,
+									consoleTimerLimits.jobWaitMs.max,
+								);
+							},
+							"jobWaitMs",
+						);
+					}}
+				/>
+				<TimerInput
+					id="console-log-check"
+					label={t("settings.console.logCheck")}
+					help={t("settings.console.logCheckHelp")}
+					value={logCheckMs}
+					onValue={setLogCheckMs}
+					onSave={() => {
+						saveNumber(
+							logCheckMs,
+							stored.logCheckMs ?? defaultConsoleSettings.logCheckMs,
+							(value) => {
+								return whole(
+									value,
+									consoleTimerLimits.logCheckMs.min,
+									consoleTimerLimits.logCheckMs.max,
+								);
+							},
+							"logCheckMs",
+						);
+					}}
+				/>
 				<Field label={t("settings.console.fontSize")} htmlFor="console-font">
 					<TextInput
 						id="console-font"
@@ -279,58 +469,72 @@ export const ConsoleSettingsForm = ({
 						classNames={inputNames}
 					/>
 				</Field>
-				<Check
+				<Switch
 					label={t("settings.console.timestamps")}
 					checked={showTimestamps}
-					onChange={(value) => {
+					classNames={switchNames}
+					onChange={(event) => {
+						const value = event.currentTarget.checked;
 						setShowTimestamps(value);
 						save({ showTimestamps: value });
 					}}
 				/>
-				<Check
+				<Switch
 					label={t("settings.console.autoScroll")}
 					checked={autoScroll}
-					onChange={(value) => {
+					classNames={switchNames}
+					onChange={(event) => {
+						const value = event.currentTarget.checked;
 						setAutoScroll(value);
 						save({ autoScroll: value });
 					}}
 				/>
-				<Check
+				<Switch
 					label={t("settings.console.showErrors")}
 					checked={showErrors}
-					onChange={(value) => {
+					classNames={switchNames}
+					onChange={(event) => {
+						const value = event.currentTarget.checked;
 						setShowErrors(value);
 						save({ showErrors: value });
 					}}
 				/>
-				<Check
+				<Switch
 					label={t("settings.console.showStacks")}
 					checked={showStacks}
-					onChange={(value) => {
+					classNames={switchNames}
+					onChange={(event) => {
+						const value = event.currentTarget.checked;
 						setShowStacks(value);
 						save({ showStacks: value });
 					}}
 				/>
-				<Check
+				<Switch
 					label={t("settings.console.sourceFrontend")}
 					checked={frontend}
-					onChange={(value) => {
+					classNames={switchNames}
+					onChange={(event) => {
+						const value = event.currentTarget.checked;
 						setFrontend(value);
 						save({ sources: { frontend: value } });
 					}}
 				/>
-				<Check
+				<Switch
 					label={t("settings.console.sourceBackend")}
 					checked={backend}
-					onChange={(value) => {
+					classNames={switchNames}
+					onChange={(event) => {
+						const value = event.currentTarget.checked;
 						setBackend(value);
 						save({ sources: { backend: value } });
 					}}
 				/>
-				<Check
+				<Switch
 					label={t("settings.console.sourceProcess")}
 					checked={process}
-					onChange={(value) => {
+					classNames={switchNames}
+					onChange={(event) => {
+						const value = event.currentTarget.checked;
 						setProcess(value);
 						save({ sources: { process: value } });
 					}}
@@ -341,54 +545,84 @@ export const ConsoleSettingsForm = ({
 	);
 };
 
+const TimerInput = ({
+	id,
+	label,
+	help,
+	value,
+	onValue,
+	onSave,
+}: {
+	id: string;
+	label: string;
+	help: string;
+	value: string;
+	onValue: (value: string) => void;
+	onSave: () => void;
+}) => {
+	const { t } = useTranslation();
+	return (
+		<Field
+			label={label}
+			htmlFor={id}
+			help={
+				<HelpPopover
+					label={t("settings.console.timerHelp", { name: label })}
+					title={label}
+					variant="shortcuts"
+				>
+					<p className={helpStyles.caption}>{help}</p>
+				</HelpPopover>
+			}
+		>
+			<TextInput
+				id={id}
+				value={value}
+				onChange={(event) => {
+					onValue(event.currentTarget.value);
+				}}
+				onBlur={onSave}
+				inputMode="numeric"
+				radius={4}
+				classNames={inputNames}
+			/>
+		</Field>
+	);
+};
+
 const Field = ({
 	label,
 	htmlFor,
 	hint,
+	help,
 	children,
 }: {
 	label: string;
 	htmlFor: string;
 	hint?: string;
+	help?: ReactNode;
 	children: ReactNode;
 }) => {
 	return (
 		<div className={classes.field}>
-			<label className={classes.fieldLabel} htmlFor={htmlFor}>
-				{label}
-			</label>
+			<div className={classes.labelRow}>
+				<label className={classes.fieldLabel} htmlFor={htmlFor}>
+					{label}
+				</label>
+				{help}
+			</div>
 			{children}
 			{hint ? <span className={classes.hint}>{hint}</span> : null}
 		</div>
 	);
 };
 
-const Check = ({
-	label,
-	checked,
-	onChange,
-}: {
-	label: string;
-	checked: boolean;
-	onChange: (value: boolean) => void;
-}) => {
-	return (
-		<label className={classes.check}>
-			<input
-				className={check.input}
-				type="checkbox"
-				checked={checked}
-				onChange={(event) => {
-					onChange(event.currentTarget.checked);
-				}}
-			/>
-			{label}
-		</label>
-	);
-};
-
 const whole = (value: string, min: number, max: number): number | null => {
-	const parsed = Number(value);
+	const trimmed = value.trim();
+	if (!trimmed) {
+		return null;
+	}
+	const parsed = Number(trimmed);
 	if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
 		return null;
 	}

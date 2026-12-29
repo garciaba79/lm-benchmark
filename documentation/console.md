@@ -23,6 +23,7 @@ The header is visible whether the panel is open or closed. The toolbar and the l
 | `onLoadBody(id)` | Optional. Called when a row whose body was left off the frame is opened. |
 | `notifications` | Optional. The notification rows, newest first. |
 | `unseenCount` | Optional. How many of those rows have `seen: false`. |
+| `headerNotification` | Optional. The notification the title bar may show. When omitted, the component uses the first row. `null` leaves that space empty. |
 | `onMarkSeen(ids?)` | Optional. Mark the given ids, or every row, as seen. |
 | `onRemoveNotification(id)` | Optional. Remove one row. |
 | `onClearNotifications` | Optional. Remove every notification row. |
@@ -66,15 +67,16 @@ Notifications are a second list. They are not mixed into `messages`. The shape i
 | `body` | Optional longer text. |
 | `source` | Optional label for where it came from. |
 | `seen` | Whether the user has opened the list or marked it seen. |
+| `rank` | Numeric precedence. Higher means higher importance. The host chooses `headerNotification` from this field. |
 
-The row is compact: a level dot, the title, the source, a relative time, the optional body, and a delete control. Info and success use the same green as an ordinary line. `running` uses the busy blue. Warn uses the warning color. Error uses the error color. Newest rows are at the top. The list stays until the host removes a row. While the notifications channel is showing, the unseen ids are passed to `onMarkSeen`, including a row that arrives during that view. Scrolling does not mark them. The badge does not change because new log lines arrive. An empty list shows `labels.emptyNotifications`.
+The row is compact: a level dot, the title, the source, a relative time, the optional body, and a delete control. The list, including the empty line, uses the same monospace face and font size as the log. Info and success use the same green as an ordinary line. `running` uses the busy blue. Warn uses the warning color. Error uses the error color. Newest rows are at the top. The list stays until the host removes a row. While the panel is open and the notifications channel is showing, the unseen ids are passed to `onMarkSeen`, including a row that arrives during that view. A collapsed panel does not mark rows seen. Scrolling does not mark them. The badge does not change because new log lines arrive. An empty list shows `labels.emptyNotifications`.
 
 ## Header
 
 Left to right, open or closed:
 
 - a chevron and the console label, in one button that toggles `open`
-- the newest notification, or the newest log line when that list is empty
+- the unread count and the title-bar notification, except while the panel is open on the Notifications tab
 - the progress detail when `detail` is non-empty, then the status word, then a colored dot
 
 | Tone | Dot |
@@ -84,9 +86,11 @@ Left to right, open or closed:
 | `warn` | amber |
 | `error` | crimson |
 
-The word is whatever string the host passed in `status.word`. The component does not decide that the header returns to Ready. The host does that when the user clears the error log, clears all logs, or clears notifications, and only when the tone is not busy. That clear also drops the progress detail. An unseen badge sits next to the label when `notifications` is supplied and the unseen count is greater than zero.
+The word is whatever string the host passed in `status.word`. The component does not decide that the header returns to Ready. The host does that for a finished job Error or Warning when the user clears the error log, clears all logs, or clears notifications, and only when the tone is not busy. A service Error or Warning stays while that service is still down. That clear also drops the progress detail.
 
-When the notification list has rows, the text after the label is the newest row: title, source, and relative time, in the same type as that row. There is no status dot beside it. When the list is empty, the text is the newest non-empty log `text` among the lines that pass the filter, cut to `titleLength`. It does not include the time, the level, or the source.
+When the panel is collapsed, or open on the Log tab, the text after the label is `headerNotification` when the host supplies it, otherwise the newest notification: title, source, and relative time, in the same type as that row. There is no status dot beside it. When that notification is missing, that space stays empty. The header does not show a log line.
+
+An unseen badge sits next to the label when `notifications` is supplied and the unseen count is greater than zero. The badge shows while the panel is collapsed and while it is open on the Log tab. While the panel is open on the Notifications tab, the badge and the title-bar notification stay hidden. Opening that tab marks the rows seen and clears the count. Clearing the notifications removes both the count and the title-bar text.
 
 `detail` is job progress only. The host passes a model or scenario name, then ` · `, then `unit/total`. The component displays that string and does not build it.
 
@@ -191,7 +195,7 @@ Every string on screen comes from `labels`. The component does not call a transl
 | `earlier(count)` | The folded older-lines control. |
 | `expandBlock` / `collapseBlock` | A foldable row. |
 | `jumpToLatest` | The jump control. |
-| `empty` | The empty log, and the header when no line has text. |
+| `empty` | The empty log. |
 | `log` / `notifications` | The channel switch. |
 | `channel` | The accessible name of that switch. |
 | `clearNotifications` | Clear all on the notifications side. |
@@ -209,7 +213,6 @@ These functions live with the component. They take plain values and return plain
 | `matchesFilter` | Info is info, debug, and running. Errors is warn and error. Both keeps every level. |
 | `inSection` | The same test, for a clear section. |
 | `splitTail` | Splits the keep-last window from the earlier lines. `keepLast` is at least 1. |
-| `titleLine` | Newest non-empty summary, cut to the title length with an ellipsis. |
 | `clockTime` | `HH:MM:SS` in 24-hour form. An unparseable time is an empty string. |
 | `isFoldable` | Whether a row gets a marker. |
 | `copyText` | The clipboard string for the lines the caller passes, including open bodies and stacks. |

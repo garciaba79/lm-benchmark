@@ -21,6 +21,7 @@ export type Notification = {
 	body?: string;
 	source?: string;
 	seen: boolean;
+	rank: number;
 };
 
 export const toNotification = (raw: object): Notification => {
@@ -35,7 +36,8 @@ export const toNotification = (raw: object): Notification => {
 	const body = readOptional(row.body);
 	const source = readOptional(row.source);
 	const seen = row.seen === true;
-	return { id, created, level, title, body, source, seen };
+	const rank = readRank(row.rank);
+	return { id, created, level, title, body, source, seen, rank };
 };
 
 export const unseenCount = (notifications: Notification[]): number => {
@@ -147,4 +149,11 @@ const readOptional = (value: unknown): string | undefined => {
 		return undefined;
 	}
 	return text;
+};
+
+const readRank = (value: unknown): number => {
+	if (typeof value === "number" && Number.isFinite(value)) {
+		return value;
+	}
+	return 0;
 };

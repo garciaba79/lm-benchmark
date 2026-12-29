@@ -18,7 +18,9 @@ import { scenarioModelCount } from "../../code/itemCount.ts";
 import { waitUntilJobEnds } from "../../code/modelsApi.ts";
 import { MissingPanel } from "../../components/MissingPanel.tsx";
 import { useDataReady } from "../../hooks/useDataReady.ts";
+import { useReloadWhenReady } from "../../hooks/useReloadWhenReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
+import { useEvaluateHealthProvider } from "../../hooks/useServiceHealth.ts";
 import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { BenchmarkDialog } from "../benchmark/BenchmarkDialog.tsx";
 import { EvaluateModelList, EvaluateScenarioList } from "./EvaluateLists.tsx";
@@ -84,6 +86,10 @@ export const EvaluatePage = () => {
 	const running = useRunningJob();
 	const needsStudio = provider === "lm_studio";
 	const dataReady = useDataReady(needsStudio);
+	useEvaluateHealthProvider(provider);
+	useReloadWhenReady(dataReady, () => {
+		setReloadToken((current) => current + 1);
+	});
 	const pendingKind = useRef<PendingJob | null>(null);
 	const mounted = useRef(true);
 	const choices = savedEvaluationChoices(status);

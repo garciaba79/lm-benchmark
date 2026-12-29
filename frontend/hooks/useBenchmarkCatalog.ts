@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BenchmarkCatalog } from "shared/types";
 import { loadBenchmarkCatalog } from "../code/benchmarkApi.ts";
+import { useReloadWhenReady } from "./useReloadWhenReady.ts";
+import { useServicesReady } from "./useServicesReady.ts";
 
 export const useBenchmarkCatalog = (): {
 	catalog: BenchmarkCatalog | null;
@@ -29,6 +31,11 @@ export const useBenchmarkCatalog = (): {
 		setLoading(true);
 		void reload();
 	}, [reload]);
+
+	const servicesReady = useServicesReady();
+	useReloadWhenReady(servicesReady, () => {
+		void reload();
+	});
 
 	return { catalog, error, loading, reload };
 };

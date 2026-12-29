@@ -1,11 +1,13 @@
 import type { TFunction } from "i18next";
 import { KeyRound } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import type { ModelView } from "shared/types";
 import { loadModel } from "../../code/modelsApi.ts";
 import { usePageChrome } from "../../code/pageChrome.tsx";
+import { useDataReady } from "../../hooks/useDataReady.ts";
+import { useReloadWhenReady } from "../../hooks/useReloadWhenReady.ts";
 import { formatParamsTable, formatSize } from "./formatModel.ts";
 import classes from "./models.module.css";
 
@@ -13,12 +15,12 @@ export const ModelDetailPage = () => {
 	const { id } = useParams();
 	const { t } = useTranslation();
 	const { setCrumbLabel } = usePageChrome();
+	const dataReady = useDataReady();
 	const [model, setModel] = useState<ModelView | null | undefined>(undefined);
 	const [error, setError] = useState<string | null>(null);
 	const [showKeys, setShowKeys] = useState(false);
 
-	useEffect(() => {
-		let active = true;
+	const reloadModel = useCallback((): void => {
 		setModel(undefined);
 		setError(null);
 		if (!id) {
@@ -27,22 +29,19 @@ export const ModelDetailPage = () => {
 		}
 		loadModel(id)
 			.then((next) => {
-				if (active) {
-					setModel(next);
-				}
+				setModel(next);
 			})
 			.catch((reason: unknown) => {
-				if (!active) {
-					return;
-				}
 				const message = reason instanceof Error ? reason.message : "";
 				setError(message);
 				setModel(null);
 			});
-		return () => {
-			active = false;
-		};
 	}, [id]);
+
+	useEffect(() => {
+		reloadModel();
+	}, [reloadModel]);
+	useReloadWhenReady(dataReady, reloadModel);
 
 	useEffect(() => {
 		if (!model) {

@@ -4,6 +4,7 @@ type Reporter = (message: ConsoleMessage) => void;
 
 let reporter: Reporter | null = null;
 const waiting: ConsoleMessage[] = [];
+const openReports = new Set<string>();
 
 export const setConsoleReporter = (next: Reporter | null): void => {
 	reporter = next;
@@ -37,4 +38,21 @@ export const reportConsoleError = (error: unknown, stack?: string): void => {
 		text: text || "Something went wrong.",
 		stack: trace,
 	});
+};
+
+/** Writes the error once while `scope` stays open. Call `clearConsoleReport` after recovery. */
+export const reportConsoleErrorOnce = (
+	scope: string,
+	error: unknown,
+	stack?: string,
+): void => {
+	if (openReports.has(scope)) {
+		return;
+	}
+	openReports.add(scope);
+	reportConsoleError(error, stack);
+};
+
+export const clearConsoleReport = (scope: string): void => {
+	openReports.delete(scope);
 };

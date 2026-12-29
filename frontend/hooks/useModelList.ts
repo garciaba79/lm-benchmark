@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ModelFilter, ModelListPayload } from "shared/types";
-import { reportConsoleError } from "../code/consoleReport.ts";
+import {
+	clearConsoleReport,
+	reportConsoleErrorOnce,
+} from "../code/consoleReport.ts";
 import { loadModelList } from "../code/modelsApi.ts";
+import { useDataReady } from "./useDataReady.ts";
+import { useReloadWhenReady } from "./useReloadWhenReady.ts";
 
 export const useModelList = (
 	filter: ModelFilter,
@@ -15,24 +20,32 @@ export const useModelList = (
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);
 
+	const dataReady = useDataReady();
+	const scope = `models:${filter}`;
+
 	const reload = useCallback(async (): Promise<void> => {
 		try {
 			const next = await loadModelList(filter);
 			setPayload(next);
 			setError(null);
+			clearConsoleReport(scope);
 		} catch (reason) {
 			const message = reason instanceof Error ? reason.message : "";
 			setError(message || "unavailable");
-			reportConsoleError(reason);
+			reportConsoleErrorOnce(scope, reason);
 		} finally {
 			setLoading(false);
 		}
-	}, [filter]);
+	}, [filter, scope]);
 
 	useEffect(() => {
 		setLoading(true);
 		void reload();
 	}, [reload]);
+
+	useReloadWhenReady(dataReady, () => {
+		void reload();
+	});
 
 	return { payload, error, loading, reload };
 };

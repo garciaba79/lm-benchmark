@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ScenarioListFilter, ScenarioListPayload } from "shared/types";
 import { loadScenarioList } from "../code/scenariosApi.ts";
+import { useDataReady } from "./useDataReady.ts";
+import { useReloadWhenReady } from "./useReloadWhenReady.ts";
 
 export const useScenarioList = (
 	filter: ScenarioListFilter,
@@ -31,6 +33,11 @@ export const useScenarioList = (
 		setLoading(true);
 		void reload();
 	}, [reload]);
+
+	const dataReady = useDataReady();
+	useReloadWhenReady(dataReady, () => {
+		void reload();
+	});
 
 	return { payload, error, loading, reload };
 };

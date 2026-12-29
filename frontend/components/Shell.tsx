@@ -1,5 +1,5 @@
 import { useMantineColorScheme } from "@mantine/core";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router-dom";
 import { PageChromeProvider, usePageChrome } from "../code/pageChrome.tsx";
@@ -24,6 +24,8 @@ const ShellFrame = () => {
 	const { t } = useTranslation();
 	const { pathname } = useLocation();
 	const { setColorScheme } = useMantineColorScheme();
+	const setColorSchemeRef = useRef(setColorScheme);
+	setColorSchemeRef.current = setColorScheme;
 	const { crumbLabel } = usePageChrome();
 
 	useEffect(() => {
@@ -39,7 +41,7 @@ const ShellFrame = () => {
 				if (!active) {
 					return;
 				}
-				setColorScheme(status.appearance.colorMode);
+				setColorSchemeRef.current(status.appearance.colorMode);
 				void i18n.changeLanguage(status.language);
 			})
 			.catch(() => {
@@ -48,7 +50,7 @@ const ShellFrame = () => {
 		return () => {
 			active = false;
 		};
-	}, [setColorScheme]);
+	}, []);
 
 	return (
 		<div className={classes.shell}>

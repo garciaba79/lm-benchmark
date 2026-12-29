@@ -1,6 +1,6 @@
 import { Typography } from "@mantine/core";
 import { Markdown } from "@tanstack/markdown/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ScenarioDetail } from "shared/types";
@@ -12,6 +12,7 @@ import {
 } from "../../code/scenarioPaths.ts";
 import { loadScenario, markScenarioDeleted } from "../../code/scenariosApi.ts";
 import { useDataReady } from "../../hooks/useDataReady.ts";
+import { useReloadWhenReady } from "../../hooks/useReloadWhenReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
 import { ScenarioDialog } from "./ScenarioDialog.tsx";
 import { formatContextSize } from "./scenarioForm.ts";
@@ -32,8 +33,7 @@ export const ScenarioDetailPage = () => {
 	const [busy, setBusy] = useState(false);
 	const writesEnabled = !running && dataReady === true && !busy;
 
-	useEffect(() => {
-		let active = true;
+	const reloadDetail = useCallback((): void => {
 		setDetail(undefined);
 		setFailed(false);
 		setConfirming(false);
@@ -43,21 +43,18 @@ export const ScenarioDetailPage = () => {
 		}
 		loadScenario(id)
 			.then((next) => {
-				if (active) {
-					setDetail(next);
-				}
+				setDetail(next);
 			})
 			.catch(() => {
-				if (!active) {
-					return;
-				}
 				setFailed(true);
 				setDetail(null);
 			});
-		return () => {
-			active = false;
-		};
 	}, [id]);
+
+	useEffect(() => {
+		reloadDetail();
+	}, [reloadDetail]);
+	useReloadWhenReady(dataReady, reloadDetail);
 
 	useEffect(() => {
 		if (!detail) {

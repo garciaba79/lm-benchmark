@@ -7,7 +7,13 @@ import {
 	MessageSquare,
 	Pin,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { EvaluationIndex, EvaluationReport, PinRef } from "shared/types";
@@ -28,6 +34,7 @@ import help from "../../components/HelpPopover.module.css";
 import { HelpPopover } from "../../components/HelpPopover.tsx";
 import { useDataReady } from "../../hooks/useDataReady.ts";
 import { usePins } from "../../hooks/usePins.ts";
+import { useReloadWhenReady } from "../../hooks/useReloadWhenReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
 import { BenchmarkDialog } from "../benchmark/BenchmarkDialog.tsx";
 import classes from "./evaluations.module.css";
@@ -83,52 +90,45 @@ export const EvaluationsPage = () => {
 	const [tab, setTab] = useState<EvaluationDetailTab>(readEvaluationTab);
 	const [confirm, setConfirm] = useState<"one" | "all" | null>(null);
 
-	useEffect(() => {
-		let active = true;
+	const loadIndex = useCallback((): void => {
 		void loadEvaluationIndex()
 			.then((next) => {
-				if (active) {
-					setIndex(next);
-				}
+				setIndex(next);
 			})
 			.catch(() => {
-				if (!active) {
-					return;
-				}
 				setIndex(null);
 			});
-		return () => {
-			active = false;
-		};
 	}, []);
 
-	useEffect(() => {
+	const loadReport = useCallback((): void => {
 		if (!routed) {
 			setReport(null);
 			setReportMissing(false);
 			return;
 		}
-		let active = true;
 		setReportMissing(false);
 		void loadEvaluationReport(scenarioId, provider, model)
 			.then((next) => {
-				if (!active) {
-					return;
-				}
 				setReport(next);
 				setReportMissing(next === null);
 			})
 			.catch(() => {
-				if (!active) {
-					return;
-				}
 				setReport(null);
 				setReportMissing(true);
 			});
-		return () => {
-			active = false;
-		};
 	}, [routed, scenarioId, provider, model]);
+
+	useEffect(() => {
+		loadIndex();
+	}, [loadIndex]);
+
+	useEffect(() => {
+		loadReport();
+	}, [loadReport]);
+	useReloadWhenReady(dataReady, () => {
+		loadIndex();
+		loadReport();
+	});
 
 	useEffect(() => {
 		if (!routed) {

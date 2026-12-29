@@ -11,7 +11,6 @@ import {
 	copyText,
 	isFoldable,
 	splitTail,
-	titleLine,
 	visibleMessages,
 } from "./format.ts";
 import { JsonText, MarkdownText } from "./markdown.tsx";
@@ -42,6 +41,7 @@ type Props = {
 	onLoadBody?: (id: string) => void;
 	notifications?: Notification[];
 	unseenCount?: number;
+	headerNotification?: Notification | null;
 	onMarkSeen?: (ids?: string[]) => void;
 	onRemoveNotification?: (id: string) => void;
 	onClearNotifications?: () => void;
@@ -61,6 +61,7 @@ export const Console = ({
 	onLoadBody,
 	notifications,
 	unseenCount: unseenCountProp,
+	headerNotification,
 	onMarkSeen,
 	onRemoveNotification,
 	onClearNotifications,
@@ -77,8 +78,12 @@ export const Console = ({
 	const notes = notifications ?? emptyNotifications;
 	const unseen = showNotes ? (unseenCountProp ?? unseenCount(notes)) : 0;
 	const shown = visibleMessages(messages, options, filter);
-	const summary = titleLine(shown, options.titleLength, labels.empty);
-	const headerNote = showNotes && notes.length > 0 ? notes[0] : null;
+	const viewingNotes = open && activeChannel === "notifications";
+	const fallbackNote = notes.length > 0 ? notes[0] : null;
+	const chosenNote =
+		headerNotification !== undefined ? headerNotification : fallbackNote;
+	const headerNote = showNotes && !viewingNotes ? chosenNote : null;
+	const headerUnseen = showNotes && !viewingNotes ? unseen : 0;
 	const headerNoteId = headerNote?.id ?? "";
 	const [now, setNow] = useState(() => Date.now());
 	const headerTime = headerNote ? relativeTime(headerNote.created, now) : "";
@@ -100,7 +105,7 @@ export const Console = ({
 	}, [headerNoteId]);
 
 	useEffect(() => {
-		if (activeChannel !== "notifications" || !onMarkSeen) {
+		if (!open || activeChannel !== "notifications" || !onMarkSeen) {
 			return;
 		}
 		const ids = notes.filter((item) => !item.seen).map((item) => item.id);
@@ -108,7 +113,7 @@ export const Console = ({
 			return;
 		}
 		onMarkSeen(ids);
-	}, [activeChannel, notes, onMarkSeen]);
+	}, [open, activeChannel, notes, onMarkSeen]);
 
 	const rowCount = rows.length;
 	useEffect(() => {
@@ -190,8 +195,8 @@ export const Console = ({
 					aria-expanded={open}
 					aria-controls="console-log"
 					aria-label={
-						unseen > 0
-							? `${open ? labels.collapse : labels.expand}. ${labels.unseen(unseen)}`
+						headerUnseen > 0
+							? `${open ? labels.collapse : labels.expand}. ${labels.unseen(headerUnseen)}`
 							: open
 								? labels.collapse
 								: labels.expand
@@ -207,7 +212,9 @@ export const Console = ({
 						className={open ? classes.chevronOpen : classes.chevron}
 					/>
 					<span>{labels.label}</span>
-					{unseen > 0 ? <span className={classes.badge}>{unseen}</span> : null}
+					{headerUnseen > 0 ? (
+						<span className={classes.badge}>{headerUnseen}</span>
+					) : null}
 				</button>
 				{headerNote ? (
 					<p className={classes.summaryNote}>
@@ -222,7 +229,7 @@ export const Console = ({
 						) : null}
 					</p>
 				) : (
-					<p className={classes.summary}>{summary}</p>
+					<p className={classes.summary} />
 				)}
 				<div className={classes.status}>
 					{status.detail ? (
@@ -344,7 +351,10 @@ export const Console = ({
 						)}
 					</div>
 					{activeChannel === "notifications" ? (
-						<div className={classes.notes} style={{ height: options.heightPx }}>
+						<div
+							className={classes.notes}
+							style={{ height: options.heightPx, fontSize: options.fontSize }}
+						>
 							{notes.length === 0 ? (
 								<p className={classes.empty}>{labels.emptyNotifications}</p>
 							) : (

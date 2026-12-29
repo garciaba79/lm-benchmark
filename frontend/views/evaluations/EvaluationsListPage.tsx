@@ -24,6 +24,7 @@ import { readIdList, toggleRow, writeIdList } from "../../code/rowSelection.ts";
 import { PinBar } from "../../components/PinBar.tsx";
 import { useDataReady } from "../../hooks/useDataReady.ts";
 import { usePins } from "../../hooks/usePins.ts";
+import { useReloadWhenReady } from "../../hooks/useReloadWhenReady.ts";
 import { useRunningJob } from "../../hooks/useRunningJob.ts";
 import { useSettingsStatus } from "../../hooks/useSettingsStatus.ts";
 import { EvaluationTable } from "./EvaluationTable.tsx";
@@ -72,26 +73,22 @@ export const EvaluationsListPage = () => {
 	const [selectedIds, setSelectedIds] = useState<string[]>(readSelected);
 	const writesEnabled = !running && dataReady === true;
 
-	useEffect(() => {
-		let active = true;
+	const reloadList = useCallback((): void => {
 		setListError(false);
 		void loadEvaluationList()
 			.then((next) => {
-				if (active) {
-					setList(next);
-				}
+				setList(next);
 			})
 			.catch(() => {
-				if (!active) {
-					return;
-				}
 				setList(null);
 				setListError(true);
 			});
-		return () => {
-			active = false;
-		};
 	}, []);
+
+	useEffect(() => {
+		reloadList();
+	}, [reloadList]);
+	useReloadWhenReady(dataReady, reloadList);
 
 	useEffect(() => {
 		if (!list || choiceTouched) {

@@ -11,7 +11,9 @@ import {
 	statusFromFrame,
 } from "../code/consoleMap.ts";
 import {
+	clearConsoleReport,
 	reportConsoleError,
+	reportConsoleErrorOnce,
 	setConsoleReporter,
 } from "../code/consoleReport.ts";
 import type {
@@ -269,10 +271,11 @@ export const useConsoleFeed = (
 				if (incoming.length > 0) {
 					accept(incoming);
 				}
+				clearConsoleReport("console-history");
 			})
 			.catch((error: unknown) => {
 				if (active) {
-					reportConsoleError(error);
+					reportConsoleErrorOnce("console-history", error);
 				}
 			});
 		return () => {

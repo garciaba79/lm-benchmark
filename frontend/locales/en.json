@@ -18,6 +18,7 @@
 		"updateModels": "Update models",
 		"benchmark": "Benchmark",
 		"inference": "Inference settings",
+		"scenarioPrompt": "Scenario prompt",
 		"evaluate": "Evaluate",
 		"settings": "Settings"
 	},
@@ -501,6 +502,29 @@
 			"delete": "Delete",
 			"deleteNamed": "Delete settings for {{scenario}} and {{model}}",
 			"none": "No saved settings."
+		},
+		"scenarioPrompt": {
+			"title": "Scenario prompt",
+			"editTitle": "Edit scenario prompt",
+			"editCrumb": "Edit",
+			"description": "Default system prompt scenarios use for benchmarks.",
+			"edit": "Edit",
+			"cancel": "Cancel",
+			"back": "Back",
+			"loading": "Loading scenario prompt…",
+			"unavailable": "The scenario prompt is unavailable.",
+			"empty": "No default system prompt is set. New scenarios created in the app will start with an empty system prompt.",
+			"promptLabel": "Default system prompt",
+			"editorLabel": "Default system prompt editor",
+			"systemPrompt": "System prompt",
+			"placeholder": "Enter a default system prompt (plain text or Markdown)...",
+			"hint": "Supports plain text or Markdown.",
+			"clear": "Clear prompt",
+			"saveFailed": "The scenario prompt could not be saved.",
+			"cancelTitle": "Cancel editing?",
+			"cancelBody": "Are you sure you want to cancel editing the scenario prompt and undo your changes?",
+			"yes": "Yes",
+			"no": "No"
 		},
 		"benchmark": {
 			"title": "Benchmark",

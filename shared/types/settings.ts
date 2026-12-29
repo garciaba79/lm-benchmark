@@ -82,3 +82,8 @@ export interface SettingsModelList {
 	selected: string;
 	suggested: string;
 }
+
+/** Default system prompt stored on the settings document. */
+export interface ScenarioPromptPayload {
+	prompt: string;
+}

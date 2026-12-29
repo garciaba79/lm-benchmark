@@ -62,6 +62,16 @@ export const BreadcrumbBar = () => {
 		scenarioDetail?.params.id,
 	);
 	const editorBack = onScenarioAdd || Boolean(scenarioEdit);
+	const onScenarioPromptEdit = Boolean(
+		matchPath({ path: "/scenario-prompt/edit", end: true }, pathname),
+	);
+	const handlePromptBack = (): void => {
+		if (historyIndex() > 0) {
+			navigate(-1);
+			return;
+		}
+		navigate("/scenario-prompt", { replace: true });
+	};
 	const handleEditorBack = (): void => {
 		if (!scenarioBack) {
 			return;
@@ -157,6 +167,16 @@ export const BreadcrumbBar = () => {
 					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
 					{t("pages.scenario.back")}
 				</Link>
+			) : null}
+			{onScenarioPromptEdit ? (
+				<button
+					type="button"
+					className={classes.back}
+					onClick={handlePromptBack}
+				>
+					<ArrowLeft size={14} strokeWidth={1.65} aria-hidden />
+					{t("pages.scenarioPrompt.back")}
+				</button>
 			) : null}
 		</header>
 	);

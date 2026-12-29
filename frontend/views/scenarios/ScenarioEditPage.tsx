@@ -14,6 +14,7 @@ import {
 	scenarioDetailPath,
 	scenarioListPath,
 } from "../../code/scenarioPaths.ts";
+import { loadScenarioPrompt } from "../../code/scenarioPromptApi.ts";
 import {
 	createScenario,
 	loadCategories,
@@ -55,7 +56,7 @@ export const ScenarioEditPage = () => {
 	);
 	const [phase, setPhase] = useState<
 		"loading" | "ready" | "missing" | "inactive" | "unavailable"
-	>(adding ? "ready" : "loading");
+	>("loading");
 	const phaseRef = useRef(phase);
 	phaseRef.current = phase;
 	const [draft, setDraft] = useState<ScenarioDraft>(emptyDraft());
@@ -123,12 +124,34 @@ export const ScenarioEditPage = () => {
 		if (!adding) {
 			return;
 		}
-		const next = emptyDraft();
-		setDraft(next);
-		setContextRaw("");
-		setBaseDraft(next);
-		setBaseline(draftSignature(next, ""));
-		setPhase("ready");
+		let active = true;
+		setPhase("loading");
+		loadScenarioPrompt()
+			.then((prompt) => {
+				if (!active) {
+					return;
+				}
+				const next = { ...emptyDraft(), systemPrompt: prompt };
+				setDraft(next);
+				setContextRaw("");
+				setBaseDraft(next);
+				setBaseline(draftSignature(next, ""));
+				setPhase("ready");
+			})
+			.catch(() => {
+				if (!active) {
+					return;
+				}
+				const next = emptyDraft();
+				setDraft(next);
+				setContextRaw("");
+				setBaseDraft(next);
+				setBaseline(draftSignature(next, ""));
+				setPhase("ready");
+			});
+		return () => {
+			active = false;
+		};
 	}, [adding]);
 
 	const reloadScenario = useCallback((): void => {
@@ -399,7 +422,7 @@ export const ScenarioEditPage = () => {
 		});
 	};
 
-	if (!adding && phase === "loading") {
+	if (phase === "loading") {
 		return (
 			<div className={classes.page}>
 				<p className={classes.status}>{t("pages.scenarioEdit.loading")}</p>

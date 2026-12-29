@@ -138,4 +138,6 @@ export interface AppSettingsDocument {
 		retentionDays: number;
 	};
 	console: ConsoleSettings;
+	/** Copied into a scenario created in the app. Existing scenarios keep their own prompt. */
+	defaultSystemPrompt: string;
 }

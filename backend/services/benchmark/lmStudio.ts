@@ -103,52 +103,6 @@ export async function chatCompletion(
 	);
 }
 
-export async function helperCompletion(
-	modelKey: string,
-	system: string,
-	user: string,
-	maxTokens: number,
-	timeoutMs: number,
-): Promise<string | null> {
-	try {
-		const payload = await requestJson(
-			`${studioUrl()}/api/v0/chat/completions`,
-			{
-				method: "POST",
-				body: JSON.stringify({
-					model: modelKey,
-					messages: [
-						{ role: "system", content: system },
-						{ role: "user", content: user },
-					],
-					stream: false,
-					max_tokens: maxTokens,
-				}),
-			},
-			timeoutMs,
-		);
-		return messageText(payload);
-	} catch {
-		return null;
-	}
-}
-
-function messageText(payload: unknown): string | null {
-	if (!isRecord(payload) || !Array.isArray(payload.choices)) {
-		return null;
-	}
-	const first = payload.choices[0];
-	if (!isRecord(first) || !isRecord(first.message)) {
-		return null;
-	}
-	const content = first.message.content;
-	if (typeof content !== "string") {
-		return null;
-	}
-	const text = content.trim();
-	return text ? text : null;
-}
-
 async function requestJson(
 	url: string,
 	init: { method: string; body?: string },

@@ -322,7 +322,7 @@ The page renders the console settings form. The fields are stored on the applica
 
 ### LM Studio
 
-Address and optional token used by benchmarks, summaries, and LM Studio evaluation. The token field stays blank. An eye control shows the characters being typed. It does not load the stored token. Clear API token removes the stored token. The note says the token is optional and not required.
+Address and optional token used by benchmarks and LM Studio evaluation. The token field stays blank. An eye control shows the characters being typed. It does not load the stored token. Clear API token removes the stored token. The note says the token is optional and not required.
 
 ### Evaluation
 

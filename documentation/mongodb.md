@@ -39,7 +39,7 @@ The index script loads `.env` from the repository root when `MONGODB_URI` is not
 | `jobs` | One workflow run | `state_created` on `state` and `created` |
 | `events` | Console lines worth keeping | `time_id` on `time` and `_id` |
 | `notifications` | One completion, interruption, or failure for a real command | `created_desc` on `created` |
-| `meta` | Catalog helper, hardware snapshot, last models refresh | `name_unique` on `name` (unique) |
+| `meta` | Hardware snapshot, last models refresh, and other small facts | `name_unique` on `name` (unique) |
 | `settings` | One application settings document named `app` | `name_unique` on `name` (unique) |
 
 ## Document shapes

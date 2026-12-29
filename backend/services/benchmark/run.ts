@@ -3,7 +3,7 @@ import {
 	markedScenarioIds,
 	scenarioMarkedForDeletion,
 } from "../../db/scenarioDeletion.js";
-import { helperStore, jobStore, runStore } from "../../db/store.js";
+import { jobStore, runStore } from "../../db/store.js";
 import { messages } from "../messages.js";
 import {
 	notificationDetail,
@@ -19,7 +19,6 @@ import {
 } from "../process/job.js";
 import { acquireWorkflowLock } from "../process/lock.js";
 import { safeFilename } from "../scenarios/names.js";
-import { resolveSummaryModel } from "../settings/modelList.js";
 import { activateSettings } from "../settings/runtime.js";
 import { errorText } from "../utils.js";
 import { answerQuestions } from "./answers.js";
@@ -30,7 +29,6 @@ import {
 	isoTimestamp,
 	round1,
 } from "./format.js";
-import { requestRunSummary, speedBrief } from "./helper.js";
 import { pythonJson } from "./jsonText.js";
 import {
 	fetchLoadedInstanceIds,
@@ -74,7 +72,6 @@ type Log = JobLog;
 const freshContext = Symbol("fresh-context");
 
 const storage = runStore();
-const helpers = helperStore();
 
 let busy = false;
 
@@ -346,12 +343,6 @@ async function execute(
 			log(messages.run.updatedRootStats());
 		}
 		if (!control.aborted()) {
-			if (!dryRun && touched.size > 0) {
-				const summaryModel = await resolveSummaryModel();
-				if (summaryModel) {
-					await writeHelpers([...touched].sort(), summaryModel, log);
-				}
-			}
 			log(messages.run.done(formatDuration(elapsed)));
 		}
 	} finally {
@@ -808,39 +799,6 @@ async function saveRoot(
 	} catch (error) {
 		log(messages.run.saveFailed(errorText(error)));
 		throw error;
-	}
-}
-
-async function writeHelpers(
-	names: readonly string[],
-	summaryModel: string,
-	log: Log,
-): Promise<void> {
-	log(messages.run.generatingHelpers);
-	await unloadModels(log);
-	for (const name of names) {
-		const stats = await storage.readStats(name);
-		const models = isRecord(stats) ? stats.models : [];
-		const brief = speedBrief(models);
-		const summary = brief ? await requestRunSummary(summaryModel, brief) : null;
-		if (!summary) {
-			log(messages.run.helperSkipped(name));
-			continue;
-		}
-		let infoPath: string | null;
-		try {
-			infoPath = await helpers.saveScenario(name, {
-				helper_summary: summary,
-			});
-		} catch (error) {
-			log(messages.run.saveFailed(errorText(error)));
-			throw error;
-		}
-		if (!infoPath) {
-			log(messages.run.helperSkipped(name));
-			continue;
-		}
-		log(messages.run.wroteTranscript(infoPath));
 	}
 }
 

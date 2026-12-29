@@ -1,18 +1,10 @@
 import type { DocumentId, DocumentSource } from "./common.js";
 
 export enum MetaName {
-	ScenariosHelper = "scenarios_helper",
 	ScenarioCatalog = "scenario_catalog",
 	Hardware = "hardware",
 	AppInfo = "app_info",
 	PurgedScenarios = "purged_scenarios",
-}
-
-export interface HelperMetaDocument {
-	_id: DocumentId;
-	name: MetaName.ScenariosHelper;
-	helper_summary: string;
-	source?: DocumentSource;
 }
 
 export interface CatalogMetaDocument {
@@ -52,7 +44,6 @@ export interface AppInfoMetaDocument {
 }
 
 export type MetaDocument =
-	| HelperMetaDocument
 	| CatalogMetaDocument
 	| HardwareMetaDocument
 	| AppInfoMetaDocument

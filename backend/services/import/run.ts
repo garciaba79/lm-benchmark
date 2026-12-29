@@ -45,7 +45,6 @@ import {
 } from "./dates.js";
 import {
 	conversationFromMarkdown,
-	helperText,
 	isEvaluationJson,
 	isEvaluationMarkdown,
 	isTranscriptJson,
@@ -177,7 +176,6 @@ async function readFiles(issues: string[], log: Log): Promise<Prepared> {
 	const evaluations: PreparedEvaluation[] = [];
 	const modelRows = new Map<string, Record<string, unknown>>();
 	const seenScenarios = new Set<string>();
-	const helpers = new Map<string, string>();
 
 	for (const root of resultRoots()) {
 		for (const directory of scenarioDirectories(root)) {
@@ -193,14 +191,12 @@ async function readFiles(issues: string[], log: Log): Promise<Prepared> {
 				results,
 				evaluations,
 				modelRows,
-				helpers,
 			);
 			seenScenarios.add(scenarioId);
 		}
 	}
 	readRootStats(issues, documents);
-	await readScenarioDefinitions(seenScenarios, helpers, issues, documents);
-	readCatalogHelper(issues, documents);
+	await readScenarioDefinitions(seenScenarios, issues, documents);
 	for (const [key, row] of modelRows) {
 		documents.models.push(modelDocument(key, row));
 	}
@@ -258,7 +254,6 @@ function readResultDirectory(
 	results: DatedResult[],
 	evaluations: PreparedEvaluation[],
 	modelRows: Map<string, Record<string, unknown>>,
-	helpers: Map<string, string>,
 ): void {
 	const names = fileNames(directory);
 	const models = readModelRows(path.join(directory, "models.json"), issues);
@@ -298,15 +293,10 @@ function readResultDirectory(
 		documents.evaluations.push(evaluation.document);
 		evaluations.push(evaluation.dated);
 	}
-	const helper = readHelper(directory, names);
-	if (helper && !helpers.has(scenarioId)) {
-		helpers.set(scenarioId, helper);
-	}
 }
 
 async function readScenarioDefinitions(
 	seenScenarios: Set<string>,
-	helpers: Map<string, string>,
 	issues: string[],
 	documents: Prepared["documents"],
 ): Promise<void> {
@@ -317,7 +307,6 @@ async function readScenarioDefinitions(
 		const document = await scenarioDocument(
 			scenarioId,
 			catalog.get(scenarioId) ?? null,
-			helpers.get(scenarioId) ?? null,
 			issues,
 		);
 		if (document) {
@@ -356,7 +345,6 @@ async function readScenarioDefinitions(
 async function scenarioDocument(
 	scenarioId: string,
 	catalog: Record<string, unknown> | null,
-	helper: string | null,
 	issues: string[],
 ): Promise<Record<string, unknown> | null> {
 	const { category, scenarioName } = scenarioParts(scenarioId);
@@ -422,9 +410,6 @@ async function scenarioDocument(
 	};
 	if (Array.isArray(historic)) {
 		document.historic_models = profilesWithParamsNumber(historic);
-	}
-	if (helper) {
-		document.helper_summary = helper;
 	}
 	if (section.trim()) {
 		document.evaluation_section = section;
@@ -740,29 +725,6 @@ function readRootStats(
 		...parsed,
 		scope: StatsScope.Root,
 		scenario: null,
-		source: DocumentSource.File,
-	});
-}
-
-function readCatalogHelper(
-	issues: string[],
-	documents: Prepared["documents"],
-): void {
-	const jsonPath = config.paths.scenariosInfoJson;
-	const parsed = readOptionalJson(jsonPath, []);
-	let summary = "";
-	if (isRecord(parsed) && typeof parsed.helper_summary === "string") {
-		summary = parsed.helper_summary.trim();
-	} else {
-		summary = helperText(readOptionalText(config.paths.scenariosInfoMd) ?? "");
-	}
-	if (!summary) {
-		issues.push("scenarios/info: helper summary is missing");
-		return;
-	}
-	documents.meta.push({
-		name: "scenarios_helper",
-		helper_summary: summary,
 		source: DocumentSource.File,
 	});
 }
@@ -1342,25 +1304,6 @@ function fileNames(directory: string): string[] {
 	} catch {
 		return [];
 	}
-}
-
-function readHelper(directory: string, names: string[]): string | null {
-	if (names.includes("info.json")) {
-		const parsed = readOptionalJson(path.join(directory, "info.json"), []);
-		if (isRecord(parsed) && typeof parsed.helper_summary === "string") {
-			const summary = parsed.helper_summary.trim();
-			if (summary) {
-				return summary;
-			}
-		}
-	}
-	if (names.includes("info.md")) {
-		const summary = helperText(
-			readOptionalText(path.join(directory, "info.md")) ?? "",
-		);
-		return summary || null;
-	}
-	return null;
 }
 
 function readOptionalJson(filePath: string, issues: string[]): unknown {

@@ -19,14 +19,6 @@ export const messages = {
 	helper: {
 		invalidScenario: (scenarioId: string) =>
 			`Invalid scenario id: ${scenarioId}`,
-		invalidJson: (filePath: string, error: string) =>
-			`Failed to load ${filePath}: ${error}`,
-		invalidRecord: (filePath: string) =>
-			`${filePath} must be an object with a helper_summary string.`,
-		wrote: (filePath: string) => `Wrote ${filePath}`,
-		skippedFor: (name: string) => `Helper summary skipped for ${name}`,
-		scenariosSkipped:
-			"Helper summary skipped. scenarios.md was not given helper text.",
 	},
 	models: {
 		fetching: (url: string) => `Fetching models from ${url} ...`,
@@ -64,10 +56,9 @@ export const messages = {
 		folderMissing: (dir: string) => `No ${dir}/ folder found.`,
 		wroteJson: (count: number) =>
 			`Wrote ${count} scenarios to the scenarios collection.`,
-		wrote: (filePath: string) => `Wrote ${filePath}`,
 		defaultMode: (mode: string) => `Default mode for new scenarios: ${mode}`,
-		dryRun: (dir: string, url: string) =>
-			`DRY RUN — would scan ${dir} and rewrite the scenario catalog. A helper summary would be requested from ${url}. No request will be sent and no records will be written.`,
+		dryRun: (dir: string) =>
+			`DRY RUN — would scan ${dir} and rewrite the scenario catalog. No records will be written.`,
 		unknownOption: (option: string) => `Unknown option: ${option}`,
 		saveFailed: (error: string) =>
 			`Failed to write the scenario files: ${error}`,
@@ -216,7 +207,6 @@ export const messages = {
 			`  Error with ${modelKey} on ${name}: ${error}`,
 		wroteTranscript: (name: string) => `  Wrote ${name}`,
 		updatedRootStats: () => "\nUpdated root stats.",
-		generatingHelpers: "\nGenerating helper summaries...",
 		updatingScenarioStatus: "\nUpdating scenario status...",
 		scenariosRefreshFailed: (error: string) =>
 			`Warning: could not refresh scenario status: ${error}`,
@@ -230,7 +220,6 @@ export const messages = {
 		modelNotFound: (target: string) => `Model not found: ${target}`,
 		modelOptionMissing: "Option --model needs a model key.",
 		saveFailed: (error: string) => `Failed to write results: ${error}`,
-		helperSkipped: (name: string) => `  Helper summary skipped for ${name}`,
 		interrupted: "\n\nInterrupted by user (Ctrl-C).",
 	},
 	evaluate: {

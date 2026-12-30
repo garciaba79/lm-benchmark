@@ -75,7 +75,9 @@
 		"emptyNotifications": "No notifications.",
 		"deleteNotification": "Delete notification: {{title}}",
 		"unseenOne": "{{count}} unseen notification",
-		"unseen": "{{count}} unseen notifications"
+		"unseen": "{{count}} unseen notifications",
+		"resize": "Resize console",
+		"resetHeight": "Reset console height"
 	},
 	"pages": {
 		"placeholder": "This page is not built yet.",
@@ -739,15 +741,13 @@
 		},
 		"console": {
 			"title": "Console",
-			"description": "The panel keeps its own theme and height. These options are passed into the console.",
+			"description": "The panel keeps its own theme. These options are passed into the console.",
 			"theme": "Console theme",
 			"themes": {
 				"dark": "Dark",
 				"light": "Light",
 				"match": "Match app"
 			},
-			"height": "Height",
-			"heightHint": "Pixels for the log, from 160 to 640. The default is 280.",
 			"keepLast": "Lines left open",
 			"maxLength": "Length before a line folds",
 			"titleLength": "Title length",
@@ -774,7 +774,7 @@
 			"sourceFrontend": "Frontend messages",
 			"sourceBackend": "Backend messages",
 			"sourceProcess": "Process messages",
-			"invalid": "Check the console numbers. Height is 160 to 640. Font size is 10 to 18. Progress detail is 30 to 3600 seconds. Health is 5 to 120. Notifications is 1 to 60. Job check is 1 to 30. Job wait is 250 to 5000. Log check is 200 to 5000."
+			"invalid": "Check the console numbers. Font size is 10 to 18. Progress detail is 30 to 3600 seconds. Health is 5 to 120. Notifications is 1 to 60. Job check is 1 to 30. Job wait is 250 to 5000. Log check is 200 to 5000."
 		},
 		"lmStudio": {
 			"title": "LM Studio",

@@ -114,6 +114,15 @@ export const consoleTimerLimits = {
 	logCheckMs: { min: 200, max: 5000 },
 } as const;
 
+/**
+ * Stored console log height. The default is also the minimum.
+ * The page may show a smaller height when 80% of the window is below the saved value.
+ */
+export const consoleHeightLimits = {
+	min: 280,
+	max: 1800,
+} as const;
+
 /** AES-256-GCM ciphertext. `null` means the secret is not set. */
 export interface SecretCipher {
 	v: 1;

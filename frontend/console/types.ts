@@ -79,4 +79,6 @@ export type ConsoleLabels = {
 	emptyNotifications: string;
 	deleteNotification: (title: string) => string;
 	unseen: (count: number) => string;
+	resize: string;
+	resetHeight: string;
 };

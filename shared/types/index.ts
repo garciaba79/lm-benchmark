@@ -25,6 +25,7 @@ export {
 	cloudProviderIds,
 	colorModes,
 	consoleFilters,
+	consoleHeightLimits,
 	consoleThemes,
 	consoleTimerLimits,
 	defaultConsoleSettings,

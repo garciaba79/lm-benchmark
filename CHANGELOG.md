@@ -2,6 +2,10 @@
 
 ## 2026-12-29
 
+### Console height
+
+The open console can be resized from its top edge. Three dots on the title bar mark that edge, and the pointer is the up-and-down resize arrow. The default height is 280 pixels and is also the minimum. The maximum is 1800 pixels or 80% of the page height, whichever is smaller. A double-click on the top edge restores the default. The height is stored on the settings document and is not shown on the Settings page. A collapsed console cannot be resized. When the page later becomes shorter, the console uses the smaller allowed height and leaves the saved value unchanged. The next load uses the last height on the first paint, so the panel does not open at the default and then jump.
+
 ### Messenger service notices
 
 The console setting is named Messenger service. Each time that service is turned off, the app stores “Messenger is not running.” and “Actions need the messenger service.” before the switch is saved. Each time it is turned back on, the app stores “Messenger is now running”. Those rows stay in MongoDB until they are cleared. While the service is off, the newest off pair has no delete control, and Clear leaves that pair. Other notifications can still be deleted or cleared while the service is off.

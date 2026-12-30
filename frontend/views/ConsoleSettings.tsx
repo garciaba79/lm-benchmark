@@ -43,7 +43,6 @@ export const ConsoleSettingsForm = ({
 	const { t } = useTranslation();
 	const stored = status.console;
 	const [theme, setTheme] = useState(stored.theme);
-	const [height, setHeight] = useState(String(stored.heightPx));
 	const [keepLast, setKeepLast] = useState(String(stored.keepLast));
 	const [maxLength, setMaxLength] = useState(String(stored.maxLength));
 	const [titleLength, setTitleLength] = useState(String(stored.titleLength));
@@ -135,7 +134,6 @@ export const ConsoleSettingsForm = ({
 		current: number,
 		read: (value: string) => number | null,
 		field:
-			| "heightPx"
 			| "keepLast"
 			| "maxLength"
 			| "titleLength"
@@ -200,32 +198,6 @@ export const ConsoleSettingsForm = ({
 						void saveMessenger(value);
 					}}
 				/>
-				<Field
-					label={t("settings.console.height")}
-					htmlFor="console-height"
-					hint={t("settings.console.heightHint")}
-				>
-					<TextInput
-						id="console-height"
-						value={height}
-						onChange={(event) => {
-							setHeight(event.currentTarget.value);
-						}}
-						onBlur={() => {
-							saveNumber(
-								height,
-								stored.heightPx,
-								(value) => {
-									return whole(value, 160, 640);
-								},
-								"heightPx",
-							);
-						}}
-						inputMode="numeric"
-						radius={4}
-						classNames={inputNames}
-					/>
-				</Field>
 				<Field label={t("settings.console.keepLast")} htmlFor="console-keep">
 					<TextInput
 						id="console-keep"

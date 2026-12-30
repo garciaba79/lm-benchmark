@@ -14,6 +14,7 @@ import {
 	cloudProviderIds,
 	colorModes,
 	consoleFilters,
+	consoleHeightLimits,
 	consoleThemes,
 	consoleTimerLimits,
 	defaultConsoleSettings,
@@ -569,8 +570,8 @@ function parseConsolePatch(value: unknown): SettingsPatch["console"] {
 		patch.heightPx = requireRange(
 			"Console height",
 			value.heightPx,
-			160,
-			640,
+			consoleHeightLimits.min,
+			consoleHeightLimits.max,
 			true,
 		);
 	}
@@ -703,7 +704,13 @@ function readConsole(value: unknown, seed: ConsoleSettings): ConsoleSettings {
 		theme: consoleThemes.includes(record.theme as ConsoleTheme)
 			? (record.theme as ConsoleTheme)
 			: seed.theme,
-		heightPx: rangeOr(record.heightPx, seed.heightPx, 160, 640, true),
+		heightPx: rangeOr(
+			record.heightPx,
+			seed.heightPx,
+			consoleHeightLimits.min,
+			consoleHeightLimits.max,
+			true,
+		),
 		keepLast: rangeOr(record.keepLast, seed.keepLast, 1, 200, true),
 		maxLength: rangeOr(record.maxLength, seed.maxLength, 40, 4000, true),
 		titleLength: rangeOr(record.titleLength, seed.titleLength, 16, 240, true),

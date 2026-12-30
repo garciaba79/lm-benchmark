@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-30
+
+### Node.js 26
+
+The project pins Node.js 26.15.1 in `.nvmrc`. The root `package.json` requires Node `>=26.15.1`. GitHub CI uses Node 26.
+
 ## 2026-12-29
 
 ### Console height

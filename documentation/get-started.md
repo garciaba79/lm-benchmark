@@ -4,7 +4,7 @@ How to run the shells, how the question folders are laid out for import, and whe
 
 ## Setup
 
-- Node.js and pnpm 12.25.1. The root `package.json` sets `"packageManager": "pnpm@12.25.1"`.
+- Node.js 26.15.1 or newer, and pnpm 12.25.1. The root `.nvmrc` pins `26.15.1`. The root `package.json` sets `"engines": { "node": ">=26.15.1" }` and `"packageManager": "pnpm@12.25.1"`. Node 26 does not include Corepack; install it with `npm install -g corepack` if `pnpm` is missing.
 - MongoDB. Start it and create the indexes with [mongodb-setup.md](mongodb-setup.md).
 - LM Studio, with the local server running. The default address is `http://localhost:1234`.
 - A cloud API key when you want scores.

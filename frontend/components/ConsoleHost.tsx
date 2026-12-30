@@ -3,7 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import type { ColorMode, ConsoleSettings } from "shared/types";
-import { defaultConsoleSettings } from "shared/types";
+import { consoleHeightLimits, defaultConsoleSettings } from "shared/types";
+import {
+	readCachedConsoleHeight,
+	writeCachedConsoleHeight,
+} from "../code/consoleCache.ts";
 import {
 	clearConsoleReport,
 	reportConsoleError,
@@ -25,7 +29,9 @@ import {
 	routeNeedsLmStudio,
 	titleBarNotification,
 } from "../code/serviceHealth.ts";
+import { saveSettings } from "../code/settingsStatus.ts";
 import { Console } from "../console/Console.tsx";
+import { clampConsoleHeight, consolePageMax } from "../console/height.ts";
 import type {
 	ConsoleOptions,
 	ConsoleStatus,
@@ -49,6 +55,36 @@ export const ConsoleHost = () => {
 	const { colorScheme } = useMantineColorScheme();
 	const { status } = useSettingsStatus();
 	const settings = status?.console ?? defaultConsoleSettings;
+	const savedHeight =
+		status?.console.heightPx ??
+		readCachedConsoleHeight() ??
+		defaultConsoleSettings.heightPx;
+	const savedHeightRef = useRef(savedHeight);
+	savedHeightRef.current = savedHeight;
+	useEffect(() => {
+		if (!status) {
+			return;
+		}
+		writeCachedConsoleHeight(status.console.heightPx);
+	}, [status]);
+	const [pageHeight, setPageHeight] = useState(() => window.innerHeight);
+	const [draftHeight, setDraftHeight] = useState<number | null>(null);
+	useEffect(() => {
+		const onResize = (): void => {
+			setPageHeight(window.innerHeight);
+		};
+		window.addEventListener("resize", onResize);
+		return () => {
+			window.removeEventListener("resize", onResize);
+		};
+	}, []);
+	const heightMin = consoleHeightLimits.min;
+	const heightMax = consolePageMax(pageHeight);
+	const displayHeight = clampConsoleHeight(
+		draftHeight ?? savedHeight,
+		heightMin,
+		heightMax,
+	);
 	const messenger = useMessenger();
 	const running = useRunningJob();
 	const health = useServiceHealth();
@@ -239,9 +275,44 @@ export const ConsoleHost = () => {
 		[merged, health.checked, health.report, messenger.on],
 	);
 	const options = useMemo(
-		() => toOptions(settings, colorScheme),
-		[settings, colorScheme],
+		() => toOptions(settings, colorScheme, displayHeight),
+		[settings, colorScheme, displayHeight],
 	);
+	const saveHeight = useCallback((heightPx: number) => {
+		const next = clampConsoleHeight(
+			heightPx,
+			consoleHeightLimits.min,
+			consoleHeightLimits.max,
+		);
+		if (next === savedHeightRef.current) {
+			setDraftHeight(null);
+			return;
+		}
+		setDraftHeight(next);
+		void saveSettings({ console: { heightPx: next } })
+			.then(() => {
+				setDraftHeight(null);
+			})
+			.catch((error: unknown) => {
+				setDraftHeight(null);
+				reportConsoleError(error);
+			});
+	}, []);
+	const onHeightChange = useCallback((heightPx: number) => {
+		setDraftHeight(heightPx);
+	}, []);
+	const onHeightCommit = useCallback(
+		(heightPx: number) => {
+			saveHeight(heightPx);
+		},
+		[saveHeight],
+	);
+	const onHeightReset = useCallback(() => {
+		saveHeight(defaultConsoleSettings.heightPx);
+	}, [saveHeight]);
+	const onHeightCancel = useCallback(() => {
+		setDraftHeight(null);
+	}, []);
 	const consoleStatus = useMemo((): ConsoleStatus => {
 		const serviceTone = messenger.on
 			? healthTone(health.report, health.checked)
@@ -283,6 +354,8 @@ export const ConsoleHost = () => {
 				count === 1
 					? t("console.unseenOne", { count })
 					: t("console.unseen", { count }),
+			resize: t("console.resize"),
+			resetHeight: t("console.resetHeight"),
 		}),
 		[t],
 	);
@@ -306,6 +379,12 @@ export const ConsoleHost = () => {
 			onMarkSeen={onMarkSeen}
 			onRemoveNotification={onRemoveNotification}
 			onClearNotifications={onClearNotifications}
+			heightMinPx={heightMin}
+			heightMaxPx={heightMax}
+			onHeightChange={onHeightChange}
+			onHeightCommit={onHeightCommit}
+			onHeightReset={onHeightReset}
+			onHeightCancel={onHeightCancel}
 		/>
 	);
 };
@@ -331,9 +410,10 @@ const mergeNotes = (
 const toOptions = (
 	settings: ConsoleSettings,
 	colorScheme: ColorMode,
+	heightPx: number,
 ): ConsoleOptions => ({
 	theme: resolveTheme(settings.theme, colorScheme),
-	heightPx: settings.heightPx,
+	heightPx,
 	keepLast: settings.keepLast,
 	maxLength: settings.maxLength,
 	titleLength: settings.titleLength,

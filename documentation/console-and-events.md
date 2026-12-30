@@ -6,7 +6,7 @@ This page is how LM Benchmark hosts the console and the event feed. The panel it
 
 `Console` in `frontend/console/` only renders what it is given. It does not import settings, jobs, or `shared/types`.
 
-`ConsoleHost` in `frontend/components/ConsoleHost.tsx` is the app wrapper. It reads the `console` object from the settings status, or `defaultConsoleSettings` when that status is missing. It resolves `theme: "match"` to `light` or `dark` from the app color scheme, translates `labels` with `useTranslation`, and renders `Console`. Keys live under `console.*` in `frontend/locales/en.json`.
+`ConsoleHost` in `frontend/components/ConsoleHost.tsx` is the app wrapper. It reads the `console` object from the settings status, or `defaultConsoleSettings` when that status is missing. It resolves `theme: "match"` to `light` or `dark` from the app color scheme, translates `labels` with `useTranslation`, and renders `Console`. Keys live under `console.*` in `frontend/locales/en.json`. The host also owns the console height. Until settings load, it uses the last height saved in the browser, or the default when that cache is missing. It then shows `heightPx` from settings, clamped to the current page, and saves a new height when a drag ends or a double-click restores the default.
 
 `match` with a color scheme of `auto` follows `prefers-color-scheme`. `match` with `light` or `dark` uses that scheme. `light` and `dark` pass through.
 
@@ -17,8 +17,10 @@ The messenger service switch lives on `console.messenger`. It defaults to on. Wh
 | Piece | File | Role |
 | --- | --- | --- |
 | Panel | `frontend/console/` | Draws the drawer. Types, options, and pure helpers live here. |
-| Host | `frontend/components/ConsoleHost.tsx` | Settings, theme, labels. |
+| Host | `frontend/components/ConsoleHost.tsx` | Settings, theme, labels, messenger gate. |
 | Feed | `frontend/hooks/useConsoleFeed.ts` | Cache, history, stream, filter, Clear. |
+| Messenger | `frontend/code/messengerStore.ts` | Switch and timer values from settings. |
+| Job watch | `frontend/code/jobWatchStore.ts` | One `GET /api/jobs/current` timer for the app. |
 | Cache | `frontend/code/consoleCache.ts` | `localStorage` for the lines and the last status. |
 | Reporter | `frontend/code/consoleReport.ts` | `reportConsoleMessage` and `reportConsoleError`. |
 | Map | `frontend/code/consoleMap.ts` | A frame becomes a message or a header tone. A `status` frame is not a row. |
@@ -32,12 +34,93 @@ The host sits under the main content in `frontend/components/Shell.tsx`. There i
 
 One job watch serves the app. `useRunningJob` reads that shared answer. The interval is the Job check setting. Update models uses the same watch. `waitUntilJobEnds` keeps its own wait loop and uses the Job wait setting.
 
+## Messenger, stream, and pulls
+
+The messenger service is the console delivery path. It is not a separate process. `pnpm api` hosts the stream. The browser opens and closes that stream, and it runs the pulls.
+
+```mermaid
+flowchart LR
+  shells["Terminal shells"]
+  api["API process"]
+  db[("MongoDB")]
+  ui["Browser UI"]
+
+  shells -->|"save logs, jobs, data"| db
+  api -->|"save logs, jobs, notifications, data"| db
+  db -->|"Log check pull"| api
+  api -->|"push stream"| ui
+  ui -->|"pull Health, Notifications, Job check"| api
+```
+
+A shell and `pnpm api` are different processes. A shell calls the same service `run(options)` the API calls. It does not call the HTTP API. Kept shell logs reach the browser only after the API reads them from MongoDB and pushes them on the stream.
+
+| Part | What it is |
+| --- | --- |
+| Terminal shells | `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`, `pnpm import-data`. Each is its own process. |
+| API process | `pnpm api`. Serves the UI. Runs the same jobs when the UI starts them. |
+| MongoDB | Stores results, jobs, `events`, `notifications`, and settings. |
+| Messenger service | The UI delivery path: the event stream, the notification pull, and the health poll. |
+| Browser UI | Pages plus the console. |
+| Health check | Browser timer that asks whether the API, MongoDB, and sometimes LM Studio are up. |
+
+### Stream
+
+There is one stream. It carries log lines and live job status. The browser uses `EventSource` on `GET /api/events/stream`. The API pushes frames on that open request. The browser does not poll the stream.
+
+| From | To | Kind | What moves |
+| --- | --- | --- | --- |
+| API process | Browser | Push stream | Logs and live job status, over Server-Sent Events. |
+| API process | MongoDB | Pull, Log check interval | Only while that stream is open. Reads new `events` rows, and the running job progress. |
+
+The backend does not pull from the UI. The default Log check interval is 500 ms.
+
+While the messenger is on, the stream opens after the API and MongoDB checks succeed. While the messenger is off, the stream opens only while a job is already running, then closes when that job ends.
+
+### Pulls
+
+| From | To | Default interval | Request | Stops when messenger is off |
+| --- | --- | --- | --- | --- |
+| Browser | API | 3 s | `GET /api/notifications` | Yes |
+| Browser | API | 20 s | `GET /api/health` | Yes |
+| Browser | API | 1 s | `GET /api/jobs/current` | Yes, unless a job is still running |
+| Browser | API | 500 ms, only while a UI job is waiting | `GET /api/jobs/current` from `waitUntilJobEnds` | The wait loop uses Job wait |
+| API | MongoDB | 500 ms, only while the stream is open | Log check: new `events` rows and stored job progress | Yes, once the stream closes |
+
+The intervals above are the defaults. Settings can change them. See [Settings](#settings).
+
+### Other traffic
+
+| From | To | Kind | What |
+| --- | --- | --- | --- |
+| Browser | API | One request | Page data, settings, and console history |
+| Browser | API | Request | Start job, cancel job, save settings |
+| Browser | API | Request | Post a frontend warning or error into the log |
+| Browser | API | One request | Notification list after the messenger turns off, and after a reload while it is off |
+| Terminal shell | Terminal | Local print | `follow()` prints that shell’s log about once a second. The UI is not involved. |
+| Browser | LM Studio | Request, only if the API is down | Direct model-list check |
+
+Page loads are ordinary API requests. They stay available while the messenger is off.
+
+### Messenger on and off
+
+| | Messenger on | Messenger off |
+| --- | --- | --- |
+| Stream | Opens after API and MongoDB are up | Closed, unless a job is already running |
+| Notification pull | On the Notifications interval | Stopped |
+| Health poll | On the Health interval | Stopped |
+| Job check | On the Job check interval | Stays only while a job is still running |
+| Services | Write logs, notifications, jobs, and data | Same writes continue |
+| Action buttons | Follow the lock and health rules | Disabled |
+| Pages | Readable | Readable |
+| Console notices | Normal list | Newest “Messenger is not running.” and “Actions need the messenger service.” stay locked |
+
 ## Browser cache
 
 | Key | What it holds |
 | --- | --- |
 | `lm-benchmark.console.open` | `"true"` when the drawer is open. Anything else, including a missing key, leaves it closed. |
 | `lm-benchmark.console.buffer` | The lines on screen and the last status tone and detail. |
+| `lm-benchmark.console.heightPx` | The last console height from settings. The host uses it on the first paint so the panel does not open at the default and then jump. |
 
 The cache holds about 400 lines. Writes wait about 200 ms so a burst is one save. Clear writes immediately. Dismissed lines are left out of the saved JSON. They are not stored with a flag. If the browser refuses the save, the cache keeps the newer half, and if that still fails the key is removed. Database rows are unchanged.
 
@@ -155,12 +238,12 @@ The lists merge by id. A line already dismissed in memory stays dismissed. For a
 
 ## Settings
 
-Console options are fields on the application settings document, under `console`. There is no `console_settings` collection. The form is `frontend/views/ConsoleSettings.tsx`. It saves with `PUT /api/settings`. The Settings page renders that form and does not choose the fields. The panel never reads the document. A choice saves on change. A number saves on blur when it is inside the allowed range. A blank or out-of-range timer is rejected and is not saved. Writes are still accepted while a workflow lock is held, including the messenger switch. A missing messenger or timer value is filled from the default on read.
+Console options are fields on the application settings document, under `console`. There is no `console_settings` collection. The form is `frontend/views/ConsoleSettings.tsx`. It saves with `PUT /api/settings`. The Settings page renders that form and does not choose the fields. The panel never reads the document. A choice saves on change. A number saves on blur when it is inside the allowed range. A blank or out-of-range timer is rejected and is not saved. Height is saved from the console drag, not from that form. Writes are still accepted while a workflow lock is held, including the messenger switch. A missing messenger or timer value is filled from the default on read. A missing or out-of-range height is filled from the default on read.
 
 | Field | Default | Allowed |
 | --- | --- | --- |
 | `theme` | `dark` | `light`, `dark`, `match` |
-| `heightPx` | 280 | 160 to 640 |
+| `heightPx` | 280 | 280 to 1800. The default is the minimum. The Settings page does not show this field. The open console saves it when the top edge is dragged. A double-click on that edge restores 280. The page may display a smaller height when 80% of the window is below the saved value, and that clamp does not rewrite the saved value. |
 | `keepLast` | 10 | 1 to 200 |
 | `maxLength` | 240 | 40 to 4000 |
 | `titleLength` | 80 | 16 to 240 |

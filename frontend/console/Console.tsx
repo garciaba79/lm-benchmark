@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, ChevronUp, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import {
 	type Notification,
 	relativeTime,
@@ -13,6 +13,7 @@ import {
 	splitTail,
 	visibleMessages,
 } from "./format.ts";
+import { clampConsoleHeight } from "./height.ts";
 import { JsonText, MarkdownText } from "./markdown.tsx";
 import type {
 	ConsoleFilter,
@@ -45,6 +46,12 @@ type Props = {
 	onMarkSeen?: (ids?: string[]) => void;
 	onRemoveNotification?: (id: string) => void;
 	onClearNotifications?: () => void;
+	heightMinPx?: number;
+	heightMaxPx?: number;
+	onHeightChange?: (heightPx: number) => void;
+	onHeightCommit?: (heightPx: number) => void;
+	onHeightReset?: () => void;
+	onHeightCancel?: () => void;
 };
 
 export const Console = ({
@@ -65,8 +72,15 @@ export const Console = ({
 	onMarkSeen,
 	onRemoveNotification,
 	onClearNotifications,
+	heightMinPx,
+	heightMaxPx,
+	onHeightChange,
+	onHeightCommit,
+	onHeightReset,
+	onHeightCancel,
 }: Props) => {
 	const logRef = useRef<HTMLDivElement>(null);
+	const dragRef = useRef<{ startY: number; startHeight: number } | null>(null);
 	const [pinned, setPinned] = useState(true);
 	const [copied, setCopied] = useState(false);
 	const [showEarlier, setShowEarlier] = useState(false);
@@ -173,6 +187,73 @@ export const Console = ({
 		}
 	};
 
+	const canResize = open && onHeightCommit !== undefined;
+	const minHeight = heightMinPx ?? options.heightPx;
+	const maxHeight = heightMaxPx ?? options.heightPx;
+
+	const heightFromDrag = (clientY: number): number | null => {
+		const drag = dragRef.current;
+		if (!drag) {
+			return null;
+		}
+		const next = drag.startHeight + (drag.startY - clientY);
+		return clampConsoleHeight(next, minHeight, maxHeight);
+	};
+
+	const handleResizeStart = (event: PointerEvent<HTMLButtonElement>): void => {
+		if (!canResize) {
+			return;
+		}
+		event.preventDefault();
+		try {
+			event.currentTarget.setPointerCapture(event.pointerId);
+		} catch {
+			// Capture can fail when the pointer is already gone.
+		}
+		dragRef.current = {
+			startY: event.clientY,
+			startHeight: options.heightPx,
+		};
+	};
+
+	const handleResizeMove = (event: PointerEvent<HTMLButtonElement>): void => {
+		const next = heightFromDrag(event.clientY);
+		if (next === null) {
+			return;
+		}
+		onHeightChange?.(next);
+	};
+
+	const handleResizeEnd = (event: PointerEvent<HTMLButtonElement>): void => {
+		const drag = dragRef.current;
+		const next = heightFromDrag(event.clientY);
+		dragRef.current = null;
+		if (next === null || drag === null) {
+			return;
+		}
+		if (next === drag.startHeight) {
+			onHeightCancel?.();
+			return;
+		}
+		onHeightCommit?.(next);
+	};
+
+	const handleResizeCancel = (): void => {
+		if (dragRef.current === null) {
+			return;
+		}
+		dragRef.current = null;
+		onHeightCancel?.();
+	};
+
+	const handleResizeReset = (): void => {
+		if (!canResize) {
+			return;
+		}
+		dragRef.current = null;
+		onHeightReset?.();
+	};
+
 	const toggleRow = (message: ConsoleMessage, isOpen: boolean): void => {
 		if (isOpen) {
 			setClosed((current) => addId(current, message.id));
@@ -188,7 +269,27 @@ export const Console = ({
 
 	return (
 		<footer className={classes.root} data-theme={options.theme}>
+			{canResize ? (
+				<button
+					type="button"
+					className={classes.resize}
+					aria-label={labels.resize}
+					title={labels.resetHeight}
+					onPointerDown={handleResizeStart}
+					onPointerMove={handleResizeMove}
+					onPointerUp={handleResizeEnd}
+					onPointerCancel={handleResizeCancel}
+					onDoubleClick={handleResizeReset}
+				/>
+			) : null}
 			<div className={classes.header}>
+				{canResize ? (
+					<span className={classes.grip} aria-hidden>
+						<span className={classes.gripDot} />
+						<span className={classes.gripDot} />
+						<span className={classes.gripDot} />
+					</span>
+				) : null}
 				<button
 					type="button"
 					className={classes.toggle}

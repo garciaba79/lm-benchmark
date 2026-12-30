@@ -1,6 +1,8 @@
+import { consoleHeightLimits } from "shared/types";
 import type { ConsoleMessage } from "../console/types.ts";
 
 const storageKey = "lm-benchmark.console.buffer";
+const heightKey = "lm-benchmark.console.heightPx";
 const cacheLimit = 400;
 
 export type CachedStatus = {
@@ -40,6 +42,37 @@ export const readConsoleCache = (): ConsoleCache => {
 		};
 	} catch {
 		return emptyCache();
+	}
+};
+
+export const readCachedConsoleHeight = (): number | null => {
+	try {
+		const raw = localStorage.getItem(heightKey);
+		if (!raw) {
+			return null;
+		}
+		const value = Number(raw);
+		if (!Number.isFinite(value)) {
+			return null;
+		}
+		const heightPx = Math.round(value);
+		if (
+			heightPx < consoleHeightLimits.min ||
+			heightPx > consoleHeightLimits.max
+		) {
+			return null;
+		}
+		return heightPx;
+	} catch {
+		return null;
+	}
+};
+
+export const writeCachedConsoleHeight = (heightPx: number): void => {
+	try {
+		localStorage.setItem(heightKey, String(heightPx));
+	} catch {
+		// The browser can refuse storage. The next settings load still sets the height.
 	}
 };
 

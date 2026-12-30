@@ -20,7 +20,9 @@
  * hardware. Benchmark and evaluate
  * write one job document per run. settings stores one document named app.
  * events stores console lines worth keeping. notifications stores one
- * completion or failure row per real command.
+ * completion or failure row per real command. The first run also writes the
+ * settings document named app when that document is missing, including the
+ * console height default.
  * Every document stores its UUID in `_id`.
  */
 
@@ -211,6 +213,9 @@ async function main(): Promise<void> {
 		for (const spec of collectionIndexes) {
 			console.log(`${spec.name} indexes ready`);
 		}
+		const { ensureSettingsDocument } = await import("./settings/store.js");
+		await ensureSettingsDocument();
+		console.log("settings document ready");
 		console.log("All indexes ensured.");
 	} finally {
 		await closeDb();

@@ -52,7 +52,7 @@ From the repository root, after the container is healthy:
 npx tsx backend/db/setup-indexes.ts
 ```
 
-The script reads `MONGODB_URI`. When that variable is not already set in the environment, it loads `.env` from the repository root. It creates the collections and indexes. Running it again is safe. It does not read `scenarios/`, `results/`, or `archive/`.
+The script reads `MONGODB_URI`. When that variable is not already set in the environment, it loads `.env` from the repository root. It creates the collections and indexes. When the settings document named `app` is missing, it writes that document, including the console height default. Running it again is safe. It does not read `scenarios/`, `results/`, or `archive/`.
 
 After this, `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` can write to the database.
 

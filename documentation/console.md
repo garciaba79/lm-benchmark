@@ -6,7 +6,7 @@ The console is a controlled panel. It draws a message list and, when the host su
 
 The panel is a full-width footer, flush to the bottom of the page. It starts closed. The host owns that open state and passes `open` and `onOpenChange`. Opening the panel grows it upward. The host owns the layout around it. The component fills the bottom slot.
 
-The header is visible whether the panel is open or closed. The toolbar and the log appear only while it is open.
+The header is visible whether the panel is open or closed. The toolbar and the log appear only while it is open. While the panel is open and the host supplies the height callbacks, three dots sit at the center top of the title bar, the top edge uses the up-and-down resize pointer, and that edge can be dragged. A double-click on the edge calls `onHeightReset`. A collapsed panel does not show the dots and cannot be resized.
 
 ## Props
 
@@ -27,6 +27,11 @@ The header is visible whether the panel is open or closed. The toolbar and the l
 | `onMarkSeen(ids?)` | Optional. Mark the given ids, or every row, as seen. |
 | `onRemoveNotification(id)` | Optional. Remove one row. |
 | `onClearNotifications` | Optional. Remove every notification row. |
+| `heightMinPx` / `heightMaxPx` | Optional. The smallest and largest height the open panel may take while dragging. |
+| `onHeightChange(heightPx)` | Optional. Called while the top edge is dragged. |
+| `onHeightCommit(heightPx)` | Optional. Called when a drag ends on a new height. The host saves that value. |
+| `onHeightReset` | Optional. Called when the top edge is double-clicked. |
+| `onHeightCancel` | Optional. Called when a drag ends with no height change, or when the drag is cancelled. |
 
 When the host omits `notifications`, the badge and the Log / Notifications switch stay hidden, and the panel behaves as the log only.
 
@@ -114,7 +119,7 @@ When `notifications` is supplied, the toolbar also has a Log / Notifications swi
 
 ## Log
 
-The log is `role="log"`. Newest lines are at the bottom. The font is monospace. Height and font size come from `options.heightPx` and `options.fontSize`.
+The log is `role="log"`. Newest lines are at the bottom. The font is monospace. Height and font size come from `options.heightPx` and `options.fontSize`. The host may pass a display height that is smaller than the saved height.
 
 Each row is a grid: mark, time, level, then message. The time column is left out when timestamps are off. The tracks are fixed, so the message starts at the same place on every row, including rows revealed inside the earlier group. The source is not drawn.
 
@@ -169,7 +174,7 @@ Copy writes the lines that pass the filter, including lines still tucked behind 
 | Field | Default | Usual range |
 | --- | --- | --- |
 | `theme` | `dark` | `light` or `dark` after the host resolves `match` |
-| `heightPx` | 280 | 160 to 640 |
+| `heightPx` | 280 | 280 to 1800 |
 | `keepLast` | 10 | 1 to 200 |
 | `maxLength` | 240 | 40 to 4000 |
 | `titleLength` | 80 | 16 to 240 |
@@ -205,6 +210,8 @@ Every string on screen comes from `labels`. The component does not call a transl
 | `emptyNotifications` | The empty notification list. |
 | `deleteNotification(title)` | The accessible name of a row delete control. |
 | `unseen(count)` | The accessible name of the badge. |
+| `resize` | The accessible name of the top-edge resize control. |
+| `resetHeight` | The hint on that control for a double-click reset. |
 
 ## Helpers
 
@@ -224,4 +231,4 @@ Markdown rendering splits fenced blocks and paragraphs and keys them by their pl
 
 ## What the component does not do
 
-It does not write storage. It does not open a stream. It does not start work. It does not read settings. Clear, Clear All, open, filter, body load, and the notification actions are callbacks. The host decides what those callbacks persist.
+It does not write storage. It does not open a stream. It does not start work. It does not read settings. Clear, Clear All, open, filter, body load, height, and the notification actions are callbacks. The host decides what those callbacks persist.

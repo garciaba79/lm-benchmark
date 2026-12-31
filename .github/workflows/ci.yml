@@ -22,3 +22,5 @@ jobs:
 
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm --dir frontend exec tsc -b --pretty false
+      - run: pnpm --dir frontend build

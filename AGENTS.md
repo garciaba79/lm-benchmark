@@ -6,6 +6,10 @@ The working app is the TypeScript services, API, and UI. A shell in `backend/she
 
 `documentation/data-and-behavior.md` is the data and behavior contract. The services own that contract. The API, the UI, and the shells follow the services. When a shell and a service disagree, the service wins and the shell is updated. When a service and `documentation/data-and-behavior.md` disagree, the service wins and the document is updated. `documentation/lm-benchmark.md` is a briefing for models outside the repo. This file is how to change the code.
 
+## Branching
+
+Use `next` for all commits and pull requests until the user moves the project to `main`. Branch from `next`. Open pull requests into `next`. Do not commit to `main`, open a pull request into `main`, or merge into `main`. `next` merges into `main` only after the release gate, when the user says the project is moving to `main`.
+
 ## Stack
 
 - Frontend: Vite + React 19 + TypeScript (strict), react-router-dom
@@ -151,4 +155,4 @@ Match the file you are editing. The Stack section names the skills that add more
 
 ## Commits
 
-Commit when the user asks. Stage the source you changed and the docs that describe it. Leave generated result files out unless the user asked to keep that run.
+Commit when the user asks. Stage the source you changed and the docs that describe it. Leave generated result files out unless the user asked to keep that run. Commit on a branch from `next`. Pull requests merge into `next` until the user moves the project to `main`.

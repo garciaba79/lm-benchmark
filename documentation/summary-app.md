@@ -14,6 +14,6 @@ The shells live in `backend/shell/`. Run them from the repository root with pnpm
 - `pnpm scenarios` reads the question folders and updates the single live scenario document for each id.
 - `pnpm benchmark` loads one model at a time and asks the questions in order. Run fills missing results. Update replaces the selected pairs.
 - `pnpm evaluate` scores a scenario with the evaluation model saved in Settings. Run is incremental. `--force` starts a fresh evaluation.
-- `pnpm import-data` inserts copies from `scenarios/` and `results/`. It does not read `archive/`. It leaves documents that are already stored.
+- `pnpm import-data` inserts copies from `data/scenarios/` and `data/results/`. It leaves documents that are already stored.
 
 An empty selection means all eligible rows. Inference overrides are per scenario + model and store only values that differ from LM Studio. The result records the settings that were sent.

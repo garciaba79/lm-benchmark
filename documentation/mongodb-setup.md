@@ -52,7 +52,7 @@ From the repository root, after the container is healthy:
 npx tsx backend/db/setup-indexes.ts
 ```
 
-The script reads `MONGODB_URI`. When that variable is not already set in the environment, it loads `.env` from the repository root. It creates the collections and indexes. When the settings document named `app` is missing, it writes that document, including the console height default. Running it again is safe. It does not read `scenarios/`, `results/`, or `archive/`.
+The script reads `MONGODB_URI`. When that variable is not already set in the environment, it loads `.env` from the repository root. It creates the collections and indexes. When the settings document named `app` is missing, it writes that document, including the console height default. Running it again is safe. It does not read `data/scenarios/` or `data/results/`.
 
 After this, `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, and `pnpm evaluate` can write to the database.
 
@@ -94,14 +94,14 @@ docker compose exec mongodb mongosh lm_benchmark
 
 ## Import the file tree
 
-When `scenarios/` or `results/` already hold a run you want in the database:
+When `data/scenarios/` or `data/results/` already hold a run you want in the database:
 
 ```bash
 pnpm import-data --dry-run
 pnpm import-data
 ```
 
-`--dry-run` prints the plan and writes nothing. A real run inserts documents from `scenarios/` and `results/`. It does not read `archive/`. A document that is already stored is left as it is. The files stay on disk. `pnpm import` is pnpm's lockfile command and does not run this import.
+`--dry-run` prints the plan and writes nothing. A real run inserts documents from `data/scenarios/` and `data/results/`. A document that is already stored is left as it is. The files stay on disk. `pnpm import` is pnpm's lockfile command and does not run this import.
 
 Run the index script before the import.
 

@@ -21,10 +21,10 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 | Command | What it does | Options |
 | --- | --- | --- |
 | `pnpm models` | Reads `GET /api/v1/models` and stores the installed LLMs (`type` `llm` only), including `publisher`, sorted by total parameter count, then name, then file size. Listed models are active. Models that leave LM Studio stay stored and are marked inactive. A models refresh does not delete them. A successful save records `last_models_refresh`. | `--dry-run` |
-| `pnpm scenarios` | Scans `scenarios/` for folders that contain `test.json`. Updates the single live scenario document for each id. | `--dry-run` |
+| `pnpm scenarios` | Scans `data/scenarios/` for folders that contain `test.json`. Updates the single live scenario document for each id. | `--dry-run` |
 | `pnpm benchmark` | Loads one active model at a time and asks that scenario's questions in order. Run fills missing results. `--update` replaces the selected pairs. | `--dry-run`, `--update`, `--scenario <id>`, `--model <key>` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation model saved in Settings. Run is incremental. `--force` is Update. `--model` limits the scored models. | `--dry-run`, `--scenario <id>`, `--model <key>`, `--force`, `--batch-size <n>` |
-| `pnpm import-data` | Inserts copies from `scenarios/` and `results/`. Does not read `archive/`. Does not replace documents already stored. An evaluation or score with no provider or model is stored as Grok `grok-4.3`. | `--dry-run` |
+| `pnpm import-data` | Inserts copies from `data/scenarios/` and `data/results/`. Does not replace documents already stored. An evaluation or score with no provider or model is stored as Grok `grok-4.3`. | `--dry-run` |
 | `pnpm api` | Serves settings, pins, the stored model list, the scenario list, stored results, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
@@ -49,14 +49,14 @@ backend/
 frontend/         Vite React app. Its package.json has dev, build, and preview.
 shared/types/     collection types imported by the backend and the frontend
 
-scenarios/        question folders. pnpm scenarios and pnpm import-data can copy them in.
-results/          older file results. pnpm import-data can copy them in.
-archive/          older archived file results. Import does not read this folder.
+data/scenarios/   question folders. pnpm scenarios and pnpm import-data can copy them in.
+data/results/     older file results. pnpm import-data can copy them in.
+data/export/      export output. Gitignored.
 documentation/    these documents
 meta/             lock files for benchmark and evaluate
 ```
 
-A scenario folder under `scenarios/` that contains `test.json` is one source of a scenario. The stored id is the business key `category/name`, such as `function/fetch weather`. The page route uses the document id. The Results pair route is `/results/scenarios/{scenarioId}/models/{modelId}` and uses those document ids. The user can also add a scenario in the app. That scenario has no question folder.
+A scenario folder under `data/scenarios/` that contains `test.json` is one source of a scenario. The stored id is the business key `category/name`, such as `function/fetch weather`. The page route uses the document id. The Results pair route is `/results/scenarios/{scenarioId}/models/{modelId}` and uses those document ids. The user can also add a scenario in the app. That scenario has no question folder.
 
 ## Run and Update
 
@@ -67,7 +67,7 @@ Benchmark and Evaluate each have two actions. They are not stored on documents. 
 | Run | Fill pairs that have no result. | Score models that have a result and are not already covered. |
 | Update | Replace every selected pair. | Discard the evaluation and score table for the selection, then score it again. |
 
-A scenario marked inactive is skipped by benchmark and evaluate. `deleted_at` records the time and `active` is false. Deleting a scenario hard-deletes its results, evaluations, scores, scenario stats, inference overrides, and pins, and drops that scenario from the shared root stats. The Scenarios list can filter by category. Its pin bar, and the Models pin bar, show only pins for active rows in the current list. An inactive model or scenario cannot be pinned. A model that leaves LM Studio loses its model pin. Reads that serve the app skip inactive scenarios, except the Scenarios list and the read-only detail page. Restore clears the mark and does not bring the associated data back. Changing the category or name updates the business key and does not clear results. Changing questions, the system prompt, or context size does. The questions are fields on the scenario document. `scenarios/` and `results/` stay on disk and are not changed by a delete. Settings stores retention in whole days. `0` keeps marked scenarios until the user removes them. A positive number is the age after which the API cleanup pass removes them. That pass also removes an inactive model when nothing still references its key. It starts once, five minutes after the API process starts.
+A scenario marked inactive is skipped by benchmark and evaluate. `deleted_at` records the time and `active` is false. Deleting a scenario hard-deletes its results, evaluations, scores, scenario stats, inference overrides, and pins, and drops that scenario from the shared root stats. The Scenarios list can filter by category. Its pin bar, and the Models pin bar, show only pins for active rows in the current list. An inactive model or scenario cannot be pinned. A model that leaves LM Studio loses its model pin. Reads that serve the app skip inactive scenarios, except the Scenarios list and the read-only detail page. Restore clears the mark and does not bring the associated data back. Changing the category or name updates the business key and does not clear results. Changing questions, the system prompt, or context size does. The questions are fields on the scenario document. `data/scenarios/` and `data/results/` stay on disk and are not changed by a delete. Settings stores retention in whole days. `0` keeps marked scenarios until the user removes them. A positive number is the age after which the API cleanup pass removes them. That pass also removes an inactive model when nothing still references its key. It starts once, five minutes after the API process starts.
 
 ## What one successful test stores
 

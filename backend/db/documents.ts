@@ -1,7 +1,7 @@
 /**
  * Shared document helpers for the MongoDB storage implementations.
  *
- * Question files stay in scenarios/. Result documents are read from
+ * Question files stay in data/scenarios/. Result documents are read from
  * MongoDB. A missing document is missing.
  */
 

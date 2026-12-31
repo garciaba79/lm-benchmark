@@ -1,7 +1,7 @@
 /**
  * MongoDB scenario catalog.
  *
- * Question files stay in scenarios/. `pnpm scenarios` still scans those
+ * Question files stay in data/scenarios/. `pnpm scenarios` still scans those
  * files and updates the one live document for each id. A change to the
  * questions, the system prompt, or the context size clears that scenario's
  * results and the records that depend on them. The scenario document stays.

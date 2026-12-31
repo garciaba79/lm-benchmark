@@ -75,6 +75,24 @@ export const messages = {
 	},
 	import: {
 		unknownOption: (option: string) => `Unknown option: ${option}`,
+		jsonOptionMissing: "Option --json needs a file or folder path.",
+		jsonMissing: (filePath: string, error: string) =>
+			`Could not read ${filePath}: ${error}`,
+		jsonInvalid: (filePath: string, error: string) =>
+			`${filePath} is not valid JSON: ${error}`,
+		jsonNotObject: (filePath: string) =>
+			`${filePath} must be a benchmark export object.`,
+		jsonList: (name: string) => `${name} must be a list of documents.`,
+		metadataMissing: "The export metadata is missing.",
+		metadataInvalid: "The export metadata is incomplete.",
+		schemaUnsupported: (found: number, supported: number) =>
+			`This export uses schema version ${found}. This app reads schema version ${supported}. Documents were not migrated.`,
+	},
+	export: {
+		unknownOption: (option: string) => `Unknown option: ${option}`,
+		pathOptionMissing: "Option --path needs a folder.",
+		pathNotDirectory: (directory: string) => `${directory} is not a folder.`,
+		secretsOmitted: "The export contained a secret and was not written.",
 	},
 	settings: {
 		unknownOption: (option: string) => `Unknown option: ${option}`,

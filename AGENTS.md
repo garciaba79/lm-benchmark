@@ -73,14 +73,15 @@ Root scripts (run from repository root). Frontend scripts are `dev`, `build`, an
 | `pnpm scenarios` | Reads question files and updates the single live scenario document for each id. `--dry-run` writes nothing. |
 | `pnpm benchmark` | Loads one model at a time and asks the questions. Run fills missing results. Update replaces the selected pairs. Flags: `--dry-run`, `--update`, `--scenario`, `--model`. |
 | `pnpm evaluate` | Sends transcripts to the evaluation model saved in Settings. Run is incremental. `--force` is Update. Flags: `--scenario`, `--model`, `--force`, `--dry-run`, `--batch-size`. |
-| `pnpm import-data` | Inserts copies from `data/scenarios/` and `data/results/`. Does not replace existing documents. `--dry-run` writes nothing. |
+| `pnpm import-data` | Inserts copies from `data/scenarios/` and `data/results/`. Does not replace existing documents. `--json` reads a benchmark export. `--dry-run` writes nothing. |
+| `pnpm export-data` | Writes benchmark JSON and schema metadata to `data/export/`. `--path` names another folder. `--dry-run` writes nothing. |
 | `pnpm api` | Serves settings, `GET /api/events/stream`, and job start/cancel on `127.0.0.1:8787`. Public settings snapshot only (no keys). |
 
-Shells: `backend/shell/models.ts`, `scenarios.ts`, `benchmark.ts`, `evaluate.ts`, `import.ts`, `server.ts`.
+Shells: `backend/shell/models.ts`, `scenarios.ts`, `benchmark.ts`, `evaluate.ts`, `import.ts`, `export.ts`, `server.ts`.
 
 `--scenario` is one token (scenario id such as `function/fetch weather`). Quote names with spaces. Modern pnpm forwards arguments directly — do not use an extra `--` separator.
 
-Run `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`, and `pnpm import-data` only when the user asked. They call LM Studio, can spend API credits, and write MongoDB.
+Run `pnpm models`, `pnpm scenarios`, `pnpm benchmark`, `pnpm evaluate`, `pnpm import-data`, and `pnpm export-data` only when the user asked. They call LM Studio, can spend API credits, and write MongoDB or export files.
 
 ## Before you finish
 
@@ -117,7 +118,8 @@ See `documentation/data-and-behavior.md`.
 - A successful benchmark replaces the result and clears that model's evaluation coverage. A failed unit keeps the previous result. The result stores the inference settings that were sent.
 - `pnpm evaluate` Run is incremental. `--force` is Update and replaces the evaluation for the selection.
 - Context length: pair override, then scenario context size, then the Settings benchmark default, then leave it unset for LM Studio.
-- `pnpm import-data` reads `data/scenarios/` and `data/results/` and does not replace existing documents.
+- `pnpm import-data` reads `data/scenarios/` and `data/results/` and does not replace existing documents. `--json` reads a benchmark export, checks the metadata first, and does not migrate documents.
+- `pnpm export-data` writes benchmark JSON and schema metadata. The file omits the data key and encrypted secrets.
 
 ## MongoDB
 

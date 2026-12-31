@@ -147,7 +147,7 @@ function parseStart(value: unknown): StartRequest | null {
 	if (!isRecord(value) || typeof value.type !== "string") {
 		return null;
 	}
-	if (!jobTypes.includes(value.type as JobType)) {
+	if (!jobTypes.includes(value.type as (typeof jobTypes)[number])) {
 		return null;
 	}
 	const request: StartRequest = {

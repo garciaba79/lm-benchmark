@@ -24,7 +24,8 @@ Each shell script is `tsx --env-file=.env` on one shell file. The shell parses a
 | `pnpm scenarios` | Scans `data/scenarios/` for folders that contain `test.json`. Updates the single live scenario document for each id. | `--dry-run` |
 | `pnpm benchmark` | Loads one active model at a time and asks that scenario's questions in order. Run fills missing results. `--update` replaces the selected pairs. | `--dry-run`, `--update`, `--scenario <id>`, `--model <key>` |
 | `pnpm evaluate` | Sends stored transcripts to the evaluation model saved in Settings. Run is incremental. `--force` is Update. `--model` limits the scored models. | `--dry-run`, `--scenario <id>`, `--model <key>`, `--force`, `--batch-size <n>` |
-| `pnpm import-data` | Inserts copies from `data/scenarios/` and `data/results/`. Does not replace documents already stored. An evaluation or score with no provider or model is stored as Grok `grok-4.3`. | `--dry-run` |
+| `pnpm import-data` | Inserts copies from `data/scenarios/` and `data/results/`. Does not replace documents already stored. An evaluation or score with no provider or model is stored as Grok `grok-4.3`. `--json` reads a benchmark export, checks the metadata first, and does not migrate documents. | `--dry-run`, `--json <path>` |
+| `pnpm export-data` | Writes `benchmark.json` with schema metadata and the benchmark collections. Default folder is `data/export/`. The file omits the data key and encrypted secrets. | `--dry-run`, `--path <folder>` |
 | `pnpm api` | Serves settings, pins, the stored model list, the scenario list, stored results, the console event stream, and job start and cancel on `127.0.0.1:8787`. The settings snapshot does not include keys. | none |
 
 `pnpm import` is pnpm's lockfile command and does not run the import.
@@ -41,7 +42,7 @@ Ctrl-C on `pnpm benchmark` or `pnpm evaluate` finishes the current unit, unloads
 
 ```
 backend/
-  shell/          one file per command: models, scenarios, benchmark, evaluate, import, server
+  shell/          one file per command: models, scenarios, benchmark, evaluate, import, export, server
   services/       one folder per workflow, each exposing run(options)
   db/             MongoDB connection, collections, and storage
   routes/         thin Hono handlers for settings, the console stream, and jobs
@@ -51,7 +52,7 @@ shared/types/     collection types imported by the backend and the frontend
 
 data/scenarios/   question folders. pnpm scenarios and pnpm import-data can copy them in.
 data/results/     older file results. pnpm import-data can copy them in.
-data/export/      export output. Gitignored.
+data/export/      `pnpm export-data` writes `benchmark.json` here. Gitignored.
 documentation/    these documents
 meta/             lock files for benchmark and evaluate
 ```
@@ -78,5 +79,9 @@ An evaluation stores the conversation and the result links it covered (`scenario
 ## Inference
 
 Inference overrides are stored per scenario + model. The document holds only values that differ from LM Studio. The scenario document holds only a context size. Context length uses the pair override, then the scenario context size, then the default in Settings, then the LM Studio value. The result records the settings that were sent.
+
+The meta collection holds one schema document with schema version `1`, the app version, and the last export timestamp. Every JSON export includes that metadata. Import reads the metadata first and does not migrate documents.
+
+A full database backup uses `mongodump` against the Compose MongoDB port. The current host port is `10020`. After Docker packaging it is `10021`. The dump does not include the data key. Copy the data key separately.
 
 See `documentation/data-and-behavior.md` for the full rules.

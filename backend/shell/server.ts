@@ -1,5 +1,6 @@
 // Stays up for the settings API, the console stream, and workflow routes.
 import { serve } from "@hono/node-server";
+import { ensureSchemaMeta } from "../db/schemaMeta.js";
 import { ensureIndexes } from "../db/setup-indexes.js";
 import { createApp } from "../routes/app.js";
 import { config } from "../services/config.js";
@@ -16,9 +17,11 @@ if (args.length > 0) {
 const app = createApp();
 const port = config.apiPort;
 
-void ensureIndexes().catch((error: unknown) => {
-	console.error(errorText(error));
-});
+void ensureIndexes()
+	.then(() => ensureSchemaMeta())
+	.catch((error: unknown) => {
+		console.error(errorText(error));
+	});
 
 serve(
 	{

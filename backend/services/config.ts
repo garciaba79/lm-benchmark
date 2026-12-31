@@ -12,6 +12,7 @@ export { ScenarioMode, scenarioModes };
 const dataDir = path.join(repoRoot, "data");
 const scenariosDir = path.join(dataDir, "scenarios");
 const resultsDir = path.join(dataDir, "results");
+const exportDir = path.join(dataDir, "export");
 
 export const config = {
 	paths: {
@@ -19,6 +20,8 @@ export const config = {
 		dataDir,
 		scenariosDir,
 		resultsDir,
+		exportDir,
+		exportFile: "benchmark.json",
 		modelsPath: path.join(scenariosDir, "models.json"),
 		scenariosJson: path.join(scenariosDir, "scenarios.json"),
 		scenariosMd: path.join(scenariosDir, "scenarios.md"),

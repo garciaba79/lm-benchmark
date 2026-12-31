@@ -13,6 +13,7 @@ export enum JobType {
 	Benchmark = "benchmark",
 	Evaluate = "evaluate",
 	Import = "import",
+	Export = "export",
 }
 
 export const cancelReasons = ["user", "timeout", "error"] as const;

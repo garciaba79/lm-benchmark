@@ -42,12 +42,17 @@ Modern pnpm forwards arguments directly. Do not put a `--` before the flags. Quo
 | `pnpm scenarios` | `backend/shell/scenarios.ts` | Reads the question folders and updates the single live scenario document for each id. | `--dry-run` |
 | `pnpm benchmark` | `backend/shell/benchmark.ts` | Loads one active model at a time and asks that scenario's questions. Run fills missing results. `--update` replaces the selected pairs. | `--dry-run`, `--update`, `--scenario <id>`, `--model <key>` |
 | `pnpm evaluate` | `backend/shell/evaluate.ts` | Sends stored transcripts to the evaluation model. The default Run is incremental. `--force` is Update. `--model` limits the scored models. | `--dry-run`, `--scenario <id>`, `--model <key>`, `--force`, `--batch-size <n>` |
-| `pnpm import-data` | `backend/shell/import.ts` | Inserts copies from `data/scenarios/` and `data/results/`. Leaves documents that are already stored. | `--dry-run` |
+| `pnpm import-data` | `backend/shell/import.ts` | Inserts copies from `data/scenarios/` and `data/results/`. Leaves documents that are already stored. `--json` reads a benchmark export instead. | `--dry-run`, `--json <path>` |
+| `pnpm export-data` | `backend/shell/export.ts` | Writes benchmark JSON and schema metadata. The default folder is `data/export/`. | `--dry-run`, `--path <folder>` |
 | `pnpm api` | `backend/shell/server.ts` | Serves settings, the stored model list, the scenario list, the console event stream, and job start and cancel on `127.0.0.1:8787`. | none |
 
 `pnpm import` is pnpm's lockfile command. It does not run the import.
 
-Question folders live in `data/scenarios/`. File results live in `data/results/`. `pnpm scenarios` reads the question folders. `pnpm import-data` reads both.
+Question folders live in `data/scenarios/`. File results live in `data/results/`. `pnpm scenarios` reads the question folders. `pnpm import-data` reads both. `pnpm export-data` writes `data/export/benchmark.json` unless `--path` names another folder.
+
+The export file starts with schema metadata: schema version, app version, and the export timestamp. It then holds scenarios, models, results, evaluations, scores, stats, and inference overrides. It does not hold the data key or encrypted secrets. `--json` on `pnpm import-data` reads that metadata first, checks the schema version, and does not migrate documents.
+
+Backup and restore of the whole database use `mongodump` and `mongorestore`. See [mongodb-setup.md](mongodb-setup.md).
 
 ## Run and Update
 

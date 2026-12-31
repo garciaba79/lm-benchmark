@@ -18,6 +18,7 @@
     "evaluate": "tsx --env-file=.env backend/shell/evaluate.ts",
     "evaluate:test": "tsx --env-file=.env.test backend/shell/evaluate.ts",
     "import-data": "tsx --env-file=.env backend/shell/import.ts",
+    "export-data": "tsx --env-file=.env backend/shell/export.ts",
     "api": "tsx --env-file=.env backend/shell/server.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

@@ -116,6 +116,9 @@ export {
 	type MetaDocument,
 	MetaName,
 	type PurgedScenariosMetaDocument,
+	type SchemaMetaDocument,
+	type SchemaMetadata,
+	schemaVersion,
 } from "./meta.js";
 export type {
 	ModelDocument,

@@ -50,6 +50,7 @@ pnpm models
 pnpm scenarios
 pnpm benchmark
 pnpm evaluate
+pnpm export-data
 ```
 
 See the documentation to [get started](documentation/get-started.md)

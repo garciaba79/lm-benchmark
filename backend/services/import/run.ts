@@ -1,5 +1,6 @@
 /**
  * Import data/scenarios/ and data/results/ into MongoDB.
+ * `--json` reads a benchmark export instead. That path lives in json.ts.
  *
  * JSON is the source. Markdown fills a transcript or evaluation only when
  * the matching JSON is missing or incomplete. One document is prepared per
@@ -43,6 +44,7 @@ import {
 	parseDate,
 	versionMillis,
 } from "./dates.js";
+import { importBenchmarkJson } from "./json.js";
 import {
 	conversationFromMarkdown,
 	isEvaluationJson,
@@ -58,6 +60,7 @@ import {
 
 export type ImportOptions = {
 	dryRun?: boolean;
+	jsonPath?: string;
 };
 
 export type ImportCounts = {
@@ -101,6 +104,13 @@ const dateRule =
 export function run(options: ImportOptions = {}): JobHandle {
 	return startJob(
 		async (log) => {
+			if (options.jsonPath) {
+				await importBenchmarkJson(
+					{ dryRun: options.dryRun, jsonPath: options.jsonPath },
+					log,
+				);
+				return;
+			}
 			const report = await importLibrary(options, log);
 			for (const line of reportLines(report)) {
 				log(line);

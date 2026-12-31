@@ -5,7 +5,11 @@ export enum MetaName {
 	Hardware = "hardware",
 	AppInfo = "app_info",
 	PurgedScenarios = "purged_scenarios",
+	Schema = "schema",
 }
+
+/** Schema version written on the schema meta document and on every JSON export. */
+export const schemaVersion = 1;
 
 export interface CatalogMetaDocument {
 	_id: DocumentId;
@@ -43,8 +47,28 @@ export interface AppInfoMetaDocument {
 	source?: DocumentSource;
 }
 
+/**
+ * One schema document. Created when it is missing.
+ * `exported_at` is set when a JSON export writes this metadata.
+ */
+export interface SchemaMetaDocument {
+	_id: DocumentId;
+	name: MetaName.Schema;
+	schema_version: number;
+	app_version: string;
+	exported_at: string | null;
+}
+
+/** Metadata included in every benchmark JSON export. */
+export interface SchemaMetadata {
+	schema_version: number;
+	app_version: string;
+	exported_at: string;
+}
+
 export type MetaDocument =
 	| CatalogMetaDocument
 	| HardwareMetaDocument
 	| AppInfoMetaDocument
-	| PurgedScenariosMetaDocument;
+	| PurgedScenariosMetaDocument
+	| SchemaMetaDocument;

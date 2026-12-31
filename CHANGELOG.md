@@ -2,6 +2,10 @@
 
 ## 2026-12-31
 
+### Backup, restore, and benchmark export
+
+The `meta` collection holds one schema document with schema version `1`, the app version from the root `package.json`, and the last export timestamp. The document is created when it is missing. `pnpm export-data` writes `data/export/benchmark.json` with that metadata and the benchmark collections. `--path` writes another folder. `--dry-run` writes nothing. The file omits the data key and encrypted secrets. `pnpm import-data --json` reads that export, checks the metadata first, and does not migrate documents. MongoDB setup documents `mongodump` and `mongorestore`. The dump does not include the data key.
+
 ### Public data folders
 
 Question folders and file results now live in `data/scenarios/` and `data/results/`. `pnpm scenarios` and `pnpm import-data` read those folders. Personal question sets stay gitignored under the same paths. `data/export/` is gitignored. The public data stays in the repo.

@@ -90,7 +90,7 @@ For each pair the service loads the model, resolves inference, asks the question
 
 A failed unit keeps the previous result, the evaluation, and the score table. Results already stored for earlier pairs in the same run stay stored.
 
-A run with nothing to ask says so in one line. It does not call LM Studio, and it does not scan `scenarios/` or rewrite the catalog. The benchmark stores a result in MongoDB. It does not write `results/`.
+A run with nothing to ask says so in one line. It does not call LM Studio, and it does not scan `data/scenarios/` or rewrite the catalog. The benchmark stores a result in MongoDB. It does not write `data/results/`.
 
 ### Evaluation
 
@@ -153,9 +153,9 @@ The messenger service switch does not take that lock. While the messenger is off
 
 ### Import
 
-`pnpm import-data` inserts documents from `scenarios/` and `results/`. It does not read `archive/`. It does not replace a document that is already stored. The folders stay on disk as a backup. `results/` has one result per scenario and model. When an imported evaluation or score table has no provider, import stores `grok_api`. When it has no model, import stores `grok-4.3`. That pair is a stand-in for the reports that were imported with Grok. Remove it when the developer approves a real provider on those files.
+`pnpm import-data` inserts documents from `data/scenarios/` and `data/results/`. It does not replace a document that is already stored. The folders stay on disk as a backup. `data/results/` has one result per scenario and model. When an imported evaluation or score table has no provider, import stores `grok_api`. When it has no model, import stores `grok-4.3`. That pair is a stand-in for the reports that were imported with Grok. Remove it when the developer approves a real provider on those files.
 
-The running app does not write `scenarios/` or `results/`. `pnpm scenarios` and `pnpm import-data` are the commands that read those folders. A shell may still write a file. An action started from the page writes MongoDB.
+The running app does not write `data/scenarios/` or `data/results/`. `pnpm scenarios` and `pnpm import-data` are the commands that read those folders. A shell may still write a file. An action started from the page writes MongoDB.
 
 ## Summary
 

@@ -44,16 +44,16 @@ desktop.ini
 # Generated on each run. Local machine snapshot (RAM, VRAM, timestamp).
 meta/
 
-# Dated copies of results for models that were removed.
-archive/
-
-# results/ is tracked on purpose.
+# data/results/ is tracked on purpose.
 
 # Personal pan and notes. Not part of the published project.
 plan/
 
 # Personal question sets and their saved runs. Kept on this machine.
-scenarios/summary/expedition/
-scenarios/projects/weather app/
-results/summary/expedition/
-results/projects/weather app/
+data/scenarios/summary/expedition/
+data/scenarios/projects/weather app/
+data/results/summary/expedition/
+data/results/projects/weather app/
+
+# Export output
+data/export/

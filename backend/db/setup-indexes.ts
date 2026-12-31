@@ -5,7 +5,7 @@
  *   npx tsx backend/db/setup-indexes.ts
  *
  * Shapes follow the JSON the services already write. This script does not
- * read or migrate scenarios/ or results/. It does not copy values from one
+ * read or migrate data/scenarios/ or data/results/. It does not copy values from one
  * collection onto another.
  *
  * Each identity has one live document. Before a unique index is created,

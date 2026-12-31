@@ -38,8 +38,8 @@ Qwen2.5 Coder 1.5B scored 45. The evaluation called it the least broken of the s
 
 LFM2.5 230M ran at 962 t/s and finished in 1s. Correctness was 10. The code was syntactically broken.
 
-See the test [question](scenarios/code/fim%201/question1.md)
-See the test [results](results/code/fim%201/results.md)
+See the test [question](data/scenarios/code/fim%201/question1.md)
+See the test [results](data/results/code/fim%201/results.md)
 
 ## Get Started
 

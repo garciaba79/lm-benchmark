@@ -5,7 +5,7 @@ You are helping me create a new test scenario for the LM Benchmark project.
 First, read these two documents so you understand the project and the expected file format:
 
 - Project briefing: https://github.com/garciaba79/lm-benchmark/blob/next/documentation/lm-benchmark.md
-- Example scenario (structure and style): https://github.com/garciaba79/lm-benchmark/tree/next/scenarios/code/event%20emitter
+- Example scenario (structure and style): https://github.com/garciaba79/lm-benchmark/tree/next/data/scenarios/code/event%20emitter
 
 A scenario is a folder that contains:
 - `test.json` (name, description, and `"system_prompt": true`)

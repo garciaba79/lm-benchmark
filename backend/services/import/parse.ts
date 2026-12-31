@@ -1,5 +1,5 @@
 /**
- * File patterns found under scenarios/ and results/.
+ * File patterns found under data/scenarios/ and data/results/.
  *
  * Transcripts are <model>.json when that file is complete, otherwise
  * <model>.md. The markdown header carries Model, Test, Created, and Context.

@@ -9,15 +9,16 @@ const repoRoot = findRepoRoot(sourceDir);
 
 export { ScenarioMode, scenarioModes };
 
-const scenariosDir = path.join(repoRoot, "scenarios");
-const resultsDir = path.join(repoRoot, "results");
+const dataDir = path.join(repoRoot, "data");
+const scenariosDir = path.join(dataDir, "scenarios");
+const resultsDir = path.join(dataDir, "results");
 
 export const config = {
 	paths: {
 		repoRoot,
+		dataDir,
 		scenariosDir,
 		resultsDir,
-		archiveDir: path.join(repoRoot, "archive"),
 		modelsPath: path.join(scenariosDir, "models.json"),
 		scenariosJson: path.join(scenariosDir, "scenarios.json"),
 		scenariosMd: path.join(scenariosDir, "scenarios.md"),
@@ -32,7 +33,6 @@ export const config = {
 	},
 	testJson: "test.json",
 	dryRun: false,
-	archive: true,
 	clean: true,
 	results: true,
 	stats: true,

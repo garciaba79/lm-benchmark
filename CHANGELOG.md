@@ -2,6 +2,10 @@
 
 ## 2026-12-31
 
+### Public data folders
+
+Question folders and file results now live in `data/scenarios/` and `data/results/`. `pnpm scenarios` and `pnpm import-data` read those folders. Personal question sets stay gitignored under the same paths. `data/export/` is gitignored. The public data stays in the repo.
+
 ### Console notification count
 
 The unread count in the console title bar sits farther from the Console label.

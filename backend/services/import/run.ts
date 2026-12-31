@@ -1,10 +1,10 @@
 /**
- * Import scenarios/ and results/ into MongoDB.
+ * Import data/scenarios/ and data/results/ into MongoDB.
  *
  * JSON is the source. Markdown fills a transcript or evaluation only when
  * the matching JSON is missing or incomplete. One document is prepared per
  * identity. When the files contain more than one, the latest date is kept.
- * A document already stored is left as it is. archive/ is not read.
+ * A document already stored is left as it is.
  *
  * An evaluation matches a result when the scenario, local model key, and
  * local calendar day are the same. The judge's clock and the transcript
@@ -733,7 +733,7 @@ function readCatalog(issues: string[]): Map<string, Record<string, unknown>> {
 	const catalog = new Map<string, Record<string, unknown>>();
 	const parsed = readOptionalJson(config.paths.scenariosJson, issues);
 	if (!Array.isArray(parsed)) {
-		issues.push("scenarios/scenarios.json: catalog is missing");
+		issues.push("data/scenarios/scenarios.json: catalog is missing");
 		return catalog;
 	}
 	parsed.forEach((item, position) => {
@@ -743,7 +743,7 @@ function readCatalog(issues: string[]): Map<string, Record<string, unknown>> {
 			!item.scenario
 		) {
 			issues.push(
-				`scenarios/scenarios.json: row ${position} is missing scenario`,
+				`data/scenarios/scenarios.json: row ${position} is missing scenario`,
 			);
 			return;
 		}

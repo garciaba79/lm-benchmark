@@ -53,7 +53,7 @@ Two `package.json` files. Root package covers the backend and project. `frontend
 
 Read the single doc the table names for the change.
 
-`todo.md` is personal and gitignored. `CHANGELOG.md` is the changelog. `documentation/example/` is a sample set, separate from `scenarios/`.
+`todo.md` is personal and gitignored. `CHANGELOG.md` is the changelog. `documentation/example/` is a sample set, separate from `data/scenarios/`.
 
 ## Setup
 
@@ -73,7 +73,7 @@ Root scripts (run from repository root). Frontend scripts are `dev`, `build`, an
 | `pnpm scenarios` | Reads question files and updates the single live scenario document for each id. `--dry-run` writes nothing. |
 | `pnpm benchmark` | Loads one model at a time and asks the questions. Run fills missing results. Update replaces the selected pairs. Flags: `--dry-run`, `--update`, `--scenario`, `--model`. |
 | `pnpm evaluate` | Sends transcripts to the evaluation model saved in Settings. Run is incremental. `--force` is Update. Flags: `--scenario`, `--model`, `--force`, `--dry-run`, `--batch-size`. |
-| `pnpm import-data` | Inserts copies from `scenarios/` and `results/`. Does not read `archive/`. Does not replace existing documents. `--dry-run` writes nothing. |
+| `pnpm import-data` | Inserts copies from `data/scenarios/` and `data/results/`. Does not replace existing documents. `--dry-run` writes nothing. |
 | `pnpm api` | Serves settings, `GET /api/events/stream`, and job start/cancel on `127.0.0.1:8787`. Public settings snapshot only (no keys). |
 
 Shells: `backend/shell/models.ts`, `scenarios.ts`, `benchmark.ts`, `evaluate.ts`, `import.ts`, `server.ts`.
@@ -100,7 +100,7 @@ Edit these:
 - `shared/types/` (shared collection types)
 - `backend/services/config.ts` (shared defaults)
 - `documentation/`, `README.md`, `CHANGELOG.md`, `.env.example`
-- Scenario sources under `scenarios/` (read by `pnpm scenarios` and import): `test.json`, `question*.md`, `system.md`
+- Scenario sources under `data/scenarios/` (read by `pnpm scenarios` and import): `test.json`, `question*.md`, `system.md`
 
 `frontend/` is the React app. There is no `src/` directory. Screens live in `frontend/views/`. Services write MongoDB — change the service, not a generated view.
 
@@ -109,7 +109,7 @@ Edit these:
 See `documentation/data-and-behavior.md`.
 
 - `models` collection is the current list. `active: true` means LM Studio listed it on the last `pnpm models` run. Inactive models stay while any data references them. The API cleanup pass removes an inactive model that nothing references. A models refresh does not delete models.
-- A scenario is any folder under `scenarios/` that contains `test.json`. Id = relative path with forward slashes. There is one live document per id.
+- A scenario is any folder under `data/scenarios/` that contains `test.json`. Id = relative path with forward slashes. There is one live document per id.
 - Benchmark and Evaluate use Run and Update. An empty selection means all eligible rows. Run fills missing results or scores uncovered models. Update replaces the selection. There is no Modified mode.
 - Changing questions, the system prompt, or the scenario context size hard-deletes every result, evaluation, score, scenario stats document, and pin for that scenario. Inference overrides stay.
 - Changing or deleting an inference override hard-deletes the result for that scenario + model and clears that model's evaluation coverage. Other models stay.
@@ -117,7 +117,7 @@ See `documentation/data-and-behavior.md`.
 - A successful benchmark replaces the result and clears that model's evaluation coverage. A failed unit keeps the previous result. The result stores the inference settings that were sent.
 - `pnpm evaluate` Run is incremental. `--force` is Update and replaces the evaluation for the selection.
 - Context length: pair override, then scenario context size, then the Settings benchmark default, then leave it unset for LM Studio.
-- `pnpm import-data` reads `scenarios/` and `results/` and does not replace existing documents.
+- `pnpm import-data` reads `data/scenarios/` and `data/results/` and does not replace existing documents.
 
 ## MongoDB
 
@@ -145,9 +145,9 @@ Match the file you are editing. The Stack section names the skills that add more
 
 ## Leave these alone
 
-- Do not commit `.env`, `meta/`, `archive/`, `todo.md`, or `__pycache__/`.
+- Do not commit `.env`, `meta/`, `todo.md`, or `__pycache__/`.
 - Do not put API keys or machine secrets in `backend/services/config.ts` or in docs.
-- Do not delete or rewrite `results/` or `archive/` as cleanup. `pnpm import-data` copies `scenarios/` and `results/`. It does not read `archive/`.
+- Do not delete or rewrite `data/results/` as cleanup. `pnpm import-data` copies `data/scenarios/` and `data/results/`.
 - Do not load or unload LM Studio models, and do not call the xAI, OpenAI, Gemini, or Anthropic APIs, unless the user asked for that run.
 - Do not treat `todo.md` as a backlog. It is local. Ask before starting an item from it.
 - Do not reformat unrelated code.

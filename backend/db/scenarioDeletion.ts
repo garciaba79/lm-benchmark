@@ -5,7 +5,7 @@
  * its results, evaluations, scores, scenario stats, inference overrides,
  * and pins. Restore clears `deleted_at` and does not bring that data back.
  * The questions are fields on the scenario document. This module does not
- * change folders under `scenarios/` or `results/`. A purged id is remembered
+ * change folders under `data/scenarios/` or `data/results/`. A purged id is remembered
  * so `pnpm scenarios` does not insert that folder again.
  */
 

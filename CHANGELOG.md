@@ -1,6 +1,24 @@
 # CHANGELOG
 
+## 2026-12-31
+
+### Console notification count
+
+The unread count in the console title bar sits farther from the Console label.
+
+### Breadcrumb bar height
+
+The breadcrumb bar is the same height as the collapsed console title bar. The breadcrumb text is centered vertically in that bar.
+
 ## 2026-12-30
+
+### Sidebar selection
+
+The active left-navigation item, including Settings, uses the accent color on the icon and label. It does not use a highlighted background.
+
+### App version in the sidebar
+
+The left navigation shows the version from the root `package.json` above Settings. The line above Settings lines up with the top of the collapsed console title bar. The selected Settings item uses the same full-width highlight as the other menu items. When the sidebar is collapsed, the Settings icon lines up with the icons above it.
 
 ### Node.js 26
 

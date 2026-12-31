@@ -3,7 +3,8 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 16px;
-	height: 40px;
+	/* Collapsed console is a 1px top border plus a 36px title bar. */
+	height: 37px;
 	flex-shrink: 0;
 	padding: 0 32px;
 	border-bottom: 1px solid var(--app-border);
@@ -16,6 +17,8 @@
 	margin: 0;
 	padding: 0;
 	list-style: none;
+	/* Geist sits high in the 18px line box; nudge to the console label. */
+	transform: translateY(1.5px);
 }
 
 .item {
@@ -61,6 +64,7 @@
 	line-height: 18px;
 	text-decoration: none;
 	cursor: pointer;
+	transform: translateY(1.5px);
 }
 
 .back:hover {

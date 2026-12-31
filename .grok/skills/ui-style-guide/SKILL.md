@@ -89,7 +89,7 @@ Mono: `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
 ## Layout & Spacing
 
 - Sidebar: 252px expanded / 52px collapsed. Borderless caret in header (no bordered button).
-- Top bar: 40px breadcrumb, uniform weight, 1px hairline below.
+- Top bar: 36px breadcrumb plus the 1px hairline, matching the collapsed console bar. Text is centered vertically. Uniform weight.
 - Content: 28–32px horizontal padding, 24px vertical section spacing.
 - Tables: sit on canvas, 1px hairline row dividers, 36–40px row height, tinted header.
 - Console drawer: 36px collapsed bar, independent theme.

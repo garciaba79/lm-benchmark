@@ -78,6 +78,7 @@ const NavItemLink = ({ item, collapsed }: NavItemLinkProps) => {
 export const Sidebar = () => {
 	const { t } = useTranslation();
 	const [collapsed, setCollapsed] = useState(false);
+	const versionText = `v${import.meta.env.VITE_APP_VERSION}`;
 
 	const handleCollapseClick = (event: MouseEvent<HTMLButtonElement>): void => {
 		event.stopPropagation();
@@ -179,8 +180,13 @@ export const Sidebar = () => {
 					))}
 				</nav>
 			</div>
-			<div className={classes.footer}>
-				<NavItemLink item={settingsItem} collapsed={collapsed} />
+			<div className={classes.bottom}>
+				<div className={collapsed ? classes.hidden : classes.version}>
+					{versionText}
+				</div>
+				<div className={classes.footer}>
+					<NavItemLink item={settingsItem} collapsed={collapsed} />
+				</div>
 			</div>
 		</aside>
 	);

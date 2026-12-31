@@ -4,7 +4,7 @@ This document describes the layout, navigation, and behavior of each main view. 
 
 ## Overall layout
 
-The shell is the same on every page. A collapsible left navigation panel sits on the left. A top bar contains the breadcrumb. The main content fills the remaining space. A bottom panel holds the console. The console is collapsed by default and can expand upward.
+The shell is the same on every page. A collapsible left navigation panel sits on the left. A top bar contains the breadcrumb. The breadcrumb bar is the same height as the collapsed console bar, and the breadcrumb text is centered vertically. The main content fills the remaining space. A bottom panel holds the console. The console is collapsed by default and can expand upward.
 
 The left navigation has two groups.
 
@@ -23,7 +23,9 @@ The left navigation has two groups.
 - Inference settings
 - Scenario prompt
 
-Each item has an icon. Data items use quieter list or document icons. Action items use icons that suggest starting work. When the panel is collapsed, only the icons remain. The active page is highlighted.
+Each item has an icon. Data items use quieter list or document icons. Action items use icons that suggest starting work. When the panel is collapsed, only the icons remain. The active page uses the accent color on the icon and label.
+
+Settings sits at the bottom of the left navigation. The app version from the root `package.json` is shown as ordinary text just above Settings, such as `v1.0.0`. When the panel is collapsed, the version text is hidden. The line above Settings lines up with the top of the collapsed console title bar.
 
 The breadcrumb shows names, not raw ids. It does not include the Data or Actions group labels. All segments except the current page are links, except the scenario and model names on Results, which stay plain text. Browser back and forward work normally.
 

@@ -139,7 +139,6 @@
 }
 
 .navItemActive {
-	background: var(--app-nav-active-bg);
 	color: var(--app-accent);
 	font-size: 13px;
 	font-weight: var(--weight-medium);
@@ -147,7 +146,7 @@
 }
 
 .navItemActive:hover {
-	background: var(--app-nav-active-bg);
+	background: transparent;
 	color: var(--app-accent);
 }
 
@@ -166,9 +165,32 @@
 	color: currentColor;
 }
 
+.bottom {
+	display: flex;
+	flex-direction: column;
+}
+
+.version {
+	padding: 8px 19px;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: var(--weight-regular);
+	line-height: 16px;
+	font-variant-numeric: tabular-nums;
+	color: var(--app-ink-secondary);
+}
+
 .footer {
-	padding: 10px;
+	display: flex;
+	align-items: center;
+	/* Collapsed console is a 1px top border plus a 36px title bar. */
+	height: 37px;
+	padding: 0 10px;
 	border-top: 1px solid var(--app-border);
+}
+
+.footer .navItem {
+	width: 100%;
 }
 
 .hidden {
